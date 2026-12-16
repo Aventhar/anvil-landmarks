@@ -528,7 +528,12 @@ export. An exported file can be shared on its own: everything the scene needs is
    and a landmark's label, aliases, link, icon (as text until step 13) and layer. The
    canvas shows the picture; landmarks and tools arrive with step 4.*
 4. **Block landmarks**: points with label, link and Lucide icon; add, drag, delete;
-   popups.
+   popups. *Built: `src/view/marks.ts` and `landmarks.ts`. Points are drawn as pins
+   at a constant screen size, with Lucide, emoji and picture icons (font glyphs show
+   their character; the glyph picker comes with step 13); a missing icon is a faded
+   pin. Landmarks on hidden layers aren't drawn. Viewing, a click, tap or Enter opens
+   the popup (label, other names, link). In the editor: Select and Add a point tools,
+   drag to move (not on a locked layer), arrows nudge, Delete deletes, all undoable.*
 5. **Note landmarks**: properties, dragging writes them, Make it a note.
 6. **Areas and paths.**
 7. **Calibrating, units and measuring**: ruler, path, area and radius; custom units.

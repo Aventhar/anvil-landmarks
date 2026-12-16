@@ -22,12 +22,14 @@ import { Camera } from "../view/camera";
 import {
 	History,
 	Selection,
+	addPoint,
 	copyScene,
 	deleteLayer,
 	landmarkGroups,
 	landmarkName,
 	layerIcon,
 	moveLayer,
+	movePoint,
 	renameLayer,
 	sameScene,
 	shapeIcon,
@@ -51,6 +53,13 @@ export interface EditorHost {
 	openNote(file: TFile): void;
 }
 
+type CanvasTool = "select" | "point";
+
+const TOOLS: Array<{ tool: CanvasTool; icon: string; label: string; hint: string }> = [
+	{ tool: "select", icon: "mouse-pointer-2", label: "Select", hint: "Click a landmark to select it; drag it to move it." },
+	{ tool: "point", icon: "map-pin-plus", label: "Add a point", hint: "Click the picture to add a landmark there." },
+];
+
 export class SceneEditor extends Component {
 	private state: EditorState | null = null;
 	/** Why there's nothing to edit, when there isn't. */
@@ -67,6 +76,10 @@ export class SceneEditor extends Component {
 	private viewer: SceneViewer | null = null;
 	/** The picture the canvas shows, so it's redrawn only when that changes. */
 	private canvasPicture: string | null = null;
+	/** What clicking the canvas does: select landmarks, or add a point. */
+	private tool: CanvasTool = "select";
+	private toolButtons = new Map<CanvasTool, HTMLElement>();
+	private toolHintEl!: HTMLElement;
 
 	private undoButton: ButtonComponent | null = null;
 	private redoButton: ButtonComponent | null = null;
@@ -131,8 +144,18 @@ export class SceneEditor extends Component {
 		const selectedPane = body.createDiv({ cls: "lm-editor-pane lm-editor-selected-pane" });
 		this.selectedEl = selectedPane.createDiv({ cls: "lm-editor-selected" });
 		const canvasPane = body.createDiv({ cls: "lm-editor-pane lm-editor-canvas-pane" });
-		canvasPane.createDiv({ cls: "lm-editor-pane-title", text: "Canvas" });
+		const canvasHead = canvasPane.createDiv({ cls: "lm-editor-canvas-head" });
+		canvasHead.createDiv({ cls: "lm-editor-pane-title", text: "Canvas" });
+		const tools = canvasHead.createDiv({ cls: "lm-editor-tools", attr: { role: "toolbar", "aria-label": "Canvas tools" } });
+		for (const { tool, icon, label } of TOOLS) {
+			const button = tools.createEl("button", { cls: "lm-editor-tool clickable-icon", attr: { "aria-label": label } });
+			setIcon(button, icon);
+			button.addEventListener("click", () => this.setTool(tool));
+			this.toolButtons.set(tool, button);
+		}
+		this.toolHintEl = canvasHead.createDiv({ cls: "lm-editor-tool-hint" });
 		this.canvasEl = canvasPane.createDiv({ cls: "lm-editor-canvas" });
+		this.setTool("select");
 
 		this.listenForShortcuts();
 		this.registerEvent(
@@ -288,6 +311,7 @@ export class SceneEditor extends Component {
 		this.history.record(this.state.draft, separate);
 		this.syncDirtyMarks();
 		if (redrawTree) this.renderTree();
+		this.showCanvasLandmarks();
 	}
 
 	private select(selection: Selection): void {
@@ -295,6 +319,68 @@ export class SceneEditor extends Component {
 		this.state.selection = selection;
 		this.renderTree();
 		this.renderSelected();
+		this.showCanvasLandmarks();
+	}
+
+	private setTool(tool: CanvasTool): void {
+		this.tool = tool;
+		for (const [t, button] of this.toolButtons) {
+			button.toggleClass("is-active", t === tool);
+			button.setAttribute("aria-pressed", String(t === tool));
+		}
+		this.toolHintEl.setText(TOOLS.find((t) => t.tool === tool)?.hint ?? "");
+		this.viewer?.setAdding(tool === "point");
+	}
+
+	/** The selected landmark, by index, or null. */
+	private selectedLandmark(): number | null {
+		const selection = this.state?.selection;
+		return selection?.kind === "landmark" ? selection.index : null;
+	}
+
+	/** The canvas's landmarks drawn again, as the draft has them. */
+	private showCanvasLandmarks(): void {
+		if (this.state) this.viewer?.showLandmarks(this.state.draft, this.selectedLandmark());
+	}
+
+	/** A point added on the canvas: selected, with its label ready to type. */
+	private addLandmark(at: { x: number; y: number }): void {
+		const state = this.state;
+		if (!state) return;
+		// Added to the selected layer, or the selected landmark's, when it can take it.
+		const selection = state.selection;
+		const layer =
+			selection.kind === "layer"
+				? state.draft.layers[selection.index]
+				: selection.kind === "landmark"
+					? state.draft.layers.find((l) => l.name === state.draft.landmarks[selection.index]?.layer)
+					: undefined;
+		const index = addPoint(state.draft, at, layer && !layer.hidden && !layer.locked ? layer.name : "");
+		this.changed(true, false);
+		this.setTool("select");
+		this.select({ kind: "landmark", index });
+		this.selectedEl.querySelector<HTMLInputElement>("input[type=text]")?.focus();
+	}
+
+	private moveLandmark(index: number, at: { x: number; y: number }): void {
+		const state = this.state;
+		if (!state) return;
+		if (movePoint(state.draft, index, at)) this.changed(true, false);
+		state.selection = { kind: "landmark", index };
+		this.renderTree();
+		this.renderSelected();
+		this.showCanvasLandmarks();
+	}
+
+	private deleteLandmark(index: number): void {
+		const state = this.state;
+		if (!state || !state.draft.landmarks[index]) return;
+		state.draft.landmarks.splice(index, 1);
+		state.selection = { kind: "scene" };
+		this.changed(true, false);
+		this.renderTree();
+		this.renderSelected();
+		this.showCanvasLandmarks();
 	}
 
 	private undo(): void {
@@ -525,13 +611,7 @@ export class SceneEditor extends Component {
 					const landmark = draft.landmarks[index];
 					const r = row(box, { icon: shapeIcon(landmark), name: landmarkName(landmark), selection: { kind: "landmark", index } });
 					const actions = r.createDiv({ cls: "lm-tree-actions" });
-					this.actionButton(actions, "trash-2", "Delete the landmark", false, () => {
-						draft.landmarks.splice(index, 1);
-						state.selection = { kind: "scene" };
-						this.changed(true, false);
-						this.renderTree();
-						this.renderSelected();
-					});
+					this.actionButton(actions, "trash-2", "Delete the landmark", false, () => this.deleteLandmark(index));
 				}
 			}
 		} else {
@@ -805,14 +885,32 @@ export class SceneEditor extends Component {
 			this.canvasPicture = null;
 			return;
 		}
-		if (this.viewer && this.canvasPicture === state.draft.picture) return;
+		if (this.viewer && this.canvasPicture === state.draft.picture) {
+			this.showCanvasLandmarks();
+			return;
+		}
 		const camera: Camera | null = this.viewer?.currentCamera() ?? null;
 		this.dropViewer();
 		this.canvasEl.empty();
 		this.canvasPicture = state.draft.picture;
 		this.viewer = this.addChild(
-			new SceneViewer(this.canvasEl, { app: this.app, scene: state.draft, sourcePath: state.target.file.path, inTab: true, camera })
+			new SceneViewer(this.canvasEl, {
+				app: this.app,
+				scene: state.draft,
+				sourcePath: state.target.file.path,
+				inTab: true,
+				camera,
+				selected: this.selectedLandmark(),
+				editing: {
+					tool: () => this.tool,
+					select: (index) => this.select(index === null ? { kind: "scene" } : { kind: "landmark", index }),
+					move: (index, at) => this.moveLandmark(index, at),
+					add: (at) => this.addLandmark(at),
+					remove: (index) => this.deleteLandmark(index),
+				},
+			})
 		);
+		this.viewer.setAdding(this.tool === "point");
 	}
 
 	private dropViewer(): void {

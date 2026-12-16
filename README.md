@@ -10,12 +10,20 @@ from `Aventhar/anvil-landmarks`. Built so far:
 
 - **Viewing**: a scene in a note, or in a tab of its own, with zoom, pan and the
   pointer's position in picture pixels. Touch zoom and pan on mobile.
+- **Landmarks** marked on the picture with an icon and a label, the same size at any
+  zoom. Icons can be one of Obsidian's (`lucide:anchor`), an emoji, or your own
+  picture (`image:Icons/tower.png`: SVG, PNG, JPEG, GIF, WebP, AVIF or BMP). Click or
+  tap one, or press Enter on it, for its popup: its name, other names, and its link
+  to a note or a web page.
 - **The scene editor** (desktop): the scene's picture, layers and landmarks, their
-  settings, Save and Revert, Undo and Redo. As a dialog, a window or a tab.
+  settings, Save and Revert, Undo and Redo. As a dialog, a window or a tab. On its
+  canvas, click a landmark to select it, drag it to move it (arrow keys nudge it),
+  Delete removes it, and **Add a point** places a new one where you click.
 - **Sample scenes**, from Settings.
 
-Not yet: landmarks aren't drawn on the picture, and layers aren't shown over it. Both
-come next. The plan, step by step, is in [DESIGN.md](DESIGN.md).
+Not yet: areas and paths aren't drawn, landmarks can't be notes of their own, and
+layers aren't shown over the picture. The plan, step by step, is in
+[DESIGN.md](DESIGN.md).
 
 ## Samples
 

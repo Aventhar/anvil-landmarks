@@ -5,10 +5,16 @@
  * In a note, the wheel scrolls the note as usual and zooms only with Ctrl or ⌘ held
  * (or a trackpad pinch), so a scene never traps the reader scrolling past it. In its
  * own tab, the wheel zooms.
+ *
+ * Landmarks are drawn as marks on the stage. Viewing, clicking one opens its popup.
+ * In the scene editor, clicking one selects it and dragging moves it; see ViewerEditing.
+ * A press only counts as a drag once it has moved a few pixels, so a click that
+ * wobbles is still a click.
  */
 
-import { App, Component, setIcon } from "obsidian";
+import { App, Component, Keymap, setIcon } from "obsidian";
 import { Point, Scene, Size } from "../scene/types";
+import { landmarkName } from "../editor/draft";
 import {
 	Camera,
 	clampZoom,
@@ -16,11 +22,14 @@ import {
 	keepInView,
 	pan,
 	toPicture,
+	toScreen,
 	wheelFactor,
 	zoomAt,
 	zoomLabel,
 	zoomLimits,
 } from "./camera";
+import { linkTarget, onLockedLayer, onPicture, shownPoints } from "./landmarks";
+import { drawMark } from "./marks";
 import { findPicture } from "./picture";
 
 /** How tall a scene shows in a note unless its block says. */
@@ -28,6 +37,35 @@ export const DEFAULT_HEIGHT = 480;
 
 /** One step of the zoom buttons and keys. */
 const STEP = 1.25;
+/** How far, in screen pixels, a press moves before it's a drag rather than a click. */
+const DRAG_START = 4;
+
+/** What the scene editor does with the canvas. */
+export interface ViewerEditing {
+	/** What clicking the picture does: select, or add a point there. */
+	tool(): "select" | "point";
+	/** A landmark clicked, or null for the picture itself. */
+	select(index: number | null): void;
+	/** A landmark dragged or nudged to a new place, in whole picture pixels. */
+	move(index: number, at: Point): void;
+	/** A point added where the picture was clicked. */
+	add(at: Point): void;
+	/** Delete or Backspace on a landmark. */
+	remove(index: number): void;
+}
+
+/** A press on the scene, until it's let go: a click, a pan, or a landmark dragged. */
+interface Press {
+	id: number;
+	start: Point;
+	/** The landmark pressed on, or null for the picture. */
+	index: number | null;
+	moved: boolean;
+	/** Dragging the landmark, in the editor, rather than panning. */
+	drag: boolean;
+	/** Where the dragged landmark is now. */
+	at: Point | null;
+}
 
 export interface ViewerOptions {
 	app: App;
@@ -42,11 +80,23 @@ export interface ViewerOptions {
 	openInTab?: () => void;
 	/** Shown as a toolbar button when given: desktop only, where scenes are edited. */
 	edit?: () => void;
+	/** In the scene editor: landmarks are selected and dragged rather than opened. */
+	editing?: ViewerEditing;
+	/** The landmark selected in the editor, drawn as selected. */
+	selected?: number | null;
 }
 
 export class SceneViewer extends Component {
+	private rootEl!: HTMLElement;
 	private viewportEl!: HTMLElement;
 	private stageEl!: HTMLElement;
+	private marksEl!: HTMLElement;
+	private popupEl: HTMLElement | null = null;
+	/** The landmark whose popup is open. */
+	private popupIndex: number | null = null;
+	private press: Press | null = null;
+	/** When a point was last added, so the double-click that follows doesn't zoom. */
+	private addedAt = 0;
 	private zoomEl!: HTMLElement;
 	private readoutEl!: HTMLElement;
 	private noticeEl!: HTMLElement;
@@ -72,7 +122,7 @@ export class SceneViewer extends Component {
 
 	onload(): void {
 		const { scene, inTab } = this.options;
-		const root = this.containerEl.createDiv({ cls: "lm-viewer" });
+		const root = (this.rootEl = this.containerEl.createDiv({ cls: "lm-viewer" }));
 		root.toggleClass("lm-viewer-tab", inTab);
 		if (!inTab) root.setCssProps({ "--lm-viewer-height": `${scene.height ?? DEFAULT_HEIGHT}px` });
 
@@ -82,6 +132,7 @@ export class SceneViewer extends Component {
 		});
 		this.stageEl = this.viewportEl.createDiv({ cls: "lm-stage" });
 		this.drawToolbar(root);
+		root.toggleClass("lm-viewer-editing", this.options.editing !== undefined);
 		this.readoutEl = root.createDiv({ cls: "lm-readout", attr: { "aria-hidden": "true" } });
 		this.noticeEl = this.containerEl.createDiv({ cls: "lm-viewer-notice" });
 
@@ -96,6 +147,8 @@ export class SceneViewer extends Component {
 			cls: "lm-picture",
 			attr: { src: this.options.app.vault.getResourcePath(file), alt: "", draggable: "false" },
 		});
+		this.marksEl = this.stageEl.createDiv({ cls: "lm-marks" });
+		this.drawMarks();
 		img.addEventListener("load", () => this.pictureLoaded(img));
 		img.addEventListener("error", () => {
 			root.remove();
@@ -148,6 +201,115 @@ export class SceneViewer extends Component {
 		this.noticeEl.toggleClass("lm-viewer-notice-error", error);
 	}
 
+	/** Draws the scene's landmarks again: after an edit, or with another selected. */
+	showLandmarks(scene: Scene, selected: number | null = null): void {
+		this.options.scene = scene;
+		this.options.selected = selected;
+		if (!this.marksEl) return;
+		// A drag under way is the editor's to finish: drawing now would drop the mark from under it.
+		if (this.press?.drag && this.press.moved) return;
+		this.drawMarks();
+	}
+
+	/** Shows a crosshair while clicking adds a point. */
+	setAdding(adding: boolean): void {
+		this.viewportEl?.toggleClass("is-adding", adding);
+	}
+
+	private drawMarks(): void {
+		const { scene, app, sourcePath, editing, selected } = this.options;
+		const focused = this.marksEl.contains(this.marksEl.doc.activeElement) ? (this.marksEl.doc.activeElement as HTMLElement).dataset.index : undefined;
+		this.marksEl.empty();
+		for (const index of shownPoints(scene)) {
+			const landmark = scene.landmarks[index];
+			const mark = drawMark(this.marksEl, landmark, index, app, sourcePath);
+			mark.toggleClass("is-selected", editing !== undefined && index === selected);
+			mark.toggleClass("is-locked", editing !== undefined && onLockedLayer(scene, landmark));
+			if (String(index) === focused) mark.focus({ preventScroll: true });
+		}
+		if (this.popupIndex !== null) {
+			if (shownPoints(scene).includes(this.popupIndex)) this.openPopup(this.popupIndex);
+			else this.closePopup();
+		}
+	}
+
+	private markEl(index: number): HTMLElement | null {
+		return this.marksEl.querySelector<HTMLElement>(`.lm-mark[data-index="${index}"]`);
+	}
+
+	/** A landmark's popup: its label, other names, and its link. Viewing only. */
+	private openPopup(index: number): void {
+		const landmark = this.options.scene.landmarks[index];
+		if (!landmark || landmark.shape.kind !== "point") return;
+		this.closePopup();
+		this.popupIndex = index;
+		const popup = (this.popupEl = this.rootEl.createDiv({ cls: "lm-popup", attr: { role: "dialog", "aria-label": landmarkName(landmark) } }));
+		const head = popup.createDiv({ cls: "lm-popup-head" });
+		head.createDiv({ cls: "lm-popup-title", text: landmarkName(landmark) });
+		const close = head.createEl("button", { cls: "lm-popup-close clickable-icon", attr: { "aria-label": "Close" } });
+		setIcon(close, "x");
+		close.addEventListener("click", () => this.closePopup(true));
+		if (landmark.aliases.length) popup.createDiv({ cls: "lm-popup-aliases", text: `Also known as ${landmark.aliases.join(", ")}` });
+		const target = linkTarget(landmark.link);
+		if (target?.kind === "note") {
+			const link = popup.createEl("a", { cls: "lm-popup-link internal-link", text: target.text, href: target.target });
+			link.addEventListener("click", (evt) => {
+				evt.preventDefault();
+				void this.options.app.workspace.openLinkText(target.target, this.options.sourcePath, Keymap.isModEvent(evt));
+			});
+		} else if (target?.kind === "web") {
+			popup.createEl("a", { cls: "lm-popup-link external-link", text: target.text, href: target.url, attr: { target: "_blank", rel: "noopener" } });
+		}
+		popup.addEventListener("keydown", (evt) => {
+			if (evt.key === "Escape") {
+				evt.preventDefault();
+				this.closePopup(true);
+			}
+		});
+		this.placePopup();
+	}
+
+	/** Closes the popup; `refocus` puts focus back on its landmark, as after Esc. */
+	private closePopup(refocus = false): void {
+		const index = this.popupIndex;
+		this.popupEl?.remove();
+		this.popupEl = null;
+		this.popupIndex = null;
+		if (refocus && index !== null) this.markEl(index)?.focus({ preventScroll: true });
+	}
+
+	/** Keeps the popup above its landmark as the view moves. */
+	private placePopup(): void {
+		const index = this.popupIndex;
+		const shape = index === null ? null : this.options.scene.landmarks[index]?.shape;
+		if (!this.popupEl || shape?.kind !== "point") return;
+		const at = toScreen(this.camera, shape.at);
+		this.popupEl.setCssProps({ "--lm-popup-x": `${at.x}px`, "--lm-popup-y": `${at.y}px` });
+	}
+
+	/** A click (a press that didn't move) on a landmark, or on the picture. */
+	private clicked(index: number | null, point: Point): void {
+		const { editing } = this.options;
+		if (editing) {
+			if (index !== null) editing.select(index);
+			else if (editing.tool() === "point" && this.picture) {
+				const at = toPicture(this.camera, point);
+				if (at.x < 0 || at.y < 0 || at.x > this.picture.width || at.y > this.picture.height) return;
+				this.addedAt = Date.now();
+				editing.add(onPicture(at, this.picture));
+			} else editing.select(null);
+			return;
+		}
+		if (index !== null && index !== this.popupIndex) this.openPopup(index);
+		else this.closePopup();
+	}
+
+	/** Whether the editor lets this landmark be dragged: not on a locked layer. */
+	private movable(index: number): boolean {
+		const landmark = this.options.scene.landmarks[index];
+		return this.options.editing !== undefined && landmark?.shape.kind === "point" && !onLockedLayer(this.options.scene, landmark);
+	}
+
 	private view(): Size {
 		return { width: this.viewportEl.clientWidth, height: this.viewportEl.clientHeight };
 	}
@@ -165,6 +327,7 @@ export class SceneViewer extends Component {
 			"--lm-zoom": String(this.camera.zoom),
 		});
 		this.zoomEl.setText(zoomLabel(this.camera.zoom));
+		this.placePopup();
 	}
 
 	fitPicture(): void {
@@ -213,7 +376,14 @@ export class SceneViewer extends Component {
 
 		this.registerDomEvent(viewport, "pointerdown", (event: PointerEvent) => {
 			if (event.button !== 0 && event.pointerType === "mouse") return;
-			this.pointers.set(event.pointerId, this.local(event));
+			const start = this.local(event);
+			this.pointers.set(event.pointerId, start);
+			const markEl = (event.target as HTMLElement | null)?.closest?.<HTMLElement>(".lm-mark");
+			const index = markEl ? Number(markEl.dataset.index) : null;
+			this.press =
+				this.pointers.size === 1
+					? { id: event.pointerId, start, index, moved: false, drag: index !== null && this.movable(index), at: null }
+					: null;
 			// Keeps the drag when the pointer leaves the scene. A pointer that can't be
 			// captured still drags while it's over it.
 			try {
@@ -222,15 +392,27 @@ export class SceneViewer extends Component {
 				// Nothing to do.
 			}
 			this.lastPinch = null;
-			viewport.addClass("is-panning");
+			if (!this.press?.drag) viewport.addClass("is-panning");
 		});
 
 		this.registerDomEvent(viewport, "pointermove", (event: PointerEvent) => {
 			const point = this.local(event);
 			if (this.picture && event.pointerType === "mouse") this.showReadout(point);
-			const previous = this.pointers.get(event.pointerId);
+			let previous = this.pointers.get(event.pointerId);
 			if (!previous) return;
+			const press = this.press?.id === event.pointerId ? this.press : null;
+			if (press && !press.moved) {
+				// Not a drag until it has gone a little way; then it starts from where it was pressed.
+				if (Math.hypot(point.x - press.start.x, point.y - press.start.y) < DRAG_START) return;
+				press.moved = true;
+				previous = press.start;
+			}
 			this.pointers.set(event.pointerId, point);
+			if (press?.drag && press.index !== null && this.pointers.size === 1) {
+				press.at = onPicture(toPicture(this.camera, point), this.picture);
+				this.markEl(press.index)?.setCssProps({ "--lm-mark-x": `${press.at.x}px`, "--lm-mark-y": `${press.at.y}px` });
+				return;
+			}
 			if (this.pointers.size === 1) {
 				this.panBy(point.x - previous.x, point.y - previous.y);
 				return;
@@ -247,6 +429,16 @@ export class SceneViewer extends Component {
 		});
 
 		const release = (event: PointerEvent): void => {
+			const press = this.press?.id === event.pointerId ? this.press : null;
+			if (press) {
+				this.press = null;
+				if (event.type === "pointerup") {
+					if (press.drag && press.moved && press.at && press.index !== null) this.options.editing?.move(press.index, press.at);
+					else if (!press.moved) this.clicked(press.index, this.local(event));
+				} else if (press.drag) {
+					this.drawMarks();
+				}
+			}
 			this.pointers.delete(event.pointerId);
 			this.lastPinch = null;
 			if (this.pointers.size === 0) viewport.removeClass("is-panning");
@@ -258,10 +450,18 @@ export class SceneViewer extends Component {
 		});
 
 		this.registerDomEvent(viewport, "dblclick", (event: MouseEvent) => {
+			// A double-click on a landmark is two clicks on it, and one that just added a point isn't a zoom.
+			if ((event.target as HTMLElement | null)?.closest?.(".lm-mark") || Date.now() - this.addedAt < 500) return;
 			this.zoomBy(event.shiftKey ? 1 / 2 : 2, this.local(event));
 		});
 
 		this.registerDomEvent(viewport, "keydown", (event: KeyboardEvent) => {
+			if (this.landmarkKey(event)) return;
+			if (event.key === "Escape" && this.popupIndex !== null) {
+				event.preventDefault();
+				this.closePopup(true);
+				return;
+			}
 			const step = 0.1 * Math.min(this.view().width, this.view().height);
 			const keys: Record<string, () => void> = {
 				ArrowLeft: () => this.panBy(step, 0),
@@ -288,6 +488,39 @@ export class SceneViewer extends Component {
 		});
 		observer.observe(viewport);
 		this.register(() => observer.disconnect());
+	}
+
+	/**
+	 * Keys on a focused landmark: Enter or Space opens it (selects it, editing). In the
+	 * editor, arrows nudge it a pixel (ten with Shift), and Delete or Backspace deletes
+	 * it. True when the key was used.
+	 */
+	private landmarkKey(event: KeyboardEvent): boolean {
+		const markEl = (event.target as HTMLElement | null)?.closest?.<HTMLElement>(".lm-mark");
+		if (!markEl || event.ctrlKey || event.metaKey || event.altKey) return false;
+		const index = Number(markEl.dataset.index);
+		const editing = this.options.editing;
+		if (event.key === "Enter" || event.key === " ") {
+			event.preventDefault();
+			if (editing) editing.select(index);
+			else if (index === this.popupIndex) this.closePopup();
+			else this.openPopup(index);
+			return true;
+		}
+		if (!editing) return false;
+		if (event.key === "Delete" || event.key === "Backspace") {
+			event.preventDefault();
+			editing.remove(index);
+			return true;
+		}
+		const nudge: Record<string, Point> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
+		const by = nudge[event.key];
+		const shape = this.options.scene.landmarks[index]?.shape;
+		if (!by || shape?.kind !== "point" || !this.movable(index)) return false;
+		event.preventDefault();
+		const step = event.shiftKey ? 10 : 1;
+		editing.move(index, onPicture({ x: shape.at.x + by.x * step, y: shape.at.y + by.y * step }, this.picture));
+		return true;
 	}
 
 	private showReadout(point: Point): void {

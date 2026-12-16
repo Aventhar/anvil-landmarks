@@ -5,7 +5,7 @@
  * the tree. Plain code, no Obsidian, so it's tested on its own.
  */
 
-import { BlockLandmark, Layer, Scene } from "../scene/types";
+import { BlockLandmark, Layer, Point, Scene } from "../scene/types";
 import { writeScene } from "../scene/write";
 
 /** What the Selected pane shows. */
@@ -90,6 +90,28 @@ export function moveLayer(scene: Scene, index: number, by: -1 | 1): boolean {
 	if (!scene.layers[index] || to < 0 || to >= scene.layers.length) return false;
 	const [layer] = scene.layers.splice(index, 1);
 	scene.layers.splice(to, 0, layer);
+	return true;
+}
+
+/** Adds a point landmark, with nothing but its place, and returns its index. */
+export function addPoint(scene: Scene, at: Point, layer = ""): number {
+	scene.landmarks.push({
+		shape: { kind: "point", at: { x: at.x, y: at.y } },
+		label: "",
+		aliases: [],
+		link: "",
+		icon: null,
+		layer: scene.layers.some((l) => l.name === layer) ? layer : "",
+		id: "",
+	});
+	return scene.landmarks.length - 1;
+}
+
+/** Moves a point landmark. False, changing nothing, for one that isn't a point or is already there. */
+export function movePoint(scene: Scene, index: number, at: Point): boolean {
+	const shape = scene.landmarks[index]?.shape;
+	if (shape?.kind !== "point" || (shape.at.x === at.x && shape.at.y === at.y)) return false;
+	shape.at = { x: at.x, y: at.y };
 	return true;
 }
 
