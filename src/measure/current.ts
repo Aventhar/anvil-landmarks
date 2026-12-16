@@ -1,21 +1,31 @@
 /**
- * The units and decimal places every scene measures with, from settings. Kept here, as
- * the toolbar's place is, so a change of settings reaches the scenes already showing.
+ * The units, decimal places and travel modes every scene measures with, from
+ * settings. Kept here, as the toolbar's place is, so a change of settings reaches the
+ * scenes already showing.
  */
 
 import { Decimals, Measuring } from "./measure";
+import { TravelModeDef, TravelSettings } from "./travel";
 import { UnitDef, Units } from "./units";
 
-let current: Measuring = { units: new Units(), decimals: "auto" };
+let current: Measuring & TravelSettings = { units: new Units(), decimals: "auto", timeUnits: [], modes: [] };
 const listeners = new Set<() => void>();
 
-export function measuring(): Measuring {
+export function measuring(): Measuring & TravelSettings {
 	return current;
 }
 
-/** Sets the units and decimals from settings, and tells the scenes showing. */
-export function setMeasuring(defs: UnitDef[], decimals: Decimals): void {
-	current = { units: new Units(defs), decimals };
+/** What measuring takes from settings. */
+export interface MeasuringSettings {
+	units: UnitDef[];
+	decimals: Decimals;
+	timeUnits: UnitDef[];
+	travel: TravelModeDef[];
+}
+
+/** Sets the units, decimals and travel modes from settings, and tells the scenes showing. */
+export function setMeasuring(settings: MeasuringSettings): void {
+	current = { units: new Units(settings.units), decimals: settings.decimals, timeUnits: settings.timeUnits, modes: settings.travel };
 	for (const listener of listeners) listener();
 }
 

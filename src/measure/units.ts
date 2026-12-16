@@ -1,5 +1,5 @@
 /**
- * Units of length: the built-in ones, and the user's own from settings. A unit either
+ * Units of length, and of time: the built-in ones, and the user's own from settings. A unit either
  * equals some amount of another (`league = 3 mi`) or is a unit of its own (`span`), the
  * root of a family that converts only within itself. See DESIGN.md, "Units".
  * Plain code, no Obsidian, so it's tested on its own.
@@ -47,8 +47,8 @@ export const BUILT_IN_UNITS: UnitDef[] = [
 	real("nautical mile", "nautical miles", "nmi", 1852),
 ];
 
-/** Other ways the built-in units are written. */
-const SPELLINGS: Record<string, string> = {
+/** Other ways the built-in lengths are written. */
+const LENGTH_SPELLINGS: Record<string, string> = {
 	meter: "m",
 	meters: "m",
 	millimeter: "mm",
@@ -61,6 +61,41 @@ const SPELLINGS: Record<string, string> = {
 	'"': "in",
 	"'": "ft",
 };
+
+/** A kind of unit: its built-in units, other spellings, and the root they all come to. */
+export interface UnitBase {
+	defs: UnitDef[];
+	spellings: Record<string, string>;
+	root: string;
+}
+
+/** Lengths, through the metre. */
+export const LENGTHS: UnitBase = { defs: BUILT_IN_UNITS, spellings: LENGTH_SPELLINGS, root: "m" };
+
+const time = (name: string, symbol: string, amount: number, unit: string): UnitDef => ({
+	name,
+	plural: "",
+	symbol,
+	equals: unit ? { amount, unit } : null,
+});
+
+/**
+ * Times, through the second. A day is 24 hours unless a travel mode travels fewer a
+ * day: then a day of travel is that many hours, and a week seven of them.
+ */
+export function timeBase(hoursPerDay: number | null = null): UnitBase {
+	return {
+		defs: [
+			time("second", "s", 1, ""),
+			time("minute", "min", 60, "s"),
+			time("hour", "h", 60, "min"),
+			time("day", "", hoursPerDay && hoursPerDay > 0 ? hoursPerDay : 24, "h"),
+			time("week", "", 7, "day"),
+		],
+		spellings: { sec: "s", secs: "s", mins: "min", hr: "h", hrs: "h", d: "day", wk: "week", wks: "week" },
+		root: "s",
+	};
+}
 
 export function pluralOf(def: UnitDef): string {
 	return def.plural || `${def.name}s`;
@@ -75,11 +110,11 @@ export class Units {
 	/** The user's units that couldn't be worked out, and why. */
 	readonly problems: Array<{ name: string; problem: string }> = [];
 
-	constructor(custom: UnitDef[] = []) {
+	constructor(custom: UnitDef[] = [], base: UnitBase = LENGTHS) {
 		const defs = new Map<string, { def: UnitDef; builtIn: boolean }>();
-		for (const def of BUILT_IN_UNITS) defs.set(def.symbol, { def, builtIn: true });
+		for (const def of base.defs) defs.set(def.symbol || def.name, { def, builtIn: true });
 		const lookup = (text: string): { def: UnitDef; builtIn: boolean } | undefined => {
-			const spelled = SPELLINGS[text.toLowerCase()] ?? text;
+			const spelled = base.spellings[text.toLowerCase()] ?? text;
 			for (const entry of defs.values()) {
 				const { def } = entry;
 				if ([def.name, pluralOf(def), def.symbol].includes(spelled)) return entry;
@@ -104,18 +139,18 @@ export class Units {
 		const resolve = (def: UnitDef, builtIn: boolean, seen: Set<UnitDef>): Unit | null => {
 			if (resolved.has(def)) return resolved.get(def) ?? null;
 			if (!def.equals) {
-				const unit = { def, root: builtIn ? "m" : def.name, factor: 1, builtIn };
+				const unit = { def, root: builtIn ? base.root : def.name, factor: 1, builtIn };
 				resolved.set(def, unit);
 				return unit;
 			}
-			const base = lookup(def.equals.unit);
-			if (!base || seen.has(base.def) || !(def.equals.amount > 0)) {
+			const of = lookup(def.equals.unit);
+			if (!of || seen.has(of.def) || !(def.equals.amount > 0)) {
 				resolved.set(def, null);
 				return null;
 			}
 			seen.add(def);
-			const of = resolve(base.def, base.builtIn, seen);
-			const unit = of ? { def, root: of.root, factor: def.equals.amount * of.factor, builtIn } : null;
+			const from = resolve(of.def, of.builtIn, seen);
+			const unit = from ? { def, root: from.root, factor: def.equals.amount * from.factor, builtIn } : null;
 			resolved.set(def, unit);
 			return unit;
 		};
@@ -136,7 +171,7 @@ export class Units {
 				if (!this.byLower.has(text.toLowerCase())) this.byLower.set(text.toLowerCase(), unit);
 			}
 		}
-		for (const [spelling, symbol] of Object.entries(SPELLINGS)) {
+		for (const [spelling, symbol] of Object.entries(base.spellings)) {
 			const unit = this.byText.get(symbol);
 			if (unit && !this.byLower.has(spelling)) this.byLower.set(spelling, unit);
 		}

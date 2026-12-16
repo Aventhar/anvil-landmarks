@@ -40,9 +40,14 @@ from `Aventhar/anvil-landmarks`. Built so far:
   editor, draw a line along something you know and type its length (`25 m`). Units:
   mm to nautical miles built in, and your own in Settings (a league of 3 mi, or a
   unit of its own for an invented world).
+- **Travel time**: travel modes in Settings (On foot at 3 mph, 8 hours a day; a horse
+  at 30 mi a day; a riverboat at 5 knots; your own, in any units), and your own units
+  of time (a watch of 4 h). A scene picks its modes, and measured lines and paths say
+  how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units and modes with
+  Export and Import in Settings.
 - **Sample scenes**, from Settings.
 
-Not yet: layers aren't shown over the picture, and there's no travel time yet. The plan, step by step, is in
+Not yet: layers aren't shown over the picture. The plan, step by step, is in
 [DESIGN.md](DESIGN.md).
 
 ## Samples

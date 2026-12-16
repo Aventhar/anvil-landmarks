@@ -813,6 +813,36 @@ body {
 	font-weight: var(--font-semibold);
 }
 
+/* Travel times under the figures: each mode's icon, name and time. */
+.anvil-landmarks .lm-measure-travel {
+	padding-top: var(--anvil-space-2);
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.anvil-landmarks .lm-measure-travel .lm-measure-label {
+	display: flex;
+	align-items: center;
+	gap: var(--anvil-space-2);
+}
+
+.anvil-landmarks .lm-measure-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.2em;
+	height: 1.2em;
+}
+
+.anvil-landmarks .lm-measure-icon svg {
+	width: 1em;
+	height: 1em;
+}
+
+.anvil-landmarks .lm-measure-row.is-problem .lm-measure-value {
+	color: var(--text-faint);
+	font-weight: normal;
+}
+
 .anvil-landmarks .lm-measure-note {
 	color: var(--text-muted);
 }

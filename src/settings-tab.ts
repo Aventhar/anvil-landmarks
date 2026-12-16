@@ -6,8 +6,11 @@ import { DECIMALS } from "./measure/measure";
 
 /** The decimal places as the dropdown names them: words, as numbers would be put first. */
 const DECIMAL_KEYS = ["auto", "none", "one", "two", "three"];
-import { UnitDef, Units, describeUnit } from "./measure/units";
+import { LENGTHS, UnitDef, Units, describeUnit, timeBase } from "./measure/units";
 import { UnitModal } from "./unit-modal";
+import { TravelModeDef } from "./measure/travel";
+import { Definitions } from "./measure/exchange";
+import { ExportModal, ImportFileModal, TravelModeModal, importFile } from "./travel-modals";
 
 export type SettingsHost = Plugin &
 	SampleInstaller & {
@@ -17,6 +20,7 @@ export type SettingsHost = Plugin &
 		followsTools(): boolean;
 		setAnvilFolder(value: unknown): Promise<void>;
 		setUseToolsFolder(on: boolean): Promise<void>;
+		exportsFolder(): string;
 	};
 
 /**
@@ -89,7 +93,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 							options: { auto: "Automatic", none: "None", one: "One", two: "Two", three: "Three" },
 						},
 					},
-					...this.unitItems(),
+					...this.unitItems("length"),
 					{
 						name: "Add a unit",
 						desc:
@@ -97,7 +101,52 @@ export class LandmarksSettingTab extends PluginSettingTab {
 							"one another. Add your own: a league of 3 mi, a hex of 6 mi, or a unit of its " +
 							"own for an invented world.",
 						render: (setting) => {
-							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editUnit(null)));
+							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editUnit(null, "length")));
+						},
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Travel",
+				cls: "lm-settings-card",
+				items: [
+					...this.modeItems(),
+					{
+						name: "Add a travel mode",
+						desc:
+							"A way of travelling, with a speed in any units: 3 mph, 30 mi per day, 5 knots. " +
+							"Scenes choose which modes they show, and measured paths say how long each takes.",
+						render: (setting) => {
+							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editMode(null)));
+						},
+					},
+					...this.timeUnitItems(),
+					{
+						name: "Add a unit of time",
+						desc: "Built in: seconds, minutes, hours, days and weeks. Add your own: a watch of 4 h, a turn of 10 min, a tenday.",
+						render: (setting) => {
+							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editUnit(null, "time")));
+						},
+					},
+					{
+						name: "Share units and travel modes",
+						desc: `Export some or all of your units, units of time and travel modes to a file in ${this.plugin.exportsFolder()}, or import one. Importing never replaces yours without asking.`,
+						render: (setting) => {
+							setting.addButton((btn) =>
+								btn.setButtonText("Export…").onClick(() => new ExportModal(this.app, this.definitions(), this.plugin.exportsFolder()).open())
+							);
+							setting.addButton((btn) =>
+								btn.setButtonText("Import…").onClick(() =>
+									new ImportFileModal(this.app, (file) => {
+										void importFile(this.app, file, this.definitions(), async (definitions) => {
+											Object.assign(this.plugin.data, { units: definitions.units, timeUnits: definitions.timeUnits, travel: definitions.travel });
+											await this.plugin.save();
+											this.update();
+										});
+									}).open()
+								)
+							);
 						},
 					},
 				],
@@ -184,10 +233,11 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		];
 	}
 
-	/** A row for each of the user's own units, to change or remove. */
-	private unitItems(): SettingGroupItem[] {
-		const defs = this.plugin.data.units;
-		const problems = new Units(defs).problems;
+	/** A row for each of the user's own units, of length or of time, to change or remove. */
+	private unitItems(kind: "length" | "time"): SettingGroupItem[] {
+		const key = kind === "time" ? "timeUnits" : "units";
+		const defs = this.plugin.data[key];
+		const problems = new Units(defs, kind === "time" ? timeBase() : LENGTHS).problems;
 		return defs.map((def) => {
 			const problem = problems.find((p) => p.name === def.name);
 			const symbol = def.symbol ? ` (${def.symbol})` : "";
@@ -196,13 +246,13 @@ export class LandmarksSettingTab extends PluginSettingTab {
 				desc: problem ? `${def.name} ${problem.problem} Change it, or add what it needs.` : describeUnit(def),
 				render: (setting) => {
 					if (problem) setting.settingEl.addClass("lm-setting-problem");
-					setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editUnit(def)));
+					setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editUnit(def, kind)));
 					setting.addExtraButton((b) =>
 						b
 							.setIcon("trash-2")
 							.setTooltip("Remove")
 							.onClick(async () => {
-								this.plugin.data.units = this.plugin.data.units.filter((u) => u !== def);
+								this.plugin.data[key] = this.plugin.data[key].filter((u) => u !== def);
 								await this.plugin.save();
 								this.update();
 							})
@@ -212,15 +262,70 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		});
 	}
 
-	private editUnit(def: UnitDef | null): void {
-		const others = this.plugin.data.units.filter((u) => u !== def);
-		new UnitModal(this.app, def, others, (unit) => {
-			const units = this.plugin.data.units;
-			const index = def ? units.indexOf(def) : -1;
-			if (index >= 0) units[index] = unit;
-			else units.push(unit);
-			void this.plugin.save().then(() => this.update());
-		}).open();
+	private timeUnitItems(): SettingGroupItem[] {
+		return this.unitItems("time");
+	}
+
+	private editUnit(def: UnitDef | null, kind: "length" | "time"): void {
+		const key = kind === "time" ? "timeUnits" : "units";
+		const others = this.plugin.data[key].filter((u) => u !== def);
+		new UnitModal(
+			this.app,
+			def,
+			others,
+			(unit) => {
+				const units = this.plugin.data[key];
+				const index = def ? units.indexOf(def) : -1;
+				if (index >= 0) units[index] = unit;
+				else units.push(unit);
+				void this.plugin.save().then(() => this.update());
+			},
+			kind
+		).open();
+	}
+
+	/** A row for each travel mode, to change or remove. */
+	private modeItems(): SettingGroupItem[] {
+		return this.plugin.data.travel.map((mode) => ({
+			name: `${mode.icon ? `${mode.icon} ` : ""}${mode.name}`,
+			desc: `${mode.speed}${mode.hoursPerDay ? `, ${mode.hoursPerDay} hours of travel a day` : ", round the clock"}.`,
+			render: (setting) => {
+				setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editMode(mode)));
+				setting.addExtraButton((b) =>
+					b
+						.setIcon("trash-2")
+						.setTooltip("Remove")
+						.onClick(async () => {
+							this.plugin.data.travel = this.plugin.data.travel.filter((m) => m !== mode);
+							await this.plugin.save();
+							this.update();
+						})
+				);
+			},
+		}));
+	}
+
+	private editMode(mode: TravelModeDef | null): void {
+		const { data } = this.plugin;
+		new TravelModeModal(
+			this.app,
+			mode,
+			data.travel.filter((m) => m !== mode),
+			new Units(data.units),
+			data.timeUnits,
+			(changed) => {
+				const index = mode ? data.travel.indexOf(mode) : -1;
+				if (index >= 0) data.travel[index] = changed;
+				else data.travel.push(changed);
+				void this.plugin.save().then(() => this.update());
+			}
+		).open();
+	}
+
+	/** Units, units of time and travel modes, as exports and imports carry them. */
+	private definitions(): Definitions {
+		const { units, timeUnits, travel } = this.plugin.data;
+		return { units, timeUnits, travel };
 	}
 
 	/** What the Anvil-Tools folder row says, with why it's greyed out when it is. */

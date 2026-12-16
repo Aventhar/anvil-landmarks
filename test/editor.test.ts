@@ -15,6 +15,7 @@ import { findTargetFence, unchangedSince } from "../src/editor/save";
 import { readSceneBlock } from "../src/scene/read";
 import { Scene } from "../src/scene/types";
 import { migrateData } from "../src/settings";
+import { defaultTravelModes } from "../src/measure/travel";
 
 const SOURCE = `picture: map.png
 layers:
@@ -168,7 +169,21 @@ describe("finding the block again to save", () => {
 
 describe("settings", () => {
 	it("reads saved settings, with defaults for anything missing or wrong", () => {
-		expect(migrateData(null)).toEqual({ dataVersion: 1, editorMode: "modal", toolbar: "over", useToolsFolder: true, folder: "Anvil", units: [], decimals: "auto" });
+		expect(migrateData(null)).toEqual({
+			dataVersion: 1,
+			editorMode: "modal",
+			toolbar: "over",
+			useToolsFolder: true,
+			folder: "Anvil",
+			units: [],
+			decimals: "auto",
+			timeUnits: [],
+			travel: defaultTravelModes(),
+		});
+		expect(migrateData({ travel: [] }).travel).toEqual([]);
+		expect(migrateData({ travel: [{ name: "Cart", speed: "2 mph", hoursPerDay: 30 }, { speed: "1 mph" }] }).travel).toEqual([
+			{ name: "Cart", icon: "", speed: "2 mph", hoursPerDay: null },
+		]);
 		expect(migrateData({ useToolsFolder: false, folder: "/Assets//Anvil/" })).toMatchObject({ useToolsFolder: false, folder: "Assets/Anvil" });
 		expect(migrateData({ useToolsFolder: "yes" }).useToolsFolder).toBe(true);
 		expect(migrateData({ toolbar: "below" }).toolbar).toBe("below");

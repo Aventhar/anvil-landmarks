@@ -16,6 +16,8 @@ import { readSceneBlock } from "../scene/read";
 import { BlockLandmark, LandmarkShape, Point, Problem, Scene } from "../scene/types";
 import { measuring } from "../measure/current";
 import { figures, figuresText, sceneRuler } from "../measure/measure";
+import { readSpeed, readTravelItem, timeUnitsFor, travelText, travelTimes } from "../measure/travel";
+import { pathLength } from "../view/shapes";
 import { askLength, scaleFrom } from "./calibrate";
 import { iconText, scaleText } from "../scene/write";
 import { readIcon, readScale } from "../scene/values";
@@ -901,6 +903,7 @@ export class SceneEditor extends Component {
 		});
 
 		this.measuringFields(el);
+		this.travelFields(el);
 
 		new Setting(el)
 			.setName("Height in notes")
@@ -986,6 +989,78 @@ export class SceneEditor extends Component {
 					this.changed(true, false);
 				});
 			});
+	}
+
+	/**
+	 * The scene's travel modes: those in Settings, each on or off for this scene, with
+	 * a speed of its own if this scene needs one (horses on rough ground). Modes the
+	 * scene names that Settings doesn't have are listed, to remove or to add in Settings.
+	 */
+	private travelFields(el: HTMLElement): void {
+		const state = this.state as EditorState;
+		const { draft } = state;
+		const { modes, units, timeUnits } = measuring();
+		new Setting(el)
+			.setName("Travel")
+			.setHeading()
+			.setDesc(
+				draft.scale
+					? "How long measured lines and paths take, for each way of travelling this scene uses. Modes are defined in Settings."
+					: "Travel times need a scale. Modes are defined in Settings."
+			);
+		const items = (): Array<{ name: string; speed: string }> => draft.travel.map(readTravelItem);
+		const write = (list: Array<{ name: string; speed: string }>): void => {
+			draft.travel = list.map((i) => (i.speed ? `${i.name}: ${i.speed}` : i.name));
+			this.changed(false, false);
+		};
+		for (const mode of modes) {
+			const index = (): number => items().findIndex((i) => i.name.toLowerCase() === mode.name.toLowerCase());
+			const on = index() >= 0;
+			const row = new Setting(el)
+				.setName(`${mode.icon ? `${mode.icon} ` : ""}${mode.name}`)
+				.setDesc(`${mode.speed}${mode.hoursPerDay ? `, ${mode.hoursPerDay} h a day` : ""}.`);
+			row.addText((t) => {
+				t.setPlaceholder(mode.speed).setValue(on ? items()[index()].speed : "");
+				t.setDisabled(!on);
+				t.inputEl.setAttribute("aria-label", `${mode.name}'s speed in this scene`);
+				t.onChange((value) => {
+					const text = value.trim();
+					const read = text ? readSpeed(text, units, timeUnitsFor(timeUnits, mode.hoursPerDay)) : null;
+					t.inputEl.toggleClass("lm-invalid", read !== null && "problem" in read);
+					if (read && "problem" in read) return;
+					const list = items();
+					const i = index();
+					if (i < 0) return;
+					list[i] = { name: list[i].name, speed: text };
+					write(list);
+				});
+			});
+			row.addToggle((toggle) =>
+				toggle.setValue(on).onChange((value) => {
+					const list = items();
+					const i = index();
+					if (value && i < 0) list.push({ name: mode.name, speed: "" });
+					if (!value && i >= 0) list.splice(i, 1);
+					write(list);
+					this.renderSelected();
+				})
+			);
+		}
+		for (const item of items()) {
+			if (modes.some((m) => m.name.toLowerCase() === item.name.toLowerCase())) continue;
+			new Setting(el)
+				.setName(item.name)
+				.setDesc("This scene uses it, but it isn't a travel mode in Settings. Add it there, or remove it here.")
+				.addExtraButton((b) =>
+					b
+						.setIcon("x")
+						.setTooltip("Remove")
+						.onClick(() => {
+							write(items().filter((i) => i.name !== item.name));
+							this.renderSelected();
+						})
+				);
+		}
 	}
 
 	/** The line drawn to calibrate from: its real length asked, and the scale worked out. */
@@ -1196,12 +1271,13 @@ export class SceneEditor extends Component {
 		const { shape } = landmark;
 		const { units, decimals } = measuring();
 		const measured = shape.kind === "point" ? [] : figures(shape.kind, shape.points, sceneRuler(draft, units), decimals);
+		const travel = shape.kind === "path" ? travelText(travelTimes(pathLength(shape.points), draft, measuring())) : "";
 		new Setting(el)
 			.setName("Place")
 			.setDesc(
 				shape.kind === "point"
 					? `A point at ${Math.round(shape.at.x)}, ${Math.round(shape.at.y)}.`
-					: `${shape.kind === "area" ? "An area" : "A path"} through ${shape.points.length} points. ${figuresText(shape.kind === "path" ? measured.slice(0, 1) : measured)}.`
+					: `${shape.kind === "area" ? "An area" : "A path"} through ${shape.points.length} points. ${figuresText(shape.kind === "path" ? measured.slice(0, 1) : measured)}.${travel ? ` ${travel}.` : ""}`
 			);
 	}
 

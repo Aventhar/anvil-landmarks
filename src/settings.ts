@@ -8,6 +8,7 @@
 import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { DECIMALS, Decimals } from "./measure/measure";
 import { UnitDef } from "./measure/units";
+import { TravelModeDef, defaultTravelModes } from "./measure/travel";
 
 /** Where the scene editor opens, as in Anvil-Layouts: over the workspace, in a window, or in a tab. */
 export type EditorMode = "modal" | "window" | "tab";
@@ -33,10 +34,14 @@ export interface LandmarksData {
 	units: UnitDef[];
 	/** Decimal places in measurements. */
 	decimals: Decimals;
+	/** The user's own units of time. */
+	timeUnits: UnitDef[];
+	/** Ways of travelling, for travel times. */
+	travel: TravelModeDef[];
 }
 
 export function defaultData(): LandmarksData {
-	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto" };
+	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes() };
 }
 
 /** Saved settings as this version reads them: anything missing or unknown gets its default. */
@@ -50,13 +55,15 @@ export function migrateData(saved: unknown): LandmarksData {
 	data.folder = cleanAnvilFolder(record.folder);
 	if (DECIMALS.includes(record.decimals as Decimals)) data.decimals = record.decimals as Decimals;
 	if (Array.isArray(record.units)) data.units = record.units.map(readUnitDef).filter((u): u is UnitDef => u !== null);
+	if (Array.isArray(record.timeUnits)) data.timeUnits = record.timeUnits.map(readUnitDef).filter((u): u is UnitDef => u !== null);
+	if (Array.isArray(record.travel)) data.travel = record.travel.map(readTravelMode).filter((m): m is TravelModeDef => m !== null);
 	return data;
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
 /** A saved unit, or null for one without a name. What it equals is dropped if it isn't readable. */
-function readUnitDef(saved: unknown): UnitDef | null {
+export function readUnitDef(saved: unknown): UnitDef | null {
 	if (typeof saved !== "object" || saved === null) return null;
 	const record = saved as Record<string, unknown>;
 	const name = text(record.name);
@@ -65,4 +72,19 @@ function readUnitDef(saved: unknown): UnitDef | null {
 	const amount = typeof equals?.amount === "number" && equals.amount > 0 ? equals.amount : null;
 	const unit = text(equals?.unit);
 	return { name, plural: text(record.plural), symbol: text(record.symbol), equals: amount !== null && unit ? { amount, unit } : null };
+}
+
+/** A saved travel mode, or null for one without a name. */
+export function readTravelMode(saved: unknown): TravelModeDef | null {
+	if (typeof saved !== "object" || saved === null) return null;
+	const record = saved as Record<string, unknown>;
+	const name = text(record.name);
+	if (!name) return null;
+	const hours = record.hoursPerDay;
+	return {
+		name,
+		icon: text(record.icon),
+		speed: text(record.speed),
+		hoursPerDay: typeof hours === "number" && hours > 0 && hours <= 24 ? hours : null,
+	};
 }

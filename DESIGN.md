@@ -584,7 +584,19 @@ export. An exported file can be shared on its own: everything the scene needs is
    (a measurement into a landmark), several rings, grid rules (step 16) and layers'
    own scales (step 10).*
 8. **Travel time**: travel modes, custom time units, times on paths; exporting and
-   importing units and modes.
+   importing units and modes. *Built: `src/measure/travel.ts` reads speeds as people
+   write them (3 mph, 30 mi per day, 10 km/h, 5 knots, 2 hexes per watch) and writes
+   times in at most two units, the largest first (2 days 3 h), in the user's own
+   unit when a speed is per one (3 watches 1 h). A mode's hours a day make a day of
+   travel that long. Settings start with On foot, Horse and Riverboat, so the map
+   sample works at once, and add and change modes and units of time. A scene's
+   `travel:` lists its modes, each with a speed of its own if it needs one
+   (`"Horse: 20 mi per day"`), chosen in the editor's scene settings. Times show
+   under a measured line or path, in a path landmark's popup and in the editor's
+   Place; a mode that can't be worked out says why. `src/measure/exchange.ts` exports
+   chosen sections to `<name>.units.json` in Exports and imports one: new is added,
+   the same skipped, and each that differs under the same name is the user's choice
+   (keep mine, take the file's, keep both).*
 9. **Study mode**: reveal, where is it, what is it.
 10. **Layers and views**: image layers, show and hide, opacity, named views; windows
     onto another scene. A **frame** layer: a picture with see-through parts (an old

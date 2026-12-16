@@ -59,7 +59,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	async onload(): Promise<void> {
 		this.data = migrateData(await this.loadData());
 		setToolbarPlace(this.data.toolbar);
-		setMeasuring(this.data.units, this.data.decimals);
+		setMeasuring(this.data);
 		// Editing is desktop first: on mobile, scenes are for viewing.
 		const canEdit = !Platform.isMobile;
 		const edit = canEdit ? (file: TFile, index: number) => void this.editScene({ file, index }) : undefined;
@@ -130,13 +130,13 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	async onExternalSettingsChange(): Promise<void> {
 		this.data = migrateData(await this.loadData());
 		setToolbarPlace(this.data.toolbar);
-		setMeasuring(this.data.units, this.data.decimals);
+		setMeasuring(this.data);
 		if (this.settingTab?.containerEl.isShown()) this.settingTab.update();
 	}
 
 	async save(): Promise<void> {
 		setToolbarPlace(this.data.toolbar);
-		setMeasuring(this.data.units, this.data.decimals);
+		setMeasuring(this.data);
 		await this.saveData(this.data);
 	}
 
@@ -256,6 +256,11 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	 * Where samples are offered to go: a folder of their own in Samples, in the Anvil
 	 * folder, so they don't mix with other plugins' samples and can move with it.
 	 */
+	/** Where exports go: the Anvil folder's Exports. */
+	exportsFolder(): string {
+		return normalizePath(anvilSubfolderOf(this.data.folder, "exports"));
+	}
+
 	samplesFolder(): string {
 		return normalizePath(`${anvilSubfolderOf(this.data.folder, "samples")}/${SAMPLES_ROOT}`);
 	}

@@ -19,6 +19,8 @@ import { App, Component, Keymap, MarkdownRenderer, Menu, TFile, setIcon } from "
 import { Calibration, LandmarkShape, Point, Scene, Size } from "../scene/types";
 import { measuring, onMeasuringChange } from "../measure/current";
 import { MeasureKind, figures, figuresText, lengthText, sceneRuler } from "../measure/measure";
+import { TravelTime, travelText, travelTimes } from "../measure/travel";
+import { readIcon } from "../scene/values";
 import { ToolbarPlace } from "../settings";
 import { landmarkName } from "../editor/draft";
 import {
@@ -46,7 +48,7 @@ import {
 	sameRef,
 	shownLandmarks,
 } from "./landmarks";
-import { drawCircle, drawFigure, drawMark, drawShape, placeMark, reshapeShape, shapesSvg } from "./marks";
+import { drawCircle, drawFigure, drawIcon, drawMark, drawShape, placeMark, reshapeShape, shapesSvg } from "./marks";
 import { MIN_POINTS, anchorOf, bounds, midpoints, midway, pathLength, translated, withPoint, withPointAdded, withPointRemoved } from "./shapes";
 import { findPicture } from "./picture";
 
@@ -562,6 +564,8 @@ export class SceneViewer extends Component {
 		if (shape.kind !== "point") {
 			const list = figures(shape.kind, shape.points, this.ruler(), measuring().decimals);
 			popup.createDiv({ cls: "lm-popup-figures", text: figuresText(shape.kind === "path" ? list.slice(0, 1) : list) });
+			const travel = shape.kind === "path" ? travelText(travelTimes(pathLength(shape.points), this.options.scene, measuring())) : "";
+			if (travel) popup.createDiv({ cls: "lm-popup-figures lm-popup-travel", text: travel });
 		}
 		const note = ref.kind === "note" ? this.options.app.vault.getFileByPath(landmark.link) : null;
 		const target = note ? null : linkTarget(landmark.link);
@@ -789,6 +793,27 @@ export class SceneViewer extends Component {
 		drawFigure(this.traceEl, points[points.length - 1], text).toggleClass("is-done", done);
 	}
 
+	/** How long the measured line or path takes, for each of the scene's travel modes. */
+	private drawTravel(panel: HTMLElement, travel: TravelTime[]): void {
+		const rows = panel.createDiv({ cls: "lm-measure-figures lm-measure-travel" });
+		for (const mode of travel) {
+			const row = rows.createDiv({ cls: "lm-measure-row" });
+			const label = row.createSpan({ cls: "lm-measure-label" });
+			const read = mode.icon ? readIcon(mode.icon) : null;
+			if (read && "value" in read) drawIcon(label.createSpan({ cls: "lm-measure-icon" }), read.value, this.options.app, this.options.sourcePath);
+			label.appendText(mode.name);
+			if ("time" in mode) {
+				row.createSpan({ cls: "lm-measure-value", text: mode.time });
+			} else {
+				row.addClass("is-problem");
+				row.createSpan({ cls: "lm-measure-value", text: "—" });
+			}
+		}
+		for (const mode of travel) {
+			if ("problem" in mode) panel.createDiv({ cls: "lm-measure-note", text: `${mode.name} ${mode.problem}` });
+		}
+	}
+
 	/** The panel for what was last measured: its figures, a unit to show them in, Copy and Clear. */
 	private drawMeasurePanel(): void {
 		const measured = this.measured;
@@ -807,6 +832,8 @@ export class SceneViewer extends Component {
 			row.createSpan({ cls: "lm-measure-label", text: label });
 			row.createSpan({ cls: "lm-measure-value", text: value });
 		}
+		const travel = measured.kind === "ruler" || measured.kind === "path" ? travelTimes(pathLength(measured.points), this.options.scene, measuring()) : [];
+		if (travel.length) this.drawTravel(panel, travel);
 		if (ruler.note) panel.createDiv({ cls: "lm-measure-note", text: ruler.note });
 		const actions = panel.createDiv({ cls: "lm-measure-actions" });
 		const family = ruler.unit ? measuring().units.family(ruler.unit) : [];
@@ -828,7 +855,8 @@ export class SceneViewer extends Component {
 			el.addEventListener("click", action);
 		};
 		button("copy", "Copy the figures", () => {
-			void navigator.clipboard.writeText(figuresText(list));
+			const times = travelText(travel);
+			void navigator.clipboard.writeText(times ? `${figuresText(list)} · ${times}` : figuresText(list));
 		});
 		button("x", "Clear", () => {
 			this.measured = null;
