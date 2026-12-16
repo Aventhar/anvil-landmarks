@@ -23,7 +23,11 @@ export class SceneView extends ItemView {
 	private state: SceneViewState = { note: "", index: 0 };
 	private viewer: SceneViewer | null = null;
 
-	constructor(leaf: WorkspaceLeaf) {
+	/** `edit` opens the scene editor on a scene: given on desktop only. */
+	constructor(
+		leaf: WorkspaceLeaf,
+		private edit?: (file: TFile, index: number) => void
+	) {
 		super(leaf);
 	}
 
@@ -111,6 +115,17 @@ export class SceneView extends ItemView {
 			this.contentEl.createDiv({ cls: "lm-viewer-notice lm-viewer-notice-error", text: reason });
 			return;
 		}
-		this.viewer = this.addChild(new SceneViewer(this.contentEl, { app: this.app, scene: block, sourcePath: file.path, inTab: true, camera }));
+		const index = fence.index;
+		const edit = this.edit;
+		this.viewer = this.addChild(
+			new SceneViewer(this.contentEl, {
+				app: this.app,
+				scene: block,
+				sourcePath: file.path,
+				inTab: true,
+				camera,
+				edit: edit ? () => edit(file, index) : undefined,
+			})
+		);
 	}
 }

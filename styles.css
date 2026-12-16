@@ -365,3 +365,292 @@ body {
 .setting-group.lm-settings-card + .setting-group.lm-settings-card {
 	margin-top: var(--anvil-space-7);
 }
+
+/* ------------------------------------------------------------ scene editor -- */
+/*
+ * The scene editor, laid out as Anvil-Layouts' layout editor is: four panes in a 2x2
+ * grid, header and Selected on the left, tree and canvas on the right. The same
+ * spacing, borders and pane titles, so the suite's editors read as one tool.
+ */
+
+.anvil-landmarks.lm-editor {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	padding: 0;
+	overflow: hidden;
+}
+
+/* The editor as a dialog: sized like its window, never past the screen, and fixed so
+   it doesn't jump as panes fill and empty. */
+.modal.lm-editor-modal {
+	width: min(1280px, 94vw);
+	max-width: none;
+	height: min(860px, 90vh);
+	max-height: none;
+	display: flex;
+	flex-direction: column;
+	/* Room above the panes for the close button in the top-right corner. */
+	padding: 32px var(--anvil-space-2) var(--anvil-space-2);
+}
+
+.modal.lm-editor-modal > .modal-title:empty {
+	display: none;
+}
+
+.modal.lm-editor-modal > .modal-content.lm-editor {
+	flex: 1 1 auto;
+	height: auto;
+	min-height: 0;
+}
+
+.anvil-landmarks .lm-editor-body {
+	flex: 1 1 auto;
+	display: grid;
+	grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+	/* The header sizes the first row; the tree shares it without stretching it (see
+	   the slot below), and the second row takes the rest. */
+	grid-template-rows: auto minmax(0, 1fr);
+	gap: var(--anvil-space-5);
+	padding: var(--anvil-space-5);
+	min-height: 0;
+}
+
+.anvil-landmarks .lm-editor-header {
+	grid-column: 1;
+	grid-row: 1;
+	padding: var(--anvil-space-4) var(--anvil-space-6);
+	border: 1px solid var(--anvil-border);
+	border-radius: var(--anvil-radius-l);
+}
+
+.anvil-landmarks .lm-editor-header .setting-item {
+	padding: var(--anvil-space-3) 0;
+	border: none;
+}
+
+.anvil-landmarks .lm-editor-actions .setting-item-control {
+	justify-content: flex-start;
+	flex-wrap: wrap;
+	gap: var(--anvil-space-3);
+}
+
+.anvil-landmarks .lm-editor-actions .setting-item-info {
+	display: none;
+}
+
+/* The tree's pane is placed absolutely inside its slot, so a long list scrolls
+   instead of stretching the first row and squeezing the canvas. */
+.anvil-landmarks .lm-editor-tree-slot {
+	grid-column: 2;
+	grid-row: 1;
+	position: relative;
+	min-height: 0;
+}
+
+.anvil-landmarks .lm-editor-tree-pane {
+	position: absolute;
+	inset: 0;
+}
+
+.anvil-landmarks .lm-editor-selected-pane {
+	grid-column: 1;
+	grid-row: 2;
+}
+
+.anvil-landmarks .lm-editor-canvas-pane {
+	grid-column: 2;
+	grid-row: 2;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.anvil-landmarks .lm-editor-pane {
+	overflow-y: auto;
+	padding: var(--anvil-space-5) var(--anvil-space-6);
+	min-width: 0;
+	min-height: 0;
+	border: 1px solid var(--anvil-border);
+	border-radius: var(--anvil-radius-l);
+}
+
+.anvil-landmarks .lm-editor-pane-title {
+	font-size: var(--anvil-text-smaller);
+	text-transform: uppercase;
+	letter-spacing: 1px;
+	color: var(--anvil-faint);
+	margin-bottom: var(--anvil-space-4);
+}
+
+.anvil-landmarks .lm-editor-canvas {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 0;
+	border-radius: var(--anvil-radius-m);
+	overflow: hidden;
+}
+
+.anvil-landmarks .lm-editor-hint {
+	color: var(--anvil-muted);
+	padding: var(--anvil-space-4) 0;
+}
+
+.anvil-landmarks .lm-editor-problems {
+	margin-top: var(--anvil-space-3);
+	color: var(--anvil-warning);
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-landmarks .lm-editor-problems summary {
+	cursor: pointer;
+}
+
+/* The tree: each row a bordered box, as in Anvil-Layouts' Blocks pane. */
+.anvil-landmarks .lm-tree-heading {
+	margin: var(--anvil-space-5) 0 var(--anvil-space-3);
+	font-size: var(--anvil-text-smaller);
+	font-weight: var(--font-semibold);
+	color: var(--anvil-muted);
+}
+
+.anvil-landmarks .lm-tree-group {
+	margin-bottom: var(--anvil-space-3);
+}
+
+.anvil-landmarks .lm-tree-group-title {
+	margin: var(--anvil-space-2) 0;
+	font-size: var(--anvil-text-smaller);
+	color: var(--anvil-faint);
+}
+
+.anvil-landmarks .lm-tree-row {
+	display: flex;
+	align-items: center;
+	gap: var(--anvil-space-3);
+	padding: var(--anvil-space-2) var(--anvil-space-3);
+	margin-bottom: 3px;
+	border: 1px solid var(--anvil-border);
+	border-radius: var(--anvil-radius-s);
+	cursor: pointer;
+}
+
+.anvil-landmarks .lm-tree-row:hover {
+	background: var(--anvil-hover);
+}
+
+.anvil-landmarks .lm-tree-row.is-selected {
+	border-color: var(--anvil-accent);
+	background: var(--background-modifier-active-hover, var(--anvil-panel));
+}
+
+.anvil-landmarks .lm-tree-row:focus-visible {
+	outline: 2px solid var(--anvil-border-focus);
+	outline-offset: -2px;
+}
+
+/* A hidden layer reads as hidden. */
+.anvil-landmarks .lm-tree-row.is-muted .lm-tree-name,
+.anvil-landmarks .lm-tree-row.is-muted .lm-tree-icon {
+	opacity: 0.5;
+}
+
+.anvil-landmarks .lm-tree-icon {
+	display: flex;
+	flex: 0 0 auto;
+	color: var(--anvil-muted);
+}
+
+.anvil-landmarks .lm-tree-name {
+	flex: 0 1 auto;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.anvil-landmarks .lm-tree-label {
+	flex: 1 1 auto;
+	font-size: var(--anvil-text-small);
+	color: var(--anvil-faint);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* Row actions stay out of the way until the row is hovered, selected or focused. */
+.anvil-landmarks .lm-tree-actions {
+	display: flex;
+	gap: var(--anvil-space-1);
+	margin-left: auto;
+	opacity: 0;
+	flex: 0 0 auto;
+}
+
+.anvil-landmarks .lm-tree-row:hover .lm-tree-actions,
+.anvil-landmarks .lm-tree-row.is-selected .lm-tree-actions,
+.anvil-landmarks .lm-tree-row:focus-within .lm-tree-actions {
+	opacity: 1;
+}
+
+.anvil-landmarks .lm-tree-action {
+	padding: var(--anvil-space-1) var(--anvil-space-2);
+	height: auto;
+	box-shadow: none;
+	background: transparent;
+}
+
+/* Selected: one setting per row, name above control, as in Anvil-Layouts' inspector. */
+.anvil-landmarks .lm-editor-selected .setting-item {
+	padding: 10px 0;
+	display: block;
+	border-top: 1px solid var(--anvil-border);
+}
+
+.anvil-landmarks .lm-editor-selected .setting-item-control {
+	justify-content: flex-start;
+	margin-top: 5px;
+	flex-wrap: wrap;
+	gap: var(--anvil-space-3);
+	width: 100%;
+}
+
+.anvil-landmarks .lm-editor-selected .setting-item-control > input[type="text"],
+.anvil-landmarks .lm-editor-selected .setting-item-control > input[type="number"],
+.anvil-landmarks .lm-editor-selected .setting-item-control > select {
+	flex: 1 1 120px;
+	min-width: 0;
+	width: auto;
+}
+
+.anvil-landmarks .lm-editor-selected .setting-item-description {
+	color: var(--anvil-faint);
+}
+
+.anvil-landmarks .lm-editor-selected input.lm-invalid {
+	border-color: var(--anvil-error);
+}
+
+/* Too narrow for two columns: the four panes stack and the editor scrolls. */
+@media (max-width: 900px) {
+	.anvil-landmarks .lm-editor-body {
+		grid-template-columns: 1fr;
+		grid-template-rows: none;
+		overflow-y: auto;
+	}
+
+	.anvil-landmarks .lm-editor-header,
+	.anvil-landmarks .lm-editor-tree-slot,
+	.anvil-landmarks .lm-editor-pane {
+		grid-column: 1;
+		grid-row: auto;
+	}
+
+	.anvil-landmarks .lm-editor-tree-slot,
+	.anvil-landmarks .lm-editor-tree-pane {
+		position: static;
+	}
+
+	.anvil-landmarks .lm-editor-canvas-pane {
+		min-height: 420px;
+	}
+}

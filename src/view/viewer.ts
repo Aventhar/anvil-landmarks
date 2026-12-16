@@ -40,6 +40,8 @@ export interface ViewerOptions {
 	camera?: Camera | null;
 	/** Shown as a toolbar button when given. */
 	openInTab?: () => void;
+	/** Shown as a toolbar button when given: desktop only, where scenes are edited. */
+	edit?: () => void;
 }
 
 export class SceneViewer extends Component {
@@ -116,6 +118,7 @@ export class SceneViewer extends Component {
 		this.zoomEl.addEventListener("click", () => this.zoomTo(1));
 		button("zoom-in", "Zoom in", () => this.zoomBy(STEP));
 		button("maximize", "Fit the whole picture", () => this.fitPicture());
+		if (this.options.edit) button("pencil", "Edit scene", this.options.edit);
 		if (this.options.openInTab) button("external-link", "Open in its own tab", this.options.openInTab);
 	}
 

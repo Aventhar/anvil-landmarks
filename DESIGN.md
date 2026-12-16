@@ -433,8 +433,19 @@ dragging landmarks, tracing areas, drawing. The panes are for exact settings.
   changes. Revert throws them away. Saving rewrites the block through anvil-kit's
   `processNote`, and writes note landmarks' properties.
 - **Never closed by accident.** With unsaved changes, closing the editor in any way
-  (Esc, a click outside the dialog, closing its window or tab) asks first: Save,
-  Discard, or Keep editing.
+  (Esc, a click outside the dialog, closing its window or tab) asks: Save, Discard, or
+  Keep editing. A dialog asks before it closes. A tab or window can't be stopped from
+  closing (Obsidian gives plugins no way to), so it asks straight after: Keep editing
+  opens the editor again exactly as it was, and Save writes the changes to the note.
+  Only Discard lets them go.
+- **Saving checks the note first.** If the block changed in the note since the editor
+  read it (typed by hand, synced from another device), Save asks before overwriting.
+  With no unsaved changes, the editor simply follows the note. A block read with
+  skipped parts says so in the header, and the first Save asks, since rewriting the
+  block leaves them out.
+- **Undo and Redo** (⌘Z, ⇧⌘Z), as in Anvil-Layouts: quick edits merge into one step.
+- The block is written back as a person would write it (`src/scene/write.ts`): the
+  samples' blocks come back out of the writer character for character.
 - **Desktop first.** The editor is built for a mouse and a big screen.
 
 ## Mobile, windows and access
@@ -506,6 +517,12 @@ export. An exported file can be shared on its own: everything the scene needs is
    touch viewing on mobile. *Built: `src/view/`; tried in Obsidian 1.16.1 alongside Tools and Layouts.*
 3. **Scene editor shell**: the four panes, Save and Revert, the close confirmation.
    Every step after this adds its part to the editor and to the view in a note.
+   *Built: `src/editor/`. Opens from the scene's toolbar (pencil) or **Edit scene**,
+   as a dialog, a window or a tab (a setting). The tree lists the picture, layers
+   (show / hide, lock, move, delete) and landmarks by layer (delete); Selected edits the
+   scene's picture, size and height, a layer's name, file, opacity, hidden and locked,
+   and a landmark's label, aliases, link, icon (as text until step 13) and layer. The
+   canvas shows the picture; landmarks and tools arrive with step 4.*
 4. **Block landmarks**: points with label, link and Lucide icon; add, drag, delete;
    popups.
 5. **Note landmarks**: properties, dragging writes them, Make it a note.

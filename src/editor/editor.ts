@@ -1,0 +1,822 @@
+/**
+ * The scene editor, in the style of Anvil-Layouts' layout editor: four panes in a
+ * 2x2 grid. Header (top left): the scene's note, Undo, Redo, Revert, Save. Tree (top
+ * right): the picture, the layers and the landmarks. Selected (bottom left): the
+ * settings of what's selected. Canvas (bottom right): the scene itself.
+ *
+ * A Component, not a view, so the same editor lives in a dialog, a window or a tab:
+ * the host gives it an element to draw in and says when it's the one being used.
+ *
+ * Changes wait for Save. See DESIGN.md, The scene editor.
+ */
+
+import { App, ButtonComponent, Component, Notice, Platform, Setting, TFile, setIcon } from "obsidian";
+import { findSceneFences } from "../scene/fences";
+import { readSceneBlock } from "../scene/read";
+import { Problem, Scene } from "../scene/types";
+import { iconText } from "../scene/write";
+import { readIcon } from "../scene/values";
+import { findPicture } from "../view/picture";
+import { SceneViewer } from "../view/viewer";
+import { Camera } from "../view/camera";
+import {
+	History,
+	Selection,
+	copyScene,
+	deleteLayer,
+	landmarkGroups,
+	landmarkName,
+	layerIcon,
+	moveLayer,
+	renameLayer,
+	sameScene,
+	shapeIcon,
+	validSelection,
+} from "./draft";
+import { SceneTarget, askUnsaved, currentText, findTargetFence, writeSceneToNote } from "./save";
+
+/** Everything an editor holds, so a closed one can be opened again as it was. */
+export interface EditorState {
+	target: SceneTarget;
+	/** The block's text as read from the note: what saving checks the note against. */
+	readSource: string;
+	saved: Scene;
+	draft: Scene;
+	problems: Problem[];
+	selection: Selection;
+}
+
+export interface EditorHost {
+	/** Opens the scene's note, for the link in the header. */
+	openNote(file: TFile): void;
+}
+
+export class SceneEditor extends Component {
+	private state: EditorState | null = null;
+	/** Why there's nothing to edit, when there isn't. */
+	private emptyReason = "";
+	private history = new History();
+	/** Saving a block read with problems drops the skipped parts: asked once. */
+	private problemsAccepted = false;
+	private saving = false;
+
+	private headerEl!: HTMLElement;
+	private treeEl!: HTMLElement;
+	private selectedEl!: HTMLElement;
+	private canvasEl!: HTMLElement;
+	private viewer: SceneViewer | null = null;
+	/** The picture the canvas shows, so it's redrawn only when that changes. */
+	private canvasPicture: string | null = null;
+
+	private undoButton: ButtonComponent | null = null;
+	private redoButton: ButtonComponent | null = null;
+	private revertButton: ButtonComponent | null = null;
+	private saveButton: ButtonComponent | null = null;
+
+	/** Told when the title may have changed, so a tab or window shows the new one. */
+	onTitleChange: (() => void) | null = null;
+
+	constructor(
+		private app: App,
+		private host: EditorHost,
+		private contentEl: HTMLElement,
+		private isActive: () => boolean
+	) {
+		super();
+	}
+
+	get title(): string {
+		return this.state ? `Scene: ${this.state.target.file.basename}` : "Scene editor";
+	}
+
+	get isDirty(): boolean {
+		return this.state !== null && !sameScene(this.state.draft, this.state.saved);
+	}
+
+	get target(): SceneTarget | null {
+		return this.state?.target ?? null;
+	}
+
+	/** A copy of everything, for opening again after the host closed: null with nothing to keep. */
+	snapshot(): EditorState | null {
+		return this.state ? this.copyState() : null;
+	}
+
+	private copyState(): EditorState {
+		const s = this.state as EditorState;
+		return {
+			target: { ...s.target },
+			readSource: s.readSource,
+			saved: copyScene(s.saved),
+			draft: copyScene(s.draft),
+			problems: [...s.problems],
+			selection: { ...s.selection },
+		};
+	}
+
+	/** Draws the panes. Call once, after load(). */
+	build(): void {
+		const root = this.contentEl;
+		root.empty();
+		root.addClass("anvil-landmarks", "lm-editor");
+		// Lets the editor itself hold focus when a redraw takes away the button that had it.
+		root.tabIndex = -1;
+
+		const body = root.createDiv({ cls: "lm-editor-body" });
+		// In reading order, left to right and top to bottom, so focus moves the way the eye does.
+		this.headerEl = body.createDiv({ cls: "lm-editor-header" });
+		const treeSlot = body.createDiv({ cls: "lm-editor-tree-slot" });
+		const treePane = treeSlot.createDiv({ cls: "lm-editor-pane lm-editor-tree-pane" });
+		this.treeEl = treePane.createDiv({ cls: "lm-editor-tree", attr: { role: "tree", "aria-label": "Scene" } });
+		const selectedPane = body.createDiv({ cls: "lm-editor-pane lm-editor-selected-pane" });
+		this.selectedEl = selectedPane.createDiv({ cls: "lm-editor-selected" });
+		const canvasPane = body.createDiv({ cls: "lm-editor-pane lm-editor-canvas-pane" });
+		canvasPane.createDiv({ cls: "lm-editor-pane-title", text: "Canvas" });
+		this.canvasEl = canvasPane.createDiv({ cls: "lm-editor-canvas" });
+
+		this.listenForShortcuts();
+		this.registerEvent(
+			this.app.vault.on("modify", (file) => {
+				if (file.path === this.state?.target.file.path) void this.noteChanged();
+			})
+		);
+		this.registerEvent(
+			this.app.vault.on("rename", (file) => {
+				if (file === this.state?.target.file) this.renderHeader();
+			})
+		);
+		this.registerEvent(
+			this.app.vault.on("delete", (file) => {
+				if (file === this.state?.target.file) {
+					new Notice(`The note "${file.name}" was deleted. The scene's unsaved changes can't be saved to it.`);
+				}
+			})
+		);
+	}
+
+	/** Opens a scene from its note. */
+	async open(target: SceneTarget): Promise<void> {
+		const text = await currentText(this.app, target.file);
+		const fence = findSceneFences(text)[target.index];
+		if (!fence) {
+			this.setEmpty(`${target.file.basename} has no scene here any more.`);
+			return;
+		}
+		const { block, problems } = readSceneBlock(fence.source);
+		if (block?.kind !== "scene") {
+			this.setEmpty(
+				block?.kind === "window"
+					? "This block is a window onto another note's scene. Open that note to edit the scene."
+					: `This scene can't be read, so it can't be edited yet. ${problems.map((p) => (p.where ? `${p.where}: ${p.message}` : p.message)).join(" ")}`
+			);
+			return;
+		}
+		this.restore({
+			target,
+			readSource: fence.source,
+			saved: block,
+			draft: copyScene(block),
+			problems,
+			selection: { kind: "scene" },
+		});
+	}
+
+	/** Opens the editor as a snapshot left it. */
+	restore(state: EditorState): void {
+		this.state = state;
+		this.emptyReason = "";
+		this.problemsAccepted = false;
+		this.history.reset(state.draft);
+		this.canvasPicture = null;
+		this.renderAll();
+	}
+
+	private setEmpty(reason: string): void {
+		this.state = null;
+		this.emptyReason = reason;
+		this.renderAll();
+	}
+
+	/**
+	 * With unsaved changes, asks Save, Discard or Keep editing. True when it's fine to
+	 * go on (saved, discarded, or nothing to lose).
+	 */
+	async settle(): Promise<boolean> {
+		if (!this.isDirty || !this.state) return true;
+		const choice = await askUnsaved(this.app, `The scene in ${this.state.target.file.basename} has unsaved changes.`);
+		if (choice === "keep") return false;
+		if (choice === "discard") return true;
+		return this.save();
+	}
+
+	/** Writes the draft into the note. True once saved. */
+	async save(): Promise<boolean> {
+		const state = this.state;
+		if (!state || this.saving) return false;
+		if (!this.isDirty) return true;
+		const skipped = state.problems.filter((p) => p.severity === "warning").length;
+		if (skipped && !this.problemsAccepted) {
+			const ok = this.confirm(
+				`${skipped === 1 ? "1 part of this block was" : `${skipped} parts of this block were`} skipped when it was read. ` +
+					"Saving rewrites the block without them. Save anyway?"
+			);
+			if (!ok) return false;
+			this.problemsAccepted = true;
+		}
+		this.saving = true;
+		try {
+			let result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft);
+			if (result.kind === "changed") {
+				const ok = this.confirm(
+					`The scene was changed in ${state.target.file.basename} since the editor opened it. Save over those changes?`
+				);
+				if (!ok) return false;
+				result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft, true);
+			}
+			if (result.kind !== "saved") {
+				new Notice(`${state.target.file.basename} has no scene here any more, so nothing was saved.`);
+				return false;
+			}
+			state.target.index = result.index;
+			state.readSource = result.source;
+			state.saved = copyScene(state.draft);
+			state.problems = [];
+			this.syncDirtyMarks();
+			this.renderHeader();
+			new Notice(`Saved the scene in ${state.target.file.basename}.`);
+			return true;
+		} finally {
+			this.saving = false;
+		}
+	}
+
+	/** Throws away the changes and reads the scene from its note again. */
+	private async revert(): Promise<void> {
+		if (!this.state || !this.isDirty) return;
+		if (!this.confirm("Discard the changes to this scene and go back to what its note says?")) return;
+		const selection = this.state.selection;
+		await this.open(this.state.target);
+		if (this.state) {
+			this.state.selection = validSelection(this.state.draft, selection);
+			this.renderAll();
+		}
+	}
+
+	/**
+	 * The note changed. Nothing unsaved here: take the new version, so the editor never
+	 * shows a stale scene. Unsaved changes are kept, and saving will ask.
+	 */
+	private async noteChanged(): Promise<void> {
+		const state = this.state;
+		if (!state || this.saving || this.isDirty) return;
+		const text = await currentText(this.app, state.target.file);
+		const fence = findTargetFence(text, state.target.index, state.readSource);
+		if (!fence || fence.source.trim() === state.readSource.trim()) return;
+		const selection = state.selection;
+		await this.open({ file: state.target.file, index: fence.index });
+		if (this.state) {
+			this.state.selection = validSelection(this.state.draft, selection);
+			this.renderAll();
+		}
+	}
+
+	// ------------------------------------------------------------------ changes
+
+	/** After any edit: history, Save's dot, the tree's labels. */
+	private changed(separate = false, redrawTree = true): void {
+		if (!this.state) return;
+		this.history.record(this.state.draft, separate);
+		this.syncDirtyMarks();
+		if (redrawTree) this.renderTree();
+	}
+
+	private select(selection: Selection): void {
+		if (!this.state) return;
+		this.state.selection = selection;
+		this.renderTree();
+		this.renderSelected();
+	}
+
+	private undo(): void {
+		if (!this.state) return;
+		const scene = this.history.undo(this.state.draft);
+		if (scene) this.replaceDraft(scene);
+		else new Notice("Nothing to undo.");
+	}
+
+	private redo(): void {
+		if (!this.state) return;
+		const scene = this.history.redo(this.state.draft);
+		if (scene) this.replaceDraft(scene);
+		else new Notice("Nothing to redo.");
+	}
+
+	private replaceDraft(scene: Scene): void {
+		if (!this.state) return;
+		this.state.draft = scene;
+		this.state.selection = validSelection(scene, this.state.selection);
+		this.renderAll();
+		this.reclaimFocus();
+	}
+
+	/**
+	 * Cmd/Ctrl+Z to undo; Cmd+Shift+Z, Ctrl+Shift+Z or Ctrl+Y to redo. Taken even in a
+	 * text box: edits are whole steps here, so the box's own undo would leave the
+	 * scene and the box disagreeing.
+	 *
+	 * Listened for on the editor's own document, and moved with it: opened as a window,
+	 * the editor is built in the main window and then carried into its own.
+	 */
+	private listenForShortcuts(): void {
+		const onKey = (evt: KeyboardEvent): void => {
+			if (!this.isActive() || !(evt.metaKey || evt.ctrlKey) || evt.altKey) return;
+			const key = evt.key.toLowerCase();
+			const isUndo = key === "z" && !evt.shiftKey;
+			const isRedo = (key === "z" && evt.shiftKey) || key === "y";
+			if (!isUndo && !isRedo) return;
+			evt.preventDefault();
+			evt.stopPropagation();
+			// A box mid-edit commits on leaving it: settle it first.
+			(evt.target as HTMLElement | null)?.blur?.();
+			if (isUndo) this.undo();
+			else this.redo();
+		};
+		let doc = this.contentEl.doc;
+		doc.addEventListener("keydown", onKey);
+		const stop = this.contentEl.onWindowMigrated((win) => {
+			doc.removeEventListener("keydown", onKey);
+			doc = win.document;
+			doc.addEventListener("keydown", onKey);
+		});
+		this.register(() => {
+			stop();
+			doc.removeEventListener("keydown", onKey);
+		});
+	}
+
+	/** A redraw drops focus to the page; pulling it back keeps the next Cmd+Z here. */
+	private reclaimFocus(): void {
+		if (this.contentEl.contains(this.contentEl.doc.activeElement)) return;
+		this.contentEl.focus({ preventScroll: true });
+	}
+
+	/** Confirms in the editor's own window, which in a popout isn't the main one. */
+	private confirm(message: string): boolean {
+		return this.contentEl.win.confirm(message);
+	}
+
+	// ------------------------------------------------------------------ drawing
+
+	private renderAll(): void {
+		this.renderHeader();
+		this.renderTree();
+		this.renderSelected();
+		this.renderCanvas();
+	}
+
+	private renderHeader(): void {
+		this.onTitleChange?.();
+		const el = this.headerEl;
+		el.empty();
+		this.undoButton = this.redoButton = this.revertButton = this.saveButton = null;
+		const state = this.state;
+		if (!state) {
+			el.createDiv({ cls: "lm-editor-hint", text: this.emptyReason || "Open a note with a scene, then edit it from the scene's toolbar." });
+			return;
+		}
+
+		const { file } = state.target;
+		const note = new Setting(el).setClass("lm-editor-note").setName(file.basename);
+		note.setDesc(file.parent && !file.parent.isRoot() ? file.parent.path : "");
+		note.addExtraButton((b) => b.setIcon("file-text").setTooltip("Open the note").onClick(() => this.host.openNote(file)));
+
+		const mod = Platform.isMacOS ? "⌘" : "Ctrl+";
+		const actions = new Setting(el).setClass("lm-editor-actions");
+		actions.addButton((b) => {
+			this.undoButton = b.setIcon("undo-2").setTooltip(`Undo (${mod}Z)`).onClick(() => this.undo());
+			b.buttonEl.setAttr("aria-label", "Undo");
+		});
+		actions.addButton((b) => {
+			this.redoButton = b.setIcon("redo-2").setTooltip(`Redo (${Platform.isMacOS ? "⇧⌘Z" : "Ctrl+Y"})`).onClick(() => this.redo());
+			b.buttonEl.setAttr("aria-label", "Redo");
+		});
+		actions.addButton((b) => {
+			this.revertButton = b
+				.setButtonText("Revert")
+				.setTooltip("Discard the changes and go back to what the note says")
+				.onClick(() => void this.revert());
+		});
+		// Save last, so the main action ends the row.
+		actions.addButton((b) => {
+			this.saveButton = b.setCta().onClick(() => void this.save());
+		});
+		this.syncDirtyMarks();
+
+		const skipped = state.problems.filter((p) => p.severity === "warning");
+		if (skipped.length) {
+			const box = el.createEl("details", { cls: "lm-editor-problems" });
+			box.createEl("summary", {
+				text: `${skipped.length === 1 ? "1 part of this block was" : `${skipped.length} parts of this block were`} skipped when it was read. Saving leaves ${skipped.length === 1 ? "it" : "them"} out.`,
+			});
+			const list = box.createEl("ul");
+			for (const p of skipped) list.createEl("li", { text: p.where ? `${p.where}: ${p.message}` : p.message });
+		}
+	}
+
+	/** Save's dot, Revert, Undo and Redo, updated in place: a redraw would take a box out from under the cursor. */
+	private syncDirtyMarks(): void {
+		const dirty = this.isDirty;
+		this.saveButton?.setButtonText(dirty ? "Save •" : "Save");
+		this.revertButton?.setDisabled(!dirty);
+		this.undoButton?.setDisabled(!this.history.canUndo);
+		this.redoButton?.setDisabled(!this.history.canRedo);
+		this.onTitleChange?.();
+	}
+
+	private renderTree(): void {
+		const el = this.treeEl;
+		el.empty();
+		const state = this.state;
+		if (!state) return;
+		const { draft, selection } = state;
+		const rows: HTMLElement[] = [];
+
+		const row = (parent: HTMLElement, opts: { icon: string; name: string; label?: string; selection: Selection; muted?: boolean }): HTMLElement => {
+			const selected = JSON.stringify(opts.selection) === JSON.stringify(selection);
+			const r = parent.createDiv({ cls: "lm-tree-row" });
+			r.toggleClass("is-selected", selected);
+			r.toggleClass("is-muted", opts.muted === true);
+			setIcon(r.createSpan({ cls: "lm-tree-icon" }), opts.icon);
+			r.createSpan({ cls: "lm-tree-name", text: opts.name });
+			if (opts.label) r.createSpan({ cls: "lm-tree-label", text: opts.label });
+			r.tabIndex = selected ? 0 : -1;
+			r.setAttr("role", "treeitem");
+			r.setAttr("aria-selected", selected ? "true" : "false");
+			r.addEventListener("click", (evt) => {
+				if ((evt.target as HTMLElement).closest(".lm-tree-actions")) return;
+				this.select(opts.selection);
+			});
+			r.addEventListener("keydown", (evt) => {
+				if (evt.target !== r) return;
+				if (evt.key === "Enter" || evt.key === " ") {
+					evt.preventDefault();
+					this.select(opts.selection);
+					this.focusSelectedRow();
+				} else if (evt.key === "ArrowDown" || evt.key === "ArrowUp") {
+					evt.preventDefault();
+					const next = rows[rows.indexOf(r) + (evt.key === "ArrowDown" ? 1 : -1)];
+					if (next) {
+						r.tabIndex = -1;
+						next.tabIndex = 0;
+						next.focus();
+					}
+				}
+			});
+			rows.push(r);
+			return r;
+		};
+
+		el.createDiv({ cls: "lm-editor-pane-title", text: "Scene" });
+		row(el, { icon: "image", name: "Picture", label: draft.picture, selection: { kind: "scene" } });
+
+		if (draft.layers.length) {
+			el.createDiv({ cls: "lm-tree-heading", text: "Layers" });
+			draft.layers.forEach((layer, index) => {
+				const r = row(el, {
+					icon: layerIcon(layer),
+					name: layer.name,
+					label: layer.content.kind === "group" ? "Landmarks only" : layer.content.file,
+					selection: { kind: "layer", index },
+					muted: layer.hidden,
+				});
+				const actions = r.createDiv({ cls: "lm-tree-actions" });
+				this.toggleButton(actions, layer.hidden ? "eye-off" : "eye", layer.hidden ? "Show the layer" : "Hide the layer", !layer.hidden, () => {
+					layer.hidden = !layer.hidden;
+					this.changed(true);
+					this.renderSelected();
+				});
+				this.toggleButton(actions, layer.locked ? "lock" : "unlock", layer.locked ? "Unlock the layer" : "Lock the layer", layer.locked, () => {
+					layer.locked = !layer.locked;
+					this.changed(true);
+					this.renderSelected();
+				});
+				this.actionButton(actions, "chevron-up", "Move up", index === 0, () => {
+					if (moveLayer(draft, index, -1)) this.selectAfterMove(index - 1);
+				});
+				this.actionButton(actions, "chevron-down", "Move down", index === draft.layers.length - 1, () => {
+					if (moveLayer(draft, index, 1)) this.selectAfterMove(index + 1);
+				});
+				this.actionButton(actions, "trash-2", "Delete the layer. Its landmarks stay, on the picture.", false, () => {
+					deleteLayer(draft, index);
+					state.selection = validSelection(draft, { kind: "scene" });
+					this.changed(true, false);
+					this.renderAll();
+				});
+			});
+		}
+
+		const groups = landmarkGroups(draft);
+		if (groups.length) {
+			el.createDiv({ cls: "lm-tree-heading", text: "Landmarks" });
+			for (const group of groups) {
+				const box = el.createDiv({ cls: "lm-tree-group" });
+				box.createDiv({ cls: "lm-tree-group-title", text: group.layer ? `On ${group.layer}` : "On the picture" });
+				for (const index of group.indexes) {
+					const landmark = draft.landmarks[index];
+					const r = row(box, { icon: shapeIcon(landmark), name: landmarkName(landmark), selection: { kind: "landmark", index } });
+					const actions = r.createDiv({ cls: "lm-tree-actions" });
+					this.actionButton(actions, "trash-2", "Delete the landmark", false, () => {
+						draft.landmarks.splice(index, 1);
+						state.selection = { kind: "scene" };
+						this.changed(true, false);
+						this.renderTree();
+						this.renderSelected();
+					});
+				}
+			}
+		} else {
+			el.createDiv({ cls: "lm-editor-hint", text: "No landmarks yet." });
+		}
+	}
+
+	private selectAfterMove(index: number): void {
+		if (!this.state) return;
+		this.state.selection = { kind: "layer", index };
+		this.changed(true, false);
+		this.renderTree();
+		this.renderSelected();
+	}
+
+	private focusSelectedRow(): void {
+		this.treeEl.querySelector<HTMLElement>(".lm-tree-row.is-selected")?.focus();
+	}
+
+	private actionButton(parent: HTMLElement, icon: string, label: string, disabled: boolean, action: () => void): void {
+		const b = parent.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": label } });
+		setIcon(b, icon);
+		b.disabled = disabled;
+		b.addEventListener("click", (evt) => {
+			evt.stopPropagation();
+			action();
+			this.reclaimFocus();
+		});
+	}
+
+	/** A switch in a row, shown pressed when on. */
+	private toggleButton(parent: HTMLElement, icon: string, label: string, on: boolean, action: () => void): void {
+		const b = parent.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": label, "aria-pressed": on ? "true" : "false" } });
+		setIcon(b, icon);
+		b.addEventListener("click", (evt) => {
+			evt.stopPropagation();
+			action();
+			this.reclaimFocus();
+		});
+	}
+
+	private renderSelected(): void {
+		const el = this.selectedEl;
+		el.empty();
+		const state = this.state;
+		if (!state) return;
+		const { draft } = state;
+		state.selection = validSelection(draft, state.selection);
+		const selection = state.selection;
+		if (selection.kind === "layer") this.layerFields(el, selection.index);
+		else if (selection.kind === "landmark") this.landmarkFields(el, selection.index);
+		else this.sceneFields(el);
+	}
+
+	private sceneFields(el: HTMLElement): void {
+		const state = this.state as EditorState;
+		const { draft } = state;
+		el.createDiv({ cls: "lm-editor-pane-title", text: "Scene settings" });
+
+		new Setting(el)
+			.setName("Picture")
+			.setDesc("A picture in the vault, by name or path.")
+			.addText((t) => {
+				t.setValue(draft.picture);
+				// Applied on leaving the box: half a name finds no picture.
+				t.inputEl.addEventListener("change", () => {
+					const value = t.getValue().trim();
+					if (!value || value === draft.picture) return;
+					draft.picture = value;
+					this.changed();
+					this.renderCanvas();
+				});
+			});
+
+		const size = new Setting(el)
+			.setName("Size")
+			.setDesc(
+				draft.size
+					? `${draft.size.width} × ${draft.size.height} pixels. Landmarks are placed in these pixels.`
+					: "Not recorded yet. Landmarks are placed in the picture's pixels, so the scene records its size."
+			);
+		void this.pictureSize().then((actual) => {
+			if (!actual || (draft.size && draft.size.width === actual.width && draft.size.height === actual.height)) return;
+			size.setDesc(
+				`${draft.size ? `Recorded as ${draft.size.width} × ${draft.size.height}, but the picture is` : "The picture is"} ${actual.width} × ${actual.height} pixels.`
+			);
+			size.addButton((b) =>
+				b.setButtonText("Use the picture's size").onClick(() => {
+					draft.size = actual;
+					this.changed(true);
+					this.renderSelected();
+				})
+			);
+		});
+
+		new Setting(el)
+			.setName("Height in notes")
+			.setDesc("How tall the scene shows in a note, in pixels. Empty for 480.")
+			.addText((t) => {
+				t.inputEl.type = "number";
+				t.inputEl.min = "100";
+				t.setPlaceholder("480").setValue(draft.height ? String(draft.height) : "");
+				t.onChange((value) => {
+					const n = Number(value);
+					draft.height = value.trim() && Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+					this.changed(false, false);
+				});
+			});
+	}
+
+	private layerFields(el: HTMLElement, index: number): void {
+		const state = this.state as EditorState;
+		const { draft } = state;
+		const layer = draft.layers[index];
+		el.createDiv({ cls: "lm-editor-pane-title", text: "Layer settings" });
+
+		new Setting(el)
+			.setName("Name")
+			.setDesc("Views and landmarks name the layer: renaming it renames it there too.")
+			.addText((t) => {
+				t.setValue(layer.name);
+				t.inputEl.addEventListener("change", () => {
+					if (t.getValue().trim() === layer.name) return;
+					if (renameLayer(draft, index, t.getValue())) {
+						this.changed(true);
+					} else {
+						new Notice("A layer needs a name no other layer has.");
+						t.setValue(layer.name);
+					}
+				});
+			});
+
+		if (layer.content.kind !== "group") {
+			const content = layer.content;
+			new Setting(el)
+				.setName(content.kind === "image" ? "Picture" : "Drawing")
+				.setDesc("A file in the vault, by name or path.")
+				.addText((t) => {
+					t.setValue(content.file);
+					t.inputEl.addEventListener("change", () => {
+						const value = t.getValue().trim();
+						if (!value || value === content.file) return;
+						content.file = value;
+						this.changed();
+					});
+				});
+		}
+
+		new Setting(el)
+			.setName("Opacity")
+			.addSlider((s) =>
+				s
+					.setLimits(0, 1, 0.05)
+					.setValue(layer.opacity)
+					.onChange((value) => {
+						layer.opacity = value;
+						this.changed(false, false);
+					})
+			);
+		new Setting(el)
+			.setName("Hidden")
+			.setDesc("Hidden until shown, or until a view shows it.")
+			.addToggle((t) =>
+				t.setValue(layer.hidden).onChange((value) => {
+					layer.hidden = value;
+					this.changed(true);
+				})
+			);
+		new Setting(el)
+			.setName("Locked")
+			.setDesc("Its landmarks can't be moved by accident.")
+			.addToggle((t) =>
+				t.setValue(layer.locked).onChange((value) => {
+					layer.locked = value;
+					this.changed(true);
+				})
+			);
+	}
+
+	private landmarkFields(el: HTMLElement, index: number): void {
+		const state = this.state as EditorState;
+		const { draft } = state;
+		const landmark = draft.landmarks[index];
+		el.createDiv({ cls: "lm-editor-pane-title", text: "Landmark settings" });
+
+		new Setting(el)
+			.setName("Label")
+			.setDesc("Shown beside it, and the answer in study mode.")
+			.addText((t) =>
+				t.setValue(landmark.label).onChange((value) => {
+					landmark.label = value.trim();
+					this.changed();
+				})
+			);
+		new Setting(el)
+			.setName("Also known as")
+			.setDesc("Other names study mode counts as right, separated by commas.")
+			.addText((t) =>
+				t.setValue(landmark.aliases.join(", ")).onChange((value) => {
+					landmark.aliases = value.split(",").map((a) => a.trim()).filter(Boolean);
+					this.changed(false, false);
+				})
+			);
+		new Setting(el)
+			.setName("Link")
+			.setDesc("A note, such as [[Port Halloway]], or a web address.")
+			.addText((t) =>
+				t.setValue(landmark.link).onChange((value) => {
+					landmark.link = value.trim();
+					this.changed(false, false);
+				})
+			);
+
+		const icon = new Setting(el).setName("Icon").setDesc("Such as lucide:anchor, or an emoji.");
+		icon.addText((t) => {
+			t.setPlaceholder("lucide:map-pin").setValue(landmark.icon ? iconText(landmark.icon) : "");
+			t.onChange((value) => {
+				const text = value.trim();
+				const read = text ? readIcon(text) : null;
+				const valid = read === null || "value" in read;
+				t.inputEl.toggleClass("lm-invalid", !valid);
+				icon.setDesc(valid ? "Such as lucide:anchor, or an emoji." : read && "problem" in read ? `This ${read.problem}` : "");
+				if (!valid) return;
+				landmark.icon = read && "value" in read ? read.value : null;
+				this.changed(false, false);
+			});
+		});
+
+		new Setting(el)
+			.setName("Layer")
+			.setDesc("Shown and hidden with its layer.")
+			.addDropdown((d) => {
+				d.addOption("", "On the picture");
+				for (const layer of draft.layers) d.addOption(layer.name, layer.name);
+				d.setValue(landmark.layer).onChange((value) => {
+					landmark.layer = value;
+					this.changed(true);
+				});
+			});
+
+		const { shape } = landmark;
+		new Setting(el)
+			.setName("Place")
+			.setDesc(
+				shape.kind === "point"
+					? `A point at ${Math.round(shape.at.x)}, ${Math.round(shape.at.y)}.`
+					: `${shape.kind === "area" ? "An area" : "A path"} through ${shape.points.length} points.`
+			);
+	}
+
+	/** The picture's real size, read from the file. Null when it can't be found or read. */
+	private pictureSize(): Promise<{ width: number; height: number } | null> {
+		const state = this.state;
+		if (!state) return Promise.resolve(null);
+		const file = findPicture(this.app, state.draft.picture, state.target.file.path);
+		if (!file) return Promise.resolve(null);
+		return new Promise((resolve) => {
+			const img = this.contentEl.doc.createElement("img");
+			img.addEventListener("load", () => resolve(img.naturalWidth ? { width: img.naturalWidth, height: img.naturalHeight } : null));
+			img.addEventListener("error", () => resolve(null));
+			img.src = this.app.vault.getResourcePath(file);
+		});
+	}
+
+	/** The scene as it stands. Redrawn when the picture changes, keeping the view. */
+	private renderCanvas(): void {
+		const state = this.state;
+		if (!state) {
+			this.dropViewer();
+			this.canvasEl.empty();
+			this.canvasPicture = null;
+			return;
+		}
+		if (this.viewer && this.canvasPicture === state.draft.picture) return;
+		const camera: Camera | null = this.viewer?.currentCamera() ?? null;
+		this.dropViewer();
+		this.canvasEl.empty();
+		this.canvasPicture = state.draft.picture;
+		this.viewer = this.addChild(
+			new SceneViewer(this.canvasEl, { app: this.app, scene: state.draft, sourcePath: state.target.file.path, inTab: true, camera })
+		);
+	}
+
+	private dropViewer(): void {
+		if (this.viewer) this.removeChild(this.viewer);
+		this.viewer = null;
+	}
+}

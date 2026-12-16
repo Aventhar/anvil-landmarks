@@ -2,11 +2,19 @@ import {
 	MarkdownPostProcessorContext,
 	MarkdownRenderChild,
 	MarkdownView,
+	Notice,
+	Platform,
 	Plugin,
 	TFile,
+	WorkspaceLeaf,
 	normalizePath,
 	requestUrl,
 } from "obsidian";
+import { EditorState } from "./src/editor/editor";
+import { EDITOR_VIEW_TYPE, EditorViewState, SceneEditorModal, SceneEditorView } from "./src/editor/hosts";
+import { SceneTarget, askUnsaved, writeSceneToNote } from "./src/editor/save";
+import { openFloatingOverFullScreen } from "./src/editor/window-float";
+import { EditorMode, LandmarksData, defaultData, migrateData } from "./src/settings";
 import { AnvilToolsApi, TOOLS_API_VERSION, TOOLS_PLUGIN_ID } from "./src/kit/contracts/tools";
 import { anvilSubfolderOf } from "./src/kit/folders";
 import { getApi } from "./src/kit/registry";
@@ -25,10 +33,25 @@ import { LandmarksSettingTab } from "./src/settings-tab";
  */
 declare const SAMPLE_FILES: Array<[string, string]>;
 
+/** The scene editor's own window, as large as Anvil-Layouts' editor's. */
+const EDITOR_WINDOW_SIZE = { width: 1280, height: 860 };
+
 export default class AnvilLandmarksPlugin extends Plugin {
+	data: LandmarksData = defaultData();
+	private settingTab!: LandmarksSettingTab;
+	/** Unsaved changes for the editor tab being opened to keep editing them. */
+	private pendingRestore: EditorState | null = null;
+
 	async onload(): Promise<void> {
-		this.registerView(SCENE_VIEW_TYPE, (leaf) => new SceneView(leaf));
-		this.addSettingTab(new LandmarksSettingTab(this.app, this));
+		this.data = migrateData(await this.loadData());
+		// Editing is desktop first: on mobile, scenes are for viewing.
+		const canEdit = !Platform.isMobile;
+		const edit = canEdit ? (file: TFile, index: number) => void this.editScene({ file, index }) : undefined;
+
+		this.registerView(SCENE_VIEW_TYPE, (leaf) => new SceneView(leaf, edit));
+		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
+		this.settingTab = new LandmarksSettingTab(this.app, this);
+		this.addSettingTab(this.settingTab);
 
 		this.registerMarkdownCodeBlockProcessor(SCENE_BLOCK_LANGUAGE, (source, el, ctx) => {
 			el.addClass("anvil-landmarks");
@@ -41,7 +64,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 						scene: block,
 						sourcePath: ctx.sourcePath,
 						inTab: false,
-						openInTab: () => void this.openBlockInTab(source, el, ctx),
+						openInTab: () => void this.blockTarget(source, el, ctx).then((t) => t && this.openInTab(t.file, t.index)),
+						edit: canEdit ? () => void this.blockTarget(source, el, ctx).then((t) => t && this.editScene(t)) : undefined,
 					})
 				);
 				ctx.addChild(child);
@@ -58,19 +82,127 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			id: "open-scene-in-tab",
 			name: "Open scene in its own tab",
 			checkCallback: (checking) => {
-				const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-				const file = view?.file;
-				if (!view || !file) return false;
-				const fences = findSceneFences(view.editor.getValue());
-				if (fences.length === 0) return false;
-				if (!checking) {
-					const line = view.editor.getCursor().line;
-					const fence = fences.find((f) => line >= f.open && line <= f.close) ?? fences[0];
-					void this.openInTab(file, fence.index);
-				}
-				return true;
+				const target = this.sceneAtCursor();
+				if (target && !checking) void this.openInTab(target.file, target.index);
+				return target !== null;
 			},
 		});
+		this.addCommand({
+			id: "edit-scene",
+			name: "Edit scene",
+			checkCallback: (checking) => {
+				if (!canEdit) return false;
+				const target = this.sceneAtCursor() ?? this.sceneInActiveTab();
+				if (target && !checking) void this.editScene(target);
+				return target !== null;
+			},
+		});
+	}
+
+	async onExternalSettingsChange(): Promise<void> {
+		this.data = migrateData(await this.loadData());
+		if (this.settingTab.containerEl.isShown()) this.settingTab.update();
+	}
+
+	async save(): Promise<void> {
+		await this.saveData(this.data);
+	}
+
+	/** The scene the cursor is in, in the active note: or its first scene. */
+	private sceneAtCursor(): SceneTarget | null {
+		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+		const file = view?.file;
+		if (!view || !file) return null;
+		const fences = findSceneFences(view.editor.getValue());
+		if (fences.length === 0) return null;
+		const line = view.editor.getCursor().line;
+		const fence = fences.find((f) => line >= f.open && line <= f.close) ?? fences[0];
+		return { file, index: fence.index };
+	}
+
+	/** The scene the active tab shows, when it's a scene tab. */
+	private sceneInActiveTab(): SceneTarget | null {
+		const view = this.app.workspace.getActiveViewOfType(SceneView);
+		const state = view?.getState();
+		const file = typeof state?.note === "string" ? this.app.vault.getFileByPath(state.note) : null;
+		return file ? { file, index: Number(state?.index) || 0 } : null;
+	}
+
+	// --------------------------------------------------------------- the editor
+
+	/**
+	 * Opens the scene editor on a scene, as the settings say: a dialog, a window or a
+	 * tab. A tab or window already on that scene is shown rather than opened twice, so
+	 * two editors never disagree about one scene.
+	 */
+	async editScene(target: SceneTarget | EditorState): Promise<void> {
+		const mode = this.data.editorMode;
+		if (mode === "modal") {
+			new SceneEditorModal(this.app, this, target).open();
+			return;
+		}
+		const at = "draft" in target ? target.target : target;
+		const open = this.app.workspace.getLeavesOfType(EDITOR_VIEW_TYPE).find((leaf) => {
+			const shown = leaf.view instanceof SceneEditorView ? leaf.view.target : null;
+			return shown?.file === at.file && shown.index === at.index;
+		});
+		if (open && !("draft" in target)) {
+			await this.app.workspace.revealLeaf(open);
+			return;
+		}
+		if ("draft" in target) this.pendingRestore = target;
+		const leaf = this.newEditorLeaf(mode);
+		const state: EditorViewState = { note: at.file.path, index: at.index };
+		try {
+			await leaf.setViewState({ type: EDITOR_VIEW_TYPE, state, active: true });
+		} finally {
+			this.pendingRestore = null;
+		}
+		await this.app.workspace.revealLeaf(leaf);
+	}
+
+	private newEditorLeaf(mode: EditorMode): WorkspaceLeaf {
+		if (mode === "window") {
+			return openFloatingOverFullScreen(() => this.app.workspace.openPopoutLeaf({ size: EDITOR_WINDOW_SIZE }), EDITOR_WINDOW_SIZE);
+		}
+		return this.app.workspace.getLeaf("tab");
+	}
+
+	takeEditorRestore(): EditorState | null {
+		const restore = this.pendingRestore;
+		this.pendingRestore = null;
+		return restore;
+	}
+
+	openNote(file: TFile): void {
+		void this.app.workspace.getLeaf(false).openFile(file);
+	}
+
+	/**
+	 * An editor tab or window closed with unsaved changes, which nothing can stop. So
+	 * the question comes straight after: Save them to the note, Discard them, or Keep
+	 * editing, which opens the editor again just as it was.
+	 */
+	unsavedEditorClosed(state: EditorState): void {
+		void (async () => {
+			const name = state.target.file.basename;
+			const choice = await askUnsaved(this.app, `The scene editor closed with unsaved changes to the scene in ${name}.`);
+			if (choice === "keep") {
+				await this.editScene(state);
+			} else if (choice === "save") {
+				let result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft);
+				if (result.kind === "changed" && activeWindow.confirm(`The scene was changed in ${name} since the editor opened it. Save over those changes?`)) {
+					result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft, true);
+				}
+				if (result.kind === "saved") {
+					new Notice(`Saved the scene in ${name}.`);
+				} else {
+					// Not saved: back to the editor, rather than losing the changes.
+					new Notice(result.kind === "missing" ? `${name} has no scene here any more. The editor is open again with your changes.` : "Not saved. The editor is open again with your changes.");
+					await this.editScene(state);
+				}
+			}
+		})();
 	}
 
 	/**
@@ -130,14 +262,14 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	}
 
 	/** Which scene block in its note a drawn block is: by its line, or failing that its text. */
-	private async openBlockInTab(source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext): Promise<void> {
+	private async blockTarget(source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext): Promise<SceneTarget | null> {
 		const file = this.app.vault.getFileByPath(ctx.sourcePath);
-		if (!file) return;
+		if (!file) return null;
 		const fences = findSceneFences(await this.app.vault.cachedRead(file));
 		const line = ctx.getSectionInfo(el)?.lineStart;
 		const fence =
 			fences.find((f) => f.open === line) ?? fences.find((f) => f.source.trim() === source.trim()) ?? fences[0];
-		if (fence) await this.openInTab(file, fence.index);
+		return fence ? { file, index: fence.index } : null;
 	}
 
 	/** Opens a scene in its own tab, or shows the tab it's already open in. */

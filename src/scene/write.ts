@@ -1,0 +1,134 @@
+/**
+ * Writing a scene back as an `anvil-landmarks` block: the reverse of read.ts and
+ * validate.ts. The editor saves through this, so the block it writes is the one a
+ * person would write by hand: settings in the order DESIGN.md shows them, points as
+ * "x, y", areas and paths as "x,y x,y", and anything at its default left out.
+ *
+ * Reading what this writes gives the same scene back (see test/write.test.ts).
+ * Plain code, no Obsidian.
+ */
+
+import { SceneFence } from "./fences";
+import { BlockLandmark, Calibration, Grid, LandmarkIcon, Layer, Point, Scale, Scene, Size } from "./types";
+
+const RESERVED = /^(true|false|yes|no|on|off|null|~|y|n)$/i;
+const NUMBERISH = /^[-+]?(\.\d+|\d+(\.\d*)?)([eE][-+]?\d+)?$|^0x[0-9a-f]+$|^[-+]?\.?(inf|nan)$/i;
+
+/**
+ * A string as YAML reads it back unchanged: bare when that's safe, otherwise in double
+ * quotes, which JSON's quoting also satisfies.
+ */
+export function yamlString(value: string): string {
+	const needsQuotes =
+		value === "" ||
+		value !== value.trim() ||
+		RESERVED.test(value) ||
+		NUMBERISH.test(value) ||
+		/^[-?:,[\]{}#&*!|>'"%@`]/.test(value) ||
+		/: |:$| #|[\n\r\t]/.test(value);
+	return needsQuotes ? JSON.stringify(value) : value;
+}
+
+/** A name inside a [a, b] list, where a comma or a bracket would end it early. */
+function flowString(value: string): string {
+	return /[,[\]{}]/.test(value) ? JSON.stringify(value) : yamlString(value);
+}
+
+/** A number as written by hand: no trailing zeros, at most three decimals. */
+export function num(value: number): string {
+	return String(Math.round(value * 1000) / 1000);
+}
+
+const point = (p: Point): string => `${num(p.x)}, ${num(p.y)}`;
+const points = (list: Point[]): string => list.map((p) => `${num(p.x)},${num(p.y)}`).join(" ");
+const size = (s: Size): string => `${num(s.width)} x ${num(s.height)}`;
+const scale = (s: Scale): string => yamlString(`${num(s.pixels)} px = ${num(s.amount)} ${s.unit}`);
+const calibration = (c: Calibration): string =>
+	yamlString(`${num(c.from.x)},${num(c.from.y)} ${num(c.to.x)},${num(c.to.y)} = ${num(c.amount)} ${c.unit}`);
+const list = (names: string[]): string => `[${names.map(flowString).join(", ")}]`;
+
+function grid(g: Grid): string {
+	const offset = g.offset.x || g.offset.y ? ` offset ${num(g.offset.x)},${num(g.offset.y)}` : "";
+	return `${g.kind} ${num(g.size)}${offset}`;
+}
+
+export function iconText(icon: LandmarkIcon): string {
+	switch (icon.kind) {
+		case "lucide":
+			return `lucide:${icon.name}`;
+		case "svg":
+			return `svg:${icon.path}`;
+		case "emoji":
+			return `emoji:${icon.char}`;
+		case "glyph":
+			return `glyph:${icon.font}:${icon.char}`;
+	}
+}
+
+function layerLines(layer: Layer): string[] {
+	const lines = [`  - name: ${yamlString(layer.name)}`];
+	if (layer.content.kind !== "group") lines.push(`    ${layer.content.kind}: ${yamlString(layer.content.file)}`);
+	if (layer.at.x || layer.at.y) lines.push(`    at: ${point(layer.at)}`);
+	if (layer.size) lines.push(`    size: ${size(layer.size)}`);
+	if (layer.scale) lines.push(`    scale: ${scale(layer.scale)}`);
+	if (layer.opacity !== 1) lines.push(`    opacity: ${num(layer.opacity)}`);
+	if (layer.hidden) lines.push("    hidden: true");
+	if (layer.locked) lines.push("    locked: true");
+	return lines;
+}
+
+function landmarkLines(landmark: BlockLandmark): string[] {
+	const { shape } = landmark;
+	const lines = [shape.kind === "point" ? `  - at: ${point(shape.at)}` : `  - ${shape.kind}: ${points(shape.points)}`];
+	if (landmark.label) lines.push(`    label: ${yamlString(landmark.label)}`);
+	if (landmark.aliases.length) lines.push(`    aliases: ${list(landmark.aliases)}`);
+	if (landmark.link) lines.push(`    link: ${yamlString(landmark.link)}`);
+	if (landmark.icon) lines.push(`    icon: ${yamlString(iconText(landmark.icon))}`);
+	if (landmark.layer) lines.push(`    layer: ${yamlString(landmark.layer)}`);
+	if (landmark.id) lines.push(`    id: ${yamlString(landmark.id)}`);
+	return lines;
+}
+
+/** The block's text, without the fence markers. Ends with a line break. */
+export function writeScene(scene: Scene): string {
+	const lines: string[] = [];
+	if (scene.format !== 1) lines.push(`format: ${scene.format}`);
+	lines.push(`picture: ${yamlString(scene.picture)}`);
+	if (scene.size) lines.push(`size: ${size(scene.size)}`);
+	if (scene.scale) lines.push(`scale: ${scale(scene.scale)}`);
+	if (scene.calibrated) lines.push(`calibrated: ${calibration(scene.calibrated)}`);
+	if (scene.grid) lines.push(`grid: ${grid(scene.grid)}`);
+	if (scene.units) lines.push(`units: ${yamlString(scene.units)}`);
+	if (scene.travel.length) lines.push(`travel: ${list(scene.travel)}`);
+	if (scene.height) lines.push(`height: ${num(scene.height)}`);
+	if (scene.layers.length) {
+		lines.push("layers:");
+		for (const layer of scene.layers) lines.push(...layerLines(layer));
+	}
+	if (scene.landmarks.length) {
+		lines.push("landmarks:");
+		for (const landmark of scene.landmarks) lines.push(...landmarkLines(landmark));
+	}
+	const views = Object.entries(scene.views);
+	if (views.length) {
+		lines.push("views:");
+		for (const [name, layers] of views) lines.push(`  ${yamlString(name)}: ${list(layers)}`);
+	}
+	return `${lines.join("\n")}\n`;
+}
+
+/**
+ * A note's text with one scene block's contents replaced, its fence markers and the
+ * rest of the note left as they were. A block inside a list item keeps the item's
+ * indent on every line.
+ */
+export function replaceFence(text: string, fence: SceneFence, source: string): string {
+	const eol = text.includes("\r\n") ? "\r\n" : "\n";
+	const lines = text.split(/\r?\n/);
+	const indent = /^\s*/.exec(lines[fence.open])?.[0] ?? "";
+	const body = source.replace(/\n$/, "").split("\n").map((line) => (line ? indent + line : line));
+	// An unclosed fence runs to the end of the note: it gets its closing marker now.
+	const marker = /^\s*(`{3,}|~{3,})/.exec(lines[fence.open])?.[1] ?? "```";
+	const closing = fence.close < lines.length ? lines.slice(fence.close) : [indent + marker];
+	return [...lines.slice(0, fence.open + 1), ...body, ...closing].join(eol);
+}

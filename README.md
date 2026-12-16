@@ -5,7 +5,17 @@ drawings over it, and mark places on it, called landmarks, that link to notes. F
 maps, floor plans, diagrams, photos, design reviews, study and more. Part of the
 Anvil suite for Obsidian.
 
-**Status:** in design, not yet usable. See [DESIGN.md](DESIGN.md).
+**Status:** early beta, installable with [BRAT](https://github.com/TfTHacker/obsidian42-brat)
+from `Aventhar/anvil-landmarks`. Built so far:
+
+- **Viewing**: a scene in a note, or in a tab of its own, with zoom, pan and the
+  pointer's position in picture pixels. Touch zoom and pan on mobile.
+- **The scene editor** (desktop): the scene's picture, layers and landmarks, their
+  settings, Save and Revert, Undo and Redo. As a dialog, a window or a tab.
+- **Sample scenes**, from Settings.
+
+Not yet: landmarks aren't drawn on the picture, and layers aren't shown over it. Both
+come next. The plan, step by step, is in [DESIGN.md](DESIGN.md).
 
 ## Samples
 
