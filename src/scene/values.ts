@@ -4,6 +4,7 @@
  * wrong in the user's terms. Plain code, no Obsidian.
  */
 
+import { PICTURE_EXTENSIONS, isPicture } from "../kit/pictures";
 import { Calibration, Grid, LandmarkIcon, Point, Scale, Size } from "./types";
 
 export type Read<T> = { value: T } | { problem: string };
@@ -123,8 +124,10 @@ export function readGrid(value: unknown): Read<Grid> {
 }
 
 /**
- * "lucide:anchor", "glyph:Pathfinder Icons:", "svg:Icons/tower.svg", "emoji:🔥". A
- * bare name is taken as one of Obsidian's icons, and a bare emoji as an emoji.
+ * "lucide:anchor", "glyph:Pathfinder Icons:", "image:Icons/tower.png", "emoji:🔥". A
+ * bare name is taken as one of Obsidian's icons, and a bare emoji as an emoji. An
+ * image is any picture file, SVG or raster; "svg:" is read the same way, as the first
+ * designs wrote it.
  */
 export function readIcon(value: unknown): Read<LandmarkIcon> {
 	const text = typeof value === "string" ? value.trim() : "";
@@ -135,8 +138,13 @@ export function readIcon(value: unknown): Read<LandmarkIcon> {
 	switch (kind) {
 		case "lucide":
 			return rest.trim() ? ok({ kind: "lucide", name: rest.trim().replace(/^lucide-/, "") }) : bad("names no icon after lucide:.");
-		case "svg":
-			return rest.trim() ? ok({ kind: "svg", path: rest.trim() }) : bad("names no file after svg:.");
+		case "image":
+		case "svg": {
+			const path = rest.trim();
+			if (!path) return bad(`names no file after ${kind}:.`);
+			if (!isPicture(path)) return bad(`names ${path}, which isn't a picture: use a ${PICTURE_EXTENSIONS.map((e) => `.${e}`).join(", ")} file.`);
+			return ok({ kind: "image", path });
+		}
 		case "emoji":
 			return rest.trim() ? ok({ kind: "emoji", char: rest.trim() }) : bad("has no emoji after emoji:.");
 		case "glyph": {
@@ -149,5 +157,5 @@ export function readIcon(value: unknown): Read<LandmarkIcon> {
 	}
 	if (/^[a-z0-9-]+$/i.test(text)) return ok({ kind: "lucide", name: text.replace(/^lucide-/, "") });
 	if (/\p{Extended_Pictographic}/u.test(text)) return ok({ kind: "emoji", char: text });
-	return bad("should be lucide:, glyph:, svg: or emoji: and what to show, such as lucide:anchor.");
+	return bad("should be lucide:, glyph:, image: or emoji: and what to show, such as lucide:anchor.");
 }

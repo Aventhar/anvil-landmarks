@@ -94,7 +94,12 @@ describe("values", () => {
 		expect(value(readIcon("lucide:anchor"))).toEqual({ kind: "lucide", name: "anchor" });
 		expect(value(readIcon("lucide-anchor"))).toEqual({ kind: "lucide", name: "anchor" });
 		expect(value(readIcon("castle"))).toEqual({ kind: "lucide", name: "castle" });
-		expect(value(readIcon("svg:Icons/tower.svg"))).toEqual({ kind: "svg", path: "Icons/tower.svg" });
+		expect(value(readIcon("image:Icons/tower.png"))).toEqual({ kind: "image", path: "Icons/tower.png" });
+		expect(value(readIcon("image:Anvil/Raster/coin.GIF"))).toEqual({ kind: "image", path: "Anvil/Raster/coin.GIF" });
+		expect(value(readIcon("svg:Icons/tower.svg"))).toEqual({ kind: "image", path: "Icons/tower.svg" });
+		expect(problem(readIcon("image:"))).toMatch(/no file after image:/);
+		expect(problem(readIcon("image:Clips/fire.webm"))).toMatch(/isn't a picture/);
+		expect(problem(readIcon("image:Icons/tower.jxl"))).toMatch(/isn't a picture/);
 		expect(value(readIcon("emoji:🔥"))).toEqual({ kind: "emoji", char: "🔥" });
 		expect(value(readIcon("🔥"))).toEqual({ kind: "emoji", char: "🔥" });
 		expect(value(readIcon("glyph:Pathfinder Icons:"))).toEqual({ kind: "glyph", font: "Pathfinder Icons", char: "" });

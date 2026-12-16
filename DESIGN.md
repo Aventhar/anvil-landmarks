@@ -363,14 +363,18 @@ Tools: freehand, line and path, rectangle, ellipse, polygon, arrow, text, and er
 All through the registry and published contracts, as SUITE.md requires.
 
 - **Icons from the glyph picker.** Anvil-Tools' glyph picker (font glyphs, icon sets,
-  SVG folders, emoji with skin tones) becomes landmark icons. Under SUITE.md's rule
+  picture folders, emoji with skin tones) becomes landmark icons. Under SUITE.md's rule
   that "shared interface lives in anvil-kit", the picker moves into `anvil-kit/src/ui/`
   and both plugins use it, as the font picker did. Icon values: `lucide:<id>`,
-  `glyph:<family>:<character>`, `svg:<path>`, `emoji:<character>`. Fonts come from
+  `glyph:<family>:<character>`, `image:<path>`, `emoji:<character>`. An image is any
+  picture file: SVG from `Vectors`, or a raster one (PNG, JPEG, GIF, WebP, AVIF, BMP:
+  the kit's `PICTURE_EXTENSIONS`) from `Raster`. `svg:<path>`, from the first designs,
+  is read the same way and written back as `image:`. JPEG XL and video aren't
+  pictures here: Obsidian can't show them. Fonts come from
   `AnvilToolsApi.fonts()`.
 - **The Anvil folder.** Landmarks follows Anvil-Tools' folder setting, with the
   standard checkbox. Pictures it imports go in `Images`, icon art is read from
-  `Vectors`, drawings go in the new `Drawings`, and Canvas exports go in `Exports`.
+  `Vectors` and `Raster`, drawings go in the new `Drawings`, and Canvas exports go in `Exports`.
 - **Anvil-Layouts.** Popups draw a note landmark's note with its layout
   (`AnvilLayoutsApi.render`). Later, Layouts could gain a block that shows a Landmarks
   window, through Landmarks' own contract.
@@ -468,7 +472,7 @@ follows Anvil-Layouts' exports, so the suite works one way.
 - the code block that defines the scene, and optionally the rest of its note;
 - the picture, and every image layer;
 - every drawing (the SVG files);
-- custom icon art the landmarks use (SVG files from `Vectors`);
+- custom icon art the landmarks use (pictures from `Vectors` and `Raster`);
 - the custom units, time units and travel modes the scene uses;
 - note landmarks, if chosen: "Include 12 landmark notes". Without them, they're left
   out and the scene shows its block landmarks only.
@@ -488,7 +492,7 @@ the vault doesn't have.
 - Everything is decoded and checked before anything is written, so a damaged file
   changes nothing.
 - The scene's note is created in a folder the user picks. Files go into the Anvil
-  folder: pictures to `Images`, drawings to `Drawings`, icon art to `Vectors`.
+  folder: pictures to `Images`, drawings to `Drawings`, icon art to `Vectors` (SVG) or `Raster` (the rest).
 - **Nothing is overwritten.** A file already in the vault with identical bytes is
   reused. One with the same name but different bytes is saved under a new name, and
   the block's references are rewritten to match.

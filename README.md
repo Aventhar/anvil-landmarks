@@ -65,9 +65,9 @@ What they share:
 With Anvil-Landmarks in particular (planned; see [DESIGN.md](DESIGN.md)):
 
 - **Landmark icons from the shared glyph picker**: a character from any font you've
-  imported with Anvil-Tools, an emoji, an icon, or your own SVG pictures.
+  imported with Anvil-Tools, an emoji, an icon, or your own pictures: SVG, PNG, JPEG, GIF, WebP, AVIF or BMP.
 - **Scenes in the Anvil folder**: pictures in `Images`, drawings in `Drawings`, icon
-  art from `Vectors`, and scene exports in `Exports`.
+  art from `Vectors` and `Raster`, and scene exports in `Exports`.
 - **Landmark notes drawn with Anvil-Layouts**: a landmark's popup can show its note
   as a finished card, in the layout it uses.
 

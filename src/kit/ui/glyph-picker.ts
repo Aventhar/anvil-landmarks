@@ -1,8 +1,9 @@
-// Generated from anvil-kit 1.2.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.3.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The glyph picker: a grid to choose what a glyph shows, like a word processor's
- * Insert Symbol. Four tabs: the characters of a font, emoji, Obsidian's icons, and the SVG
- * files under a folder, by default the Vectors folder, one set per subfolder.
+ * Insert Symbol. Four tabs: the characters of a font, emoji, Obsidian's icons, and
+ * picture files: by default the SVG files in the Vectors folder and the raster ones
+ * (PNG, JPEG, GIF…) in the Raster folder, one set per subfolder.
  *
  * Shared by the Anvil plugins, so a glyph is chosen the same way everywhere. Its
  * styles come with the kit's tokens: classes start with anvil-glyph-. A font's
@@ -26,19 +27,24 @@ import {
 import { FontPickerModal, fontLabel } from "./font-picker";
 import { FontGlyph, GLYPH_RANGES, GlyphListResult, GlyphRange, codeLabel, fontFamilyCss, glyphRange, searchGlyphs } from "../glyphs";
 import { Emoji, SKIN_TONES, emojiGroups, emojiList, searchEmoji, skinToneOf, withSkinTone } from "../emoji";
+import { isPicture } from "../pictures";
 
 /** "lucide-sword" → "sword": the name without the set's prefix. */
 export function iconName(id: string): string {
 	return id.replace(/^lucide-/, "");
 }
 
+/**
+ * The picker's tabs. "svg" is the picture tab, for any picture file, vector or raster:
+ * it kept its first name so glyphs saved with it go on working.
+ */
 export type PickerTab = "character" | "emoji" | "icon" | "svg";
 
 const TABS: Record<PickerTab, string> = {
 	character: "Font character",
 	emoji: "Emoji",
 	icon: "Icon",
-	svg: "SVG picture",
+	svg: "Picture",
 };
 
 /** What was picked: the glyph's source and what it shows, with the font for a character. */
@@ -54,6 +60,8 @@ export interface GlyphPickerHost {
 	anvilFamilies(): string[];
 	/** Where SVG files are kept: the Vectors folder under the Anvil folder. */
 	vectorsFolder(): string;
+	/** Where raster pictures (PNG, JPEG, GIF…) are kept: the Raster folder under the Anvil folder. */
+	rasterFolder(): string;
 	/**
 	 * Every character a font has, or why it can't be listed. Anvil-Tools reads fonts;
 	 * another plugin asks it through AnvilToolsApi.glyphsOf, and says why not when it
@@ -62,7 +70,7 @@ export interface GlyphPickerHost {
 	glyphsOf(font: string, doc: Document): Promise<GlyphListResult>;
 }
 
-// ----------------------------------------------------------- SVG files, testable --
+// ------------------------------------------------------- picture files, testable --
 
 /** The folder's path with a slash after it, or "" for the whole vault. */
 const prefixOf = (folder: string): string => (folder && folder !== "/" ? `${folder}/` : "");
@@ -71,6 +79,56 @@ const prefixOf = (folder: string): string => (folder && folder !== "/" ? `${fold
 export function svgFilesUnder(paths: string[], folder: string): string[] {
 	const prefix = prefixOf(folder);
 	return paths.filter((p) => p.startsWith(prefix) && p.toLowerCase().endsWith(".svg")).sort((a, b) => a.localeCompare(b));
+}
+
+/** The picture files under a folder, vector and raster, by path, sorted. "" or "/" is the whole vault. */
+export function pictureFilesUnder(paths: string[], folder: string): string[] {
+	const prefix = prefixOf(folder);
+	return paths.filter((p) => p.startsWith(prefix) && isPicture(p)).sort((a, b) => a.localeCompare(b));
+}
+
+/** A picture in the picker: its path, the folder it was found under, and its path from there. */
+export interface PictureFile {
+	path: string;
+	folder: string;
+	/** The path inside the folder, such as "game-icons/sword.svg": shown and searched. */
+	name: string;
+}
+
+/**
+ * The pictures under several folders, such as Vectors and Raster, each listed once,
+ * under the first folder it is in. Sorted by name, so a set kept in both folders reads
+ * as one.
+ */
+export function picturesUnder(paths: string[], folders: string[]): PictureFile[] {
+	const seen = new Set<string>();
+	const found: PictureFile[] = [];
+	for (const folder of folders) {
+		const prefix = prefixOf(folder);
+		for (const path of pictureFilesUnder(paths, folder)) {
+			if (seen.has(path)) continue;
+			seen.add(path);
+			found.push({ path, folder, name: path.slice(prefix.length) });
+		}
+	}
+	return found.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+}
+
+/** The sets the pictures are in: the first subfolder of the folder each was found under. */
+export function pictureSets(pictures: PictureFile[]): string[] {
+	const sets = new Set<string>();
+	for (const { name } of pictures) {
+		const slash = name.indexOf("/");
+		if (slash > 0) sets.add(name.slice(0, slash));
+	}
+	return [...sets].sort((a, b) => a.localeCompare(b));
+}
+
+/** Whether a picture is in a set: "" is every set, and "/" the folders' own files, in no set. */
+export function inPictureSet(picture: PictureFile, set: string): boolean {
+	if (set === "") return true;
+	if (set === "/") return !picture.name.includes("/");
+	return picture.name.startsWith(`${set}/`);
 }
 
 /** The sets under a folder: each subfolder of it holding SVG files, such as an imported icon library. */
@@ -116,6 +174,7 @@ interface Cell {
 /** Remembered between pickers, on this device. */
 interface PickerMemory {
 	size: number;
+	/** The folder the picture tab shows, or null for the Anvil folder's Vectors and Raster. */
 	folder: string | null;
 	set: string;
 	range: GlyphRange | "";
@@ -241,7 +300,7 @@ export class GlyphPickerModal extends Modal {
 		if (this.tab === "character") this.characterToolbar();
 		if (this.tab === "emoji") this.emojiToolbar();
 		if (this.tab === "icon") this.searchBox("Find an icon by name");
-		if (this.tab === "svg") this.svgToolbar();
+		if (this.tab === "svg") this.pictureToolbar();
 		this.sizeSlider();
 		void this.fill();
 	}
@@ -341,33 +400,34 @@ export class GlyphPickerModal extends Modal {
 		});
 	}
 
-	private svgFolder(): string {
+	/** The folders the picture tab shows: the one chosen, or Vectors and Raster. */
+	private pictureFolders(): string[] {
 		const saved = this.memory.folder;
-		if (saved !== null && (saved === "/" || this.app.vault.getFolderByPath(saved))) return saved;
-		return this.host.vectorsFolder();
+		if (saved !== null && (saved === "/" || this.app.vault.getFolderByPath(saved))) return [saved];
+		return [this.host.vectorsFolder(), this.host.rasterFolder()];
 	}
 
-	private svgToolbar(): void {
-		const folder = this.svgFolder();
+	private pictureToolbar(): void {
+		const folders = this.pictureFolders();
 		const row = this.toolbarEl.createDiv({ cls: "anvil-glyph-source" });
-		row.createSpan({ cls: "anvil-glyph-source-label", text: "Folder" });
-		row.createSpan({ cls: "anvil-glyph-source-value", text: folder === "/" ? "The whole vault" : folder });
+		row.createSpan({ cls: "anvil-glyph-source-label", text: folders.length === 1 ? "Folder" : "Folders" });
+		row.createSpan({ cls: "anvil-glyph-source-value", text: foldersLabel(folders) });
 		new ButtonComponent(row).setButtonText("Change…").onClick(() =>
-			new FolderPickerModal(this.app, (chosen) => {
+			new FolderPickerModal(this.app, [this.host.vectorsFolder(), this.host.rasterFolder()], (chosen) => {
 				this.remember({ folder: chosen, set: "" });
 				this.query = "";
 				this.showTab();
 			}).open()
 		);
 
-		const files = svgFilesUnder(this.allPaths(), folder);
-		const sets = svgSets(files, folder);
+		const pictures = picturesUnder(this.allPaths(), folders);
+		const sets = pictureSets(pictures);
 		if (sets.length > 0) {
 			const dropdown = new DropdownComponent(this.toolbarEl.createDiv({ cls: "anvil-glyph-filter" }));
 			dropdown.addOption("", "All sets");
 			for (const set of sets) dropdown.addOption(set, set);
-			if (files.some((p) => inSet(p, folder, "/"))) dropdown.addOption("/", "Not in a set");
-			dropdown.setValue(this.svgSet(files, folder)).onChange((value) => {
+			if (pictures.some((p) => inPictureSet(p, "/"))) dropdown.addOption("/", "Not in a set");
+			dropdown.setValue(this.pictureSet(sets)).onChange((value) => {
 				this.remember({ set: value });
 				void this.fill();
 			});
@@ -379,10 +439,10 @@ export class GlyphPickerModal extends Modal {
 		return this.app.vault.getFiles().map((f) => f.path);
 	}
 
-	/** The set the picker shows: the remembered one, if the folder still has it. */
-	private svgSet(files: string[], folder: string): string {
+	/** The set the picker shows: the remembered one, if the folders still have it. */
+	private pictureSet(sets: string[]): string {
 		const set = this.memory.set;
-		return set === "" || set === "/" || svgSets(files, folder).includes(set) ? set : "";
+		return set === "" || set === "/" || sets.includes(set) ? set : "";
 	}
 
 	/** The tab's cells for the search as it stands, drawn from the top. */
@@ -428,15 +488,15 @@ export class GlyphPickerModal extends Modal {
 			return;
 		}
 
-		const folder = this.svgFolder();
-		const files = svgFilesUnder(this.allPaths(), folder);
-		const set = this.svgSet(files, folder);
-		const shown = files.filter((p) => inSet(p, folder, set) && matchesWords(p.slice(prefixOf(folder).length), this.query));
+		const folders = this.pictureFolders();
+		const pictures = picturesUnder(this.allPaths(), folders);
+		const set = this.pictureSet(pictureSets(pictures));
+		const shown = pictures.filter((p) => inPictureSet(p, set) && matchesWords(p.name, this.query));
 		this.show(
-			shown.map((path) => this.svgCell(path, folder)),
-			files.length === 0
-				? `No SVG files in ${folder === "/" ? "the vault" : folder} yet. Import an icon library, or choose another folder.`
-				: counted(shown.length, files.length, "picture", "")
+			shown.map((picture) => this.pictureCell(picture)),
+			pictures.length === 0
+				? `No pictures in ${foldersLabel(folders, "the vault")} yet. Import an icon library, put pictures there, or choose another folder.`
+				: counted(shown.length, pictures.length, "picture", "")
 		);
 	}
 
@@ -482,10 +542,10 @@ export class GlyphPickerModal extends Modal {
 		};
 	}
 
-	private svgCell(path: string, folder: string): Cell {
+	private pictureCell({ path, name }: PictureFile): Cell {
 		return {
 			key: path,
-			detail: path.slice(prefixOf(folder).length),
+			detail: name,
 			name: "",
 			draw: (el) => {
 				const file = this.app.vault.getFileByPath(path);
@@ -532,25 +592,36 @@ export function counted(shown: number, total: number, noun: string, where: strin
 	return where ? `${text} ${where}` : text;
 }
 
-/** Choosing the folder whose SVG files the picker shows. */
-class FolderPickerModal extends FuzzySuggestModal<TFolder> {
+/** "Anvil/Vectors and Anvil/Raster", or "The whole vault" for "/". */
+export function foldersLabel(folders: string[], vault = "The whole vault"): string {
+	const names = folders.map((f) => (f === "/" || f === "" ? vault : f));
+	return names.length <= 1 ? (names[0] ?? vault) : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** A folder to choose, or null for the Anvil folder's own: Vectors and Raster. */
+type FolderChoice = TFolder | null;
+
+/** Choosing the folder whose pictures the picker shows. */
+class FolderPickerModal extends FuzzySuggestModal<FolderChoice> {
 	constructor(
 		app: App,
-		private onChoose: (folder: string) => void
+		private anvilFolders: string[],
+		private onChoose: (folder: string | null) => void
 	) {
 		super(app);
-		this.setPlaceholder("Choose a folder of SVG files");
+		this.setPlaceholder("Choose a folder of pictures");
 	}
 
-	getItems(): TFolder[] {
-		return this.app.vault.getAllFolders(true).sort((a, b) => a.path.localeCompare(b.path));
+	getItems(): FolderChoice[] {
+		return [null, ...this.app.vault.getAllFolders(true).sort((a, b) => a.path.localeCompare(b.path))];
 	}
 
-	getItemText(folder: TFolder): string {
+	getItemText(folder: FolderChoice): string {
+		if (folder === null) return `The Anvil folder's pictures: ${foldersLabel(this.anvilFolders)}`;
 		return folder.isRoot() ? "The whole vault" : folder.path;
 	}
 
-	onChooseItem(folder: TFolder): void {
-		this.onChoose(folder.isRoot() ? "/" : folder.path);
+	onChooseItem(folder: FolderChoice): void {
+		this.onChoose(folder === null ? null : folder.isRoot() ? "/" : folder.path);
 	}
 }

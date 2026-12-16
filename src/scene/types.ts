@@ -43,13 +43,14 @@ export interface Grid {
  * What a landmark is drawn with:
  * - lucide: one of Obsidian's icons, by name ("anchor")
  * - glyph: a character in a font
- * - svg: an SVG file in the vault, by path
+ * - image: a picture file in the vault, by path: SVG, or raster (PNG, JPEG, GIF, WebP,
+ *   AVIF, BMP)
  * - emoji: an emoji
  */
 export type LandmarkIcon =
 	| { kind: "lucide"; name: string }
 	| { kind: "glyph"; font: string; char: string }
-	| { kind: "svg"; path: string }
+	| { kind: "image"; path: string }
 	| { kind: "emoji"; char: string };
 
 export type LandmarkShape =

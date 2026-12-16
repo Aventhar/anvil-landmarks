@@ -56,8 +56,8 @@ export function iconText(icon: LandmarkIcon): string {
 	switch (icon.kind) {
 		case "lucide":
 			return `lucide:${icon.name}`;
-		case "svg":
-			return `svg:${icon.path}`;
+		case "image":
+			return `image:${icon.path}`;
 		case "emoji":
 			return `emoji:${icon.char}`;
 		case "glyph":
