@@ -1,0 +1,145 @@
+/**
+ * A scene, as an `anvil-landmarks` code block describes it once read and checked.
+ * See DESIGN.md, "Where a scene lives". Positions are pixels of the picture, from
+ * its top-left corner: x to the right, y down.
+ */
+
+export interface Point {
+	x: number;
+	y: number;
+}
+
+export interface Size {
+	width: number;
+	height: number;
+}
+
+/** "70 px = 5 ft": how many picture pixels make how much of a unit. */
+export interface Scale {
+	pixels: number;
+	amount: number;
+	/** The unit's name or symbol, as written. Units are defined in settings. */
+	unit: string;
+}
+
+/** The line a scale was worked out from, kept so it can be shown and checked again. */
+export interface Calibration {
+	from: Point;
+	to: Point;
+	amount: number;
+	unit: string;
+}
+
+export type GridKind = "square" | "hex";
+
+export interface Grid {
+	kind: GridKind;
+	/** A cell's size in picture pixels. */
+	size: number;
+	offset: Point;
+}
+
+/**
+ * What a landmark is drawn with:
+ * - lucide: one of Obsidian's icons, by name ("anchor")
+ * - glyph: a character in a font
+ * - svg: an SVG file in the vault, by path
+ * - emoji: an emoji
+ */
+export type LandmarkIcon =
+	| { kind: "lucide"; name: string }
+	| { kind: "glyph"; font: string; char: string }
+	| { kind: "svg"; path: string }
+	| { kind: "emoji"; char: string };
+
+export type LandmarkShape =
+	| { kind: "point"; at: Point }
+	| { kind: "area"; points: Point[] }
+	| { kind: "path"; points: Point[] };
+
+export interface BlockLandmark {
+	shape: LandmarkShape;
+	/** Shown beside it, and the answer in study mode. */
+	label: string;
+	/** Other names that count as right in study mode. */
+	aliases: string[];
+	/** A link, as written: "[[Drowned Bell]]", or a web address. */
+	link: string;
+	icon: LandmarkIcon | null;
+	/** The layer it belongs to, by name, or "" for none. */
+	layer: string;
+	/** A stable name for linking to it, or "". */
+	id: string;
+}
+
+export type LayerContent = { kind: "image"; file: string } | { kind: "drawing"; file: string } | { kind: "group" };
+
+export interface Layer {
+	name: string;
+	content: LayerContent;
+	/** Where an image layer's top-left corner sits on the picture. */
+	at: Point;
+	/** An image layer's size on the picture, or null for the file's own size. */
+	size: Size | null;
+	/** An image layer drawn at a different scale from the picture, or null. */
+	scale: Scale | null;
+	/** 0 to 1. */
+	opacity: number;
+	hidden: boolean;
+	locked: boolean;
+}
+
+export type StudyMode = "reveal" | "where" | "what";
+
+/** A scene of its own: a picture, its layers and its landmarks. */
+export interface Scene {
+	kind: "scene";
+	format: number;
+	picture: string;
+	/** The picture's size when the block was written, or null if not recorded yet. */
+	size: Size | null;
+	scale: Scale | null;
+	calibrated: Calibration | null;
+	grid: Grid | null;
+	/** The unit measurements are shown in, or "" for the scale's own. */
+	units: string;
+	/** Travel modes offered, by name, as defined in settings. */
+	travel: string[];
+	/** How tall it shows in a note, in pixels, or null for the default. */
+	height: number | null;
+	layers: Layer[];
+	landmarks: BlockLandmark[];
+	/** View name → the layers it shows. */
+	views: Record<string, string[]>;
+}
+
+/** A window onto another note's scene. */
+export interface SceneWindow {
+	kind: "window";
+	format: number;
+	/** The note holding the scene, as written: "[[Saltmarsh]]". */
+	show: string;
+	/** A landmark to centre on, by id or label, or "". */
+	focus: string;
+	/** 1 is 100%, or null to fit. */
+	zoom: number | null;
+	view: string;
+	study: StudyMode | null;
+	height: number | null;
+}
+
+export type SceneBlock = Scene | SceneWindow;
+
+export interface Problem {
+	/** "error" stops the block being shown; "warning" means something was skipped. */
+	severity: "error" | "warning";
+	/** Where in the block, as people would find it: "landmarks, item 3, at". */
+	where: string;
+	message: string;
+}
+
+export interface ReadResult {
+	/** Null when an error stops the block being shown. */
+	block: SceneBlock | null;
+	problems: Problem[];
+}

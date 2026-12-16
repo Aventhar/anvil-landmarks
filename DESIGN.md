@@ -10,6 +10,9 @@ Decided so far:
 - Calibrated measuring, custom units and travel time are musts.
 - Units and travel modes live in settings and export as files.
 - Scenes export and import complete.
+- A scene editor in the layout editor's style: changes wait for Save, and closing
+  with unsaved changes always asks.
+- Desktop first: editing on desktop, viewing (and study mode) on mobile too.
 
 Everything else here is open to change until the first release.
 
@@ -407,11 +410,38 @@ Canvas positions are pixels too, so scenes line up with it one to one.
 - **Import from Canvas**, later: a canvas laid out over an image becomes a landmark
   layer.
 
+## The scene editor
+
+A visual editor for scenes, in the same style as Anvil-Layouts' layout editor, so
+the suite feels like one tool. It opens on the scene in the current note, as a
+dialog over Obsidian by default, or in a separate window or a tab (a setting).
+
+| Pane | What it is for |
+|---|---|
+| **Header** (top left) | The scene's note, **New scene…** (the presets gallery), Duplicate, Save •, Revert, and the view switcher |
+| **Tree** (top right) | Picture, then layers in stacking order, each with show / hide and lock, then the landmarks on each. Note landmarks are marked as notes |
+| **Selected** (bottom left) | Every setting for what's selected. A landmark: label, aliases, link, icon (through the shared glyph picker), shape, layer. A layer: file, position, opacity. The scene: picture, calibration, units, travel modes, grid |
+| **Canvas** (bottom right) | The live scene, with tools: select, point, area, path, draw, ruler, calibrate. Clicking a landmark on the canvas selects it in the tree |
+
+Unlike Layouts' preview, the canvas is where most of the work happens: placing and
+dragging landmarks, tracing areas, drawing. The panes are for exact settings.
+
+- **Changes wait for Save.** Save carries a dot (`Save •`) while there are unsaved
+  changes. Revert throws them away. Saving rewrites the block through anvil-kit's
+  `processNote`, and writes note landmarks' properties.
+- **Never closed by accident.** With unsaved changes, closing the editor in any way
+  (Esc, a click outside the dialog, closing its window or tab) asks first: Save,
+  Discard, or Keep editing.
+- **Desktop first.** The editor is built for a mouse and a big screen.
+
 ## Mobile, windows and access
 
-- Touch first-class: pinch, pan, tap a landmark, long-press to add one. Nothing is
-  revealed only on hover. `isDesktopOnly` is false. Anything that can't work on
-  mobile says "Desktop only" in settings.
+- **Desktop first, with viewing on phones and tablets.** On mobile, scenes show in
+  notes with full touch: pinch to zoom, drag to pan, tap a landmark for its popup,
+  switch views, step through tours and use study mode. Editing (the scene editor,
+  placing and dragging landmarks, drawing, calibrating) is on desktop. Settings mark
+  editing features "Desktop only". `isDesktopOnly` stays false.
+- Nothing is revealed only on hover.
 - Pop-out windows work: `el.doc`, `el.win`, `activeDocument`, never the globals.
 - Landmarks are focusable and named for screen readers, and Tab moves between them.
 
@@ -468,29 +498,33 @@ export. An exported file can be shared on its own: everything the scene needs is
 ## Build order
 
 1. **Block format, parser and validator**, with tests. This document, made executable.
-2. **Viewer**: zoom, pan, fit, the coordinate readout, in a note and in its own tab.
-3. **Block landmarks**: points with label, link and Lucide icon; add, drag, delete;
+   *Done: `src/scene/`.*
+2. **Viewer**: zoom, pan, fit, the coordinate readout, in a note and in its own tab;
+   touch viewing on mobile.
+3. **Scene editor shell**: the four panes, Save and Revert, the close confirmation.
+   Every step after this adds its part to the editor and to the view in a note.
+4. **Block landmarks**: points with label, link and Lucide icon; add, drag, delete;
    popups.
-4. **Note landmarks**: properties, dragging writes them, Make it a note.
-5. **Areas and paths.**
-6. **Calibrating, units and measuring**: ruler, path, area and radius; custom units.
-7. **Travel time**: travel modes, custom time units, times on paths; exporting and
+5. **Note landmarks**: properties, dragging writes them, Make it a note.
+6. **Areas and paths.**
+7. **Calibrating, units and measuring**: ruler, path, area and radius; custom units.
+8. **Travel time**: travel modes, custom time units, times on paths; exporting and
    importing units and modes.
-8. **Study mode**: reveal, where is it, what is it.
-9. **Layers and views**: image layers, show and hide, opacity, named views; windows
-   onto another scene.
-10. **Presets and the sample vault**, one sample per use.
-11. **Bases view.**
-12. **Glyph picker in anvil-kit**: every icon kind.
-13. **Drawing layers**, saved as SVG.
-14. **Exporting and importing scenes.**
-15. **Grid** and grid rules for measuring.
-16. **Review status, before / after, tours.**
-17. **Canvas export.**
-18. Later: reveal, terrain costs for travel, tiling for huge pictures, import from
+9. **Study mode**: reveal, where is it, what is it.
+10. **Layers and views**: image layers, show and hide, opacity, named views; windows
+    onto another scene.
+11. **Presets and the sample vault**, one sample per use.
+12. **Bases view.**
+13. **Every icon kind**, through the glyph picker, which moved to anvil-kit in 1.2.0.
+14. **Drawing layers**, saved as SVG.
+15. **Exporting and importing scenes.**
+16. **Grid** and grid rules for measuring.
+17. **Review status, before / after, tours.**
+18. **Canvas export.**
+19. Later: reveal, terrain costs for travel, tiling for huge pictures, import from
     Canvas.
 
-Steps 1–4 make a useful plugin. Steps 5–11 are what make it Landmarks.
+Steps 1–5 make a useful plugin. Steps 6–12 are what make it Landmarks.
 
 ## Open questions
 

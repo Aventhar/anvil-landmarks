@@ -1,0 +1,343 @@
+/**
+ * Checking a scene block. Takes what YAML gave and returns the scene, or the window
+ * onto another scene, with every problem found. Nothing here throws: a block that
+ * can't be shown says why, and one with a bad landmark or layer shows the rest.
+ * Plain code, no Obsidian.
+ */
+
+import {
+	BlockLandmark,
+	Layer,
+	LayerContent,
+	Problem,
+	ReadResult,
+	Scene,
+	SceneWindow,
+	StudyMode,
+} from "./types";
+import {
+	Read,
+	positive,
+	readCalibration,
+	readGrid,
+	readIcon,
+	readPoint,
+	readPoints,
+	readScale,
+	readSize,
+} from "./values";
+
+/** The newest block format this version reads. An absent `format:` means 1. */
+export const SCENE_FORMAT = 1;
+
+const SCENE_KEYS = new Set([
+	"format",
+	"picture",
+	"size",
+	"scale",
+	"calibrated",
+	"grid",
+	"units",
+	"travel",
+	"height",
+	"layers",
+	"landmarks",
+	"views",
+]);
+const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "height"]);
+const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id"]);
+const LAYER_KEYS = new Set(["name", "image", "drawing", "at", "size", "scale", "opacity", "hidden", "locked"]);
+const STUDY_MODES: StudyMode[] = ["reveal", "where", "what"];
+
+type Record_ = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is Record_ =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Text as written, or "" for nothing. Numbers count: a label can be 7. */
+function text(value: unknown): string {
+	if (typeof value === "string") return value.trim();
+	if (typeof value === "number" && Number.isFinite(value)) return String(value);
+	return "";
+}
+
+/** A list of names: a YAML list, or one name. */
+function names(value: unknown): string[] {
+	const list = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
+	return list.map(text).filter(Boolean);
+}
+
+function yesNo(value: unknown): boolean | null {
+	if (typeof value === "boolean") return value;
+	if (value === "yes" || value === "true") return true;
+	if (value === "no" || value === "false") return false;
+	return null;
+}
+
+class Checker {
+	problems: Problem[] = [];
+
+	error(where: string, message: string): void {
+		this.problems.push({ severity: "error", where, message });
+	}
+
+	warn(where: string, message: string): void {
+		this.problems.push({ severity: "warning", where, message });
+	}
+
+	unknownKeys(record: Record_, known: Set<string>, where: string): void {
+		for (const key of Object.keys(record)) {
+			if (!known.has(key)) this.warn(where ? `${where}, ${key}` : key, "isn't a setting Landmarks knows, so it's ignored.");
+		}
+	}
+
+	/** An optional value read with `read`: null when absent, or when wrong (with a warning). */
+	optional<T>(record: Record_, key: string, read: (value: unknown) => Read<T>, where = key): T | null {
+		const value = record[key];
+		if (value === undefined || value === null || value === "") return null;
+		const result = read(value);
+		if ("problem" in result) {
+			this.warn(where, `${result.problem} It's ignored for now.`);
+			return null;
+		}
+		return result.value;
+	}
+
+	/** An optional positive number. */
+	number(record: Record_, key: string, where = key): number | null {
+		const value = record[key];
+		if (value === undefined || value === null || value === "") return null;
+		const n = positive(value);
+		if (n === null) this.warn(where, "should be a number above 0. It's ignored for now.");
+		return n;
+	}
+}
+
+/** Reads a scene block's parsed YAML. `parsed` is whatever the YAML held. */
+export function validateScene(parsed: unknown): ReadResult {
+	const check = new Checker();
+	if (parsed === null || parsed === undefined) {
+		check.error("", "The block is empty. Give it a picture: picture: My map.png");
+		return { block: null, problems: check.problems };
+	}
+	if (!isRecord(parsed)) {
+		check.error("", "The block should be settings, one per line, such as picture: My map.png");
+		return { block: null, problems: check.problems };
+	}
+
+	const format = parsed.format === undefined ? 1 : positive(parsed.format);
+	if (format === null || !Number.isInteger(format)) {
+		check.error("format", "should be a whole number, such as 1.");
+		return { block: null, problems: check.problems };
+	}
+	if (format > SCENE_FORMAT) {
+		check.error("format", `is ${format}, from a newer version of Anvil-Landmarks. Update the plugin to show this scene.`);
+		return { block: null, problems: check.problems };
+	}
+
+	const isWindow = parsed.show !== undefined;
+	if (isWindow && parsed.picture !== undefined) {
+		check.error("", "A block shows its own picture or another note's scene, not both. Remove picture or show.");
+		return { block: null, problems: check.problems };
+	}
+	const block = isWindow ? readWindow(parsed, format, check) : readScene(parsed, format, check);
+	return { block, problems: check.problems };
+}
+
+function readWindow(record: Record_, format: number, check: Checker): SceneWindow | null {
+	check.unknownKeys(record, WINDOW_KEYS, "");
+	const show = text(record.show);
+	if (!show) {
+		check.error("show", "should name the note holding the scene, such as show: \"[[Saltmarsh]]\".");
+		return null;
+	}
+	let study: StudyMode | null = null;
+	if (record.study !== undefined && record.study !== null) {
+		const mode = text(record.study).toLowerCase();
+		if (STUDY_MODES.includes(mode as StudyMode)) study = mode as StudyMode;
+		else check.warn("study", "should be reveal, where or what. It's ignored for now.");
+	}
+	return {
+		kind: "window",
+		format,
+		show,
+		focus: text(record.focus),
+		zoom: check.number(record, "zoom"),
+		view: text(record.view),
+		study,
+		height: check.number(record, "height"),
+	};
+}
+
+function readScene(record: Record_, format: number, check: Checker): Scene | null {
+	check.unknownKeys(record, SCENE_KEYS, "");
+	const picture = text(record.picture);
+	if (!picture) {
+		check.error("picture", "is missing. Name the picture to show, such as picture: My map.png");
+		return null;
+	}
+
+	const scene: Scene = {
+		kind: "scene",
+		format,
+		picture,
+		size: check.optional(record, "size", readSize),
+		scale: check.optional(record, "scale", readScale),
+		calibrated: check.optional(record, "calibrated", readCalibration),
+		grid: check.optional(record, "grid", readGrid),
+		units: text(record.units),
+		travel: names(record.travel),
+		height: check.number(record, "height"),
+		layers: [],
+		landmarks: [],
+		views: {},
+	};
+
+	scene.layers = readLayers(record.layers, check);
+	scene.landmarks = readLandmarks(record.landmarks, check);
+	scene.views = readViews(record.views, check);
+	crossCheck(scene, check);
+	return scene;
+}
+
+function listOf(value: unknown, key: string, check: Checker): unknown[] {
+	if (value === undefined || value === null) return [];
+	if (Array.isArray(value)) return value;
+	check.warn(key, "should be a list, each item starting with a dash. It's ignored for now.");
+	return [];
+}
+
+function readLayers(value: unknown, check: Checker): Layer[] {
+	const layers: Layer[] = [];
+	listOf(value, "layers", check).forEach((item, index) => {
+		const where = `layers, item ${index + 1}`;
+		if (!isRecord(item)) {
+			check.warn(where, "should be a layer's settings, starting with its name. It's skipped.");
+			return;
+		}
+		check.unknownKeys(item, LAYER_KEYS, where);
+		const name = text(item.name);
+		if (!name) {
+			check.warn(where, "has no name, so views and landmarks can't refer to it. It's skipped.");
+			return;
+		}
+		if (layers.some((l) => l.name === name)) {
+			check.warn(where, `has the same name as an earlier layer, "${name}". It's skipped.`);
+			return;
+		}
+		const image = text(item.image);
+		const drawing = text(item.drawing);
+		if (image && drawing) {
+			check.warn(where, "names both an image and a drawing. A layer holds one: it's skipped.");
+			return;
+		}
+		const content: LayerContent = image ? { kind: "image", file: image } : drawing ? { kind: "drawing", file: drawing } : { kind: "group" };
+		let opacity = 1;
+		if (item.opacity !== undefined && item.opacity !== null) {
+			const n = Number(item.opacity);
+			if (Number.isFinite(n) && n >= 0 && n <= 1) opacity = n;
+			else check.warn(`${where}, opacity`, "should be from 0 (invisible) to 1 (solid). It's ignored for now.");
+		}
+		const flag = (key: string): boolean => {
+			if (item[key] === undefined || item[key] === null) return false;
+			const value = yesNo(item[key]);
+			if (value === null) check.warn(`${where}, ${key}`, "should be true or false. It's ignored for now.");
+			return value ?? false;
+		};
+		layers.push({
+			name,
+			content,
+			at: check.optional(item, "at", readPoint, `${where}, at`) ?? { x: 0, y: 0 },
+			size: check.optional(item, "size", readSize, `${where}, size`),
+			scale: check.optional(item, "scale", readScale, `${where}, scale`),
+			opacity,
+			hidden: flag("hidden"),
+			locked: flag("locked"),
+		});
+	});
+	return layers;
+}
+
+function readLandmarks(value: unknown, check: Checker): BlockLandmark[] {
+	const landmarks: BlockLandmark[] = [];
+	listOf(value, "landmarks", check).forEach((item, index) => {
+		const where = `landmarks, item ${index + 1}`;
+		if (!isRecord(item)) {
+			check.warn(where, "should be a landmark's settings, starting with at, area or path. It's skipped.");
+			return;
+		}
+		check.unknownKeys(item, LANDMARK_KEYS, where);
+		const shapes = (["at", "area", "path"] as const).filter((key) => item[key] !== undefined && item[key] !== null);
+		if (shapes.length !== 1) {
+			check.warn(
+				where,
+				shapes.length === 0
+					? "has no place: give it at (a point), area or path. It's skipped."
+					: `has more than one place (${shapes.join(", ")}). Give it one. It's skipped.`
+			);
+			return;
+		}
+		const key = shapes[0];
+		let shape: BlockLandmark["shape"];
+		if (key === "at") {
+			const at = readPoint(item.at);
+			if ("problem" in at) return check.warn(`${where}, at`, `${at.problem} The landmark is skipped.`);
+			shape = { kind: "point", at: at.value };
+		} else {
+			const points = readPoints(item[key], key === "area" ? 3 : 2);
+			if ("problem" in points) return check.warn(`${where}, ${key}`, `${points.problem} The landmark is skipped.`);
+			shape = { kind: key, points: points.value };
+		}
+		const id = text(item.id);
+		if (id && landmarks.some((l) => l.id === id)) {
+			check.warn(`${where}, id`, `"${id}" is already used by an earlier landmark, so this one has none.`);
+		}
+		landmarks.push({
+			shape,
+			label: text(item.label),
+			aliases: names(item.aliases),
+			link: text(item.link),
+			icon: check.optional(item, "icon", readIcon, `${where}, icon`),
+			layer: text(item.layer),
+			id: id && !landmarks.some((l) => l.id === id) ? id : "",
+		});
+	});
+	return landmarks;
+}
+
+function readViews(value: unknown, check: Checker): Record<string, string[]> {
+	if (value === undefined || value === null) return {};
+	if (!isRecord(value)) {
+		check.warn("views", "should be view names, each with the layers it shows, such as Player: [Routes]. They're ignored for now.");
+		return {};
+	}
+	const views: Record<string, string[]> = {};
+	for (const [name, layers] of Object.entries(value)) views[name] = names(layers);
+	return views;
+}
+
+/** Things right on their own but wrong together: a landmark on a layer that isn't there. */
+function crossCheck(scene: Scene, check: Checker): void {
+	const layerNames = new Set(scene.layers.map((l) => l.name));
+	scene.landmarks.forEach((landmark, index) => {
+		if (landmark.layer && !layerNames.has(landmark.layer)) {
+			check.warn(`landmarks, item ${index + 1}, layer`, `names a layer, "${landmark.layer}", that the scene doesn't have. It shows on the picture itself.`);
+			landmark.layer = "";
+		}
+	});
+	for (const [view, layers] of Object.entries(scene.views)) {
+		const missing = layers.filter((name) => !layerNames.has(name));
+		if (missing.length) check.warn(`views, ${view}`, `names layers the scene doesn't have: ${missing.join(", ")}.`);
+		scene.views[view] = layers.filter((name) => layerNames.has(name));
+	}
+	if (scene.size) {
+		const { width, height } = scene.size;
+		const outside = (x: number, y: number): boolean => x < 0 || y < 0 || x > width || y > height;
+		scene.landmarks.forEach((landmark, index) => {
+			const points = landmark.shape.kind === "point" ? [landmark.shape.at] : landmark.shape.points;
+			if (points.some((p) => outside(p.x, p.y))) {
+				check.warn(`landmarks, item ${index + 1}`, `is outside the picture, which is ${width} x ${height}. It's shown where it says, off the edge.`);
+			}
+		});
+	}
+}

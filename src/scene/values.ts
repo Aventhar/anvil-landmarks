@@ -1,0 +1,153 @@
+/**
+ * Reading the small values a scene block writes: points, sizes, scales, grids and
+ * icons. Each takes what YAML gave and returns the value, or a message saying what's
+ * wrong in the user's terms. Plain code, no Obsidian.
+ */
+
+import { Calibration, Grid, LandmarkIcon, Point, Scale, Size } from "./types";
+
+export type Read<T> = { value: T } | { problem: string };
+
+const NUMBER = String.raw`-?\d+(?:\.\d+)?`;
+
+const ok = <T>(value: T): Read<T> => ({ value });
+const bad = <T>(problem: string): Read<T> => ({ problem });
+
+function finite(value: unknown): number | null {
+	const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
+	return Number.isFinite(n) ? n : null;
+}
+
+/** A positive number, or null. */
+export function positive(value: unknown): number | null {
+	const n = finite(value);
+	return n !== null && n > 0 ? n : null;
+}
+
+/** "1240, 860", "1240 860" or [1240, 860]. */
+export function readPoint(value: unknown): Read<Point> {
+	const parts = Array.isArray(value)
+		? value
+		: typeof value === "string"
+			? value.trim().split(/\s*,\s*|\s+/)
+			: null;
+	if (parts?.length === 2) {
+		const x = finite(parts[0]);
+		const y = finite(parts[1]);
+		if (x !== null && y !== null) return ok({ x, y });
+	}
+	return bad("should be two numbers, x then y, such as 1240, 860.");
+}
+
+/**
+ * Several points: "300,200 900,200 900,640", or a list of points. At least `min`.
+ */
+export function readPoints(value: unknown, min: number): Read<Point[]> {
+	// Written as text, numbers pair up in order, whatever separates them: "300,200
+	// 900,200" and "300, 200, 900, 200" are the same two points.
+	if (typeof value === "string") {
+		const numbers = value.split(/[\s,]+/).filter(Boolean).map(finite);
+		if (numbers.length >= 2 && numbers.length % 2 === 0 && numbers.every((n): n is number => n !== null)) {
+			const points: Point[] = [];
+			for (let i = 0; i < numbers.length; i += 2) points.push({ x: numbers[i], y: numbers[i + 1] });
+			return points.length >= min ? ok(points) : bad(`needs at least ${min} points.`);
+		}
+		return bad("should be pairs of numbers, x then y, such as 300,200 900,200 900,640.");
+	}
+	if (!Array.isArray(value)) return bad("should be a list of points, such as 300,200 900,200 900,640.");
+	const points: Point[] = [];
+	for (const item of value) {
+		const point = readPoint(item);
+		if ("problem" in point) return bad(`has a point that ${point.problem}`);
+		points.push(point.value);
+	}
+	return points.length >= min ? ok(points) : bad(`needs at least ${min} points.`);
+}
+
+/** "4096 x 3072", "4096×3072" or [4096, 3072]. */
+export function readSize(value: unknown): Read<Size> {
+	const parts = Array.isArray(value) ? value : typeof value === "string" ? value.trim().split(/\s*[x×,]\s*|\s+/i) : null;
+	if (parts?.length === 2) {
+		const width = positive(parts[0]);
+		const height = positive(parts[1]);
+		if (width !== null && height !== null) return ok({ width, height });
+	}
+	return bad("should be a width and a height in pixels, such as 4096 x 3072.");
+}
+
+const SCALE = new RegExp(String.raw`^(${NUMBER})\s*px\s*=\s*(${NUMBER})\s*(\S.*)$`, "i");
+
+/** "70 px = 5 ft". */
+export function readScale(value: unknown): Read<Scale> {
+	const match = typeof value === "string" ? SCALE.exec(value.trim()) : null;
+	const pixels = positive(match?.[1]);
+	const amount = positive(match?.[2]);
+	const unit = match?.[3]?.trim() ?? "";
+	if (match && pixels !== null && amount !== null && unit) return ok({ pixels, amount, unit });
+	return bad("should say how many pixels make how much of a unit, such as 70 px = 5 ft.");
+}
+
+/** "120,40 820,40 = 200 m": a line along something of known length. */
+export function readCalibration(value: unknown): Read<Calibration> {
+	const text = typeof value === "string" ? value.trim() : "";
+	const equals = text.lastIndexOf("=");
+	if (equals > 0) {
+		const line = readPoints(text.slice(0, equals), 2);
+		const length = new RegExp(String.raw`^(${NUMBER})\s*(\S.*)$`).exec(text.slice(equals + 1).trim());
+		const amount = positive(length?.[1]);
+		const unit = length?.[2]?.trim() ?? "";
+		if ("value" in line && line.value.length === 2 && amount !== null && unit) {
+			const [from, to] = line.value as [Point, Point];
+			if (from.x !== to.x || from.y !== to.y) return ok({ from, to, amount, unit });
+			return bad("is a line of no length: its two ends are the same point.");
+		}
+	}
+	return bad("should be a line's two ends and its real length, such as 120,40 820,40 = 200 m.");
+}
+
+/** "square 70", "hex 70", optionally "offset 10,5". */
+export function readGrid(value: unknown): Read<Grid> {
+	const text = typeof value === "string" ? value.trim().toLowerCase() : "";
+	const match = new RegExp(String.raw`^(square|hex)\s+(${NUMBER})(?:\s+offset\s+(.+))?$`).exec(text);
+	const size = positive(match?.[2]);
+	if (match && size !== null) {
+		let offset: Point = { x: 0, y: 0 };
+		if (match[3]) {
+			const read = readPoint(match[3]);
+			if ("problem" in read) return bad(`has an offset that ${read.problem}`);
+			offset = read.value;
+		}
+		return ok({ kind: match[1] as Grid["kind"], size, offset });
+	}
+	return bad("should be square or hex and a cell size in pixels, such as square 70 or hex 70 offset 10,5.");
+}
+
+/**
+ * "lucide:anchor", "glyph:Pathfinder Icons:", "svg:Icons/tower.svg", "emoji:🔥". A
+ * bare name is taken as one of Obsidian's icons, and a bare emoji as an emoji.
+ */
+export function readIcon(value: unknown): Read<LandmarkIcon> {
+	const text = typeof value === "string" ? value.trim() : "";
+	if (!text) return bad("is empty.");
+	const colon = text.indexOf(":");
+	const kind = colon > 0 ? text.slice(0, colon).toLowerCase() : "";
+	const rest = colon > 0 ? text.slice(colon + 1) : text;
+	switch (kind) {
+		case "lucide":
+			return rest.trim() ? ok({ kind: "lucide", name: rest.trim().replace(/^lucide-/, "") }) : bad("names no icon after lucide:.");
+		case "svg":
+			return rest.trim() ? ok({ kind: "svg", path: rest.trim() }) : bad("names no file after svg:.");
+		case "emoji":
+			return rest.trim() ? ok({ kind: "emoji", char: rest.trim() }) : bad("has no emoji after emoji:.");
+		case "glyph": {
+			// The character comes last, and may itself be a colon.
+			const split = rest.lastIndexOf(":", rest.length - 2);
+			const font = split > 0 ? rest.slice(0, split).trim() : "";
+			const char = split > 0 ? rest.slice(split + 1) : "";
+			return font && char ? ok({ kind: "glyph", font, char }) : bad("should be glyph:, a font, a colon and a character, such as glyph:Pathfinder Icons:.");
+		}
+	}
+	if (/^[a-z0-9-]+$/i.test(text)) return ok({ kind: "lucide", name: text.replace(/^lucide-/, "") });
+	if (/\p{Extended_Pictographic}/u.test(text)) return ok({ kind: "emoji", char: text });
+	return bad("should be lucide:, glyph:, svg: or emoji: and what to show, such as lucide:anchor.");
+}

@@ -1,0 +1,66 @@
+# Builds a release when a version tag is pushed: `git push origin 0.2.0`.
+#
+# The tag is the bare version, as Obsidian matches it against manifest.json — not
+# v0.2.0. The release is left as a draft, with the tag's message as its notes, so it
+# can be read over before anyone can install it.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+  # For the build attestation: a signed record that these files came from this
+  # workflow and commit, checkable with `gh attestation verify`.
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      # Obsidian's own rules, as its plugin review runs them, and a check that nothing
+      # newer than minAppVersion is called.
+      - run: npm run lint
+      - run: npm run build
+
+      - name: Check the tag matches the manifest
+        run: |
+          manifest=$(node -p "require('./manifest.json').version")
+          if [ "$manifest" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest.json version $manifest" >&2
+            exit 1
+          fi
+
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git for-each-ref --format='%(contents)' "refs/tags/$GITHUB_REF_NAME" > notes.md
+          gh release create "$GITHUB_REF_NAME" \
+            --draft \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            main.js manifest.json styles.css

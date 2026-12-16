@@ -7,6 +7,47 @@ Anvil suite for Obsidian.
 
 **Status:** in design, not yet usable. See [DESIGN.md](DESIGN.md).
 
+## Better together
+
+Anvil-Landmarks is part of the **Anvil suite**: plugins for Obsidian by the same author, built to work on their own and to work better side by side. They share one look, one folder and one set of habits, so moving between them feels like using one tool.
+
+| Plugin | What it does |
+|---|---|
+| [Anvil-Layouts](https://github.com/Aventhar/anvil-layouts) | Design a page once and reuse it across notes, filled from each note's properties or typed in place. |
+| [Anvil-Tools](https://github.com/Aventhar/anvil-tools) | Everyday helpers, each off until you want it: fonts, glyphs, folding, views, backups and more. |
+| Anvil-Landmarks *(in development)* | Turn any picture into a scene to explore: zoom, layers, measuring and travel time, and landmarks that link to notes. |
+
+What they share:
+
+- **One Anvil folder.** Everything the plugins make (exports, imported fonts,
+  pictures, icon sets, samples, backups) goes in one folder of your choosing, each
+  kind in its own subfolder. Anvil-Tools holds the setting. The other plugins follow
+  it by default, and changing it in any of them changes it for all.
+- **Your fonts, everywhere.** Anvil-Tools' Import fonts brings font files into the
+  vault. Every other Anvil plugin lists them in its font picker, each shown in itself,
+  and follows along when one is renamed.
+- **The same pickers.** Choosing a font, or a glyph (a font character, an emoji, an
+  icon or an SVG picture), opens the same window in every plugin. The glyph picker
+  remembers its size, folder and skin tone across them.
+- **One owner per job.** Where two plugins could do the same thing, one does it and
+  the other steps aside, so it never happens twice. Folding a note's properties as it
+  opens, for example, belongs to Anvil-Tools' Fold properties.
+- **They look and feel alike.** Settings, dialogs and wording follow the same rules,
+  colours always come from your theme, and everything works on phones and tablets
+  unless it says **Desktop only**.
+- **Each stands alone.** The plugins talk through small published interfaces, never
+  each other's insides. Install one, two or all of them in any order. When one is
+  missing, switched off or older, the others carry on with what they have.
+
+With Anvil-Landmarks in particular (planned; see [DESIGN.md](DESIGN.md)):
+
+- **Landmark icons from the shared glyph picker**: a character from any font you've
+  imported with Anvil-Tools, an emoji, an icon, or your own SVG pictures.
+- **Scenes in the Anvil folder**: pictures in `Images`, drawings in `Drawings`, icon
+  art from `Vectors`, and scene exports in `Exports`.
+- **Landmark notes drawn with Anvil-Layouts**: a landmark's popup can show its note
+  as a finished card, in the layout it uses.
+
 ## License
 
 [MIT](LICENSE)

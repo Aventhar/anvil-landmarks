@@ -1,0 +1,34 @@
+{
+	"name": "anvil-landmarks",
+	"version": "0.0.0",
+	"description": "Explorable pictures with landmarks that link to notes: maps, floor plans, diagrams, photos.",
+	"main": "main.js",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"check": "tsc -noEmit -skipLibCheck",
+		"test": "vitest run",
+		"lint": "eslint . && npm run lint:css",
+		"lint:css": "stylelint styles.css",
+		"version": "node version-bump.mjs && git add manifest.json versions.json"
+	},
+	"keywords": [],
+	"author": "Aventhar",
+	"license": "MIT",
+	"devDependencies": {
+		"@types/node": "^24.19.5",
+		"esbuild": "^0.28.2",
+		"eslint": "^9.39.5",
+		"eslint-plugin-obsidianmd": "^0.6.0",
+		"obsidian": "^1.16.0",
+		"stylelint": "^18.2.0",
+		"stylelint-no-unsupported-browser-features": "^8.1.2",
+		"typescript": "^5.4.0",
+		"typescript-eslint": "^8.75.0",
+		"vitest": "^5.1.2",
+		"yaml": "^2.9.1"
+	},
+	"allowScripts": {
+		"esbuild@0.28.2": true
+	}
+}

@@ -1,4 +1,17 @@
-node_modules
+# Dependencies
+node_modules/
+
+# Build output — attached to GitHub releases rather than committed
 main.js
-.DS_Store
+*.js.map
+
+# Plugin user data — local to whichever vault this is installed in.
+data.json
+data.json.*
+
+# Local dev marker for the Hot Reload plugin
 .hotreload
+
+# Logs and OS cruft
+*.log
+.DS_Store
