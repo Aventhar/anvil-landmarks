@@ -50,7 +50,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	noteIndex!: NoteLandmarkIndex;
 	/** Anvil-Tools' API while it runs: the Anvil folder is its to set. */
 	tools: AnvilToolsApi | null = null;
-	private settingTab!: LandmarksSettingTab;
+	/** Null until onload has made it: settings can change on disk while they are still loading. */
+	private settingTab: LandmarksSettingTab | null = null;
 	/** Unsaved changes for the editor tab being opened to keep editing them. */
 	private pendingRestore: EditorState | null = null;
 
@@ -127,7 +128,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	async onExternalSettingsChange(): Promise<void> {
 		this.data = migrateData(await this.loadData());
 		setToolbarPlace(this.data.toolbar);
-		if (this.settingTab.containerEl.isShown()) this.settingTab.update();
+		if (this.settingTab?.containerEl.isShown()) this.settingTab.update();
 	}
 
 	async save(): Promise<void> {
@@ -256,7 +257,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	private setUpTools(): void {
 		onApi<AnvilToolsApi>(this, TOOLS_PLUGIN_ID, TOOLS_API_VERSION, (api) => {
 			this.tools = api;
-			if (this.settingTab.containerEl.isShown()) this.settingTab.update();
+			if (this.settingTab?.containerEl.isShown()) this.settingTab.update();
 			if (!api) return;
 			api.onAnvilFolderChanged?.((folder, _from, moved) => {
 				if (this.followsTools()) void this.adoptAnvilFolder(cleanAnvilFolder(folder), moved);
@@ -311,7 +312,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		this.data.folder = folder;
 		await this.save();
 		if (move) this.anvilFolderMoved(from);
-		if (!this.typingFolder && this.settingTab.containerEl.isShown()) this.settingTab.update();
+		if (!this.typingFolder && this.settingTab?.containerEl.isShown()) this.settingTab.update();
 	}
 
 	/** Where the Anvil folder was before a change still settling, while typing. */

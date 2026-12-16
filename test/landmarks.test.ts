@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addPoint, movePoint } from "../src/editor/draft";
 import { readSceneBlock } from "../src/scene/read";
 import { Scene } from "../src/scene/types";
-import { linkTarget, onHiddenLayer, onLockedLayer, onPicture, shownPoints } from "../src/view/landmarks";
+import { linkTarget, onHiddenLayer, onLockedLayer, onPicture, shownIndexes } from "../src/view/landmarks";
 
 const scene = (): Scene => {
 	const { block } = readSceneBlock(`picture: map.png
@@ -32,9 +32,9 @@ landmarks:
 };
 
 describe("landmarks shown", () => {
-	it("draws points not on a hidden layer", () => {
+	it("draws landmarks not on a hidden layer", () => {
 		const s = scene();
-		expect(shownPoints(s)).toEqual([0, 3, 4]);
+		expect(shownIndexes(s)).toEqual([0, 1, 3, 4]);
 		expect(onHiddenLayer(s, s.landmarks[2])).toBe(true);
 		expect(onHiddenLayer(s, s.landmarks[4])).toBe(false);
 	});

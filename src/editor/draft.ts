@@ -6,7 +6,8 @@
  */
 
 import { NoteLandmark } from "../scene/note-landmark";
-import { BlockLandmark, Layer, Point, Scene } from "../scene/types";
+import { BlockLandmark, LandmarkShape, Layer, Point, Scene } from "../scene/types";
+import { copyShape, sameShape } from "../view/shapes";
 import { writeScene } from "../scene/write";
 
 /** What the Selected pane shows. A note is by index into the editor's note drafts. */
@@ -152,8 +153,13 @@ export function moveLayer(scene: Scene, index: number, by: -1 | 1): boolean {
 
 /** Adds a point landmark, with nothing but its place, and returns its index. */
 export function addPoint(scene: Scene, at: Point, layer = ""): number {
+	return addShape(scene, { kind: "point", at }, layer);
+}
+
+/** Adds a landmark of any shape, with nothing but its place, and returns its index. */
+export function addShape(scene: Scene, shape: LandmarkShape, layer = ""): number {
 	scene.landmarks.push({
-		shape: { kind: "point", at: { x: at.x, y: at.y } },
+		shape: copyShape(shape),
 		label: "",
 		aliases: [],
 		link: "",
@@ -173,6 +179,13 @@ export function moveLandmarkTo(landmark: BlockLandmark | undefined, at: Point): 
 	const shape = landmark?.shape;
 	if (shape?.kind !== "point" || (shape.at.x === at.x && shape.at.y === at.y)) return false;
 	shape.at = { x: at.x, y: at.y };
+	return true;
+}
+
+/** Gives a landmark, block or note, a new shape. False, changing nothing, when it's the same. */
+export function reshape(landmark: BlockLandmark | undefined, shape: LandmarkShape): boolean {
+	if (!landmark || sameShape(landmark.shape, shape)) return false;
+	landmark.shape = copyShape(shape);
 	return true;
 }
 

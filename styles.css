@@ -347,18 +347,22 @@ body {
 
 /* Pointed at, focused or selected: brought to the front, and pointed at, lifted a little. */
 .anvil-landmarks .lm-mark:hover,
+.anvil-landmarks .lm-mark.is-lit,
 .anvil-landmarks .lm-mark:focus-visible,
 .anvil-landmarks .lm-mark.is-selected {
 	z-index: 1;
 }
 
-.anvil-landmarks .lm-mark:hover .lm-mark-pin {
+.anvil-landmarks .lm-mark:hover .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-lit .lm-mark-pin {
 	border-color: var(--interactive-accent-hover);
 	box-shadow: var(--shadow-l);
 	transform: scale(1.15);
 }
 
-.anvil-landmarks .lm-mark:hover .lm-mark-label {
+.anvil-landmarks .lm-mark:hover .lm-mark-label,
+.anvil-landmarks .lm-mark.is-lit .lm-mark-label,
+.anvil-landmarks .lm-mark.is-open .lm-mark-label {
 	box-shadow: var(--shadow-l);
 	font-weight: var(--font-semibold);
 }
@@ -424,6 +428,155 @@ body {
 	box-shadow: var(--shadow-s);
 }
 
+/* An area or path with a label and no icon: just the label, in its middle. */
+.anvil-landmarks .lm-mark.is-plain .lm-mark-label {
+	top: 0;
+	transform: translate(-50%, -50%);
+}
+
+/* An area or path with neither: a small dot, to point at and focus. */
+.anvil-landmarks .lm-mark-dot {
+	position: absolute;
+	left: -6px;
+	top: -6px;
+	width: 12px;
+	height: 12px;
+	border: 2px solid var(--background-primary);
+	border-radius: 50%;
+	background-color: var(--interactive-accent);
+	box-shadow: var(--shadow-s);
+}
+
+/*
+ * Areas and paths, drawn in an SVG the picture's size under the marks. Lines keep their
+ * width on screen at any zoom. Pointed at, focused, open or selected, they light up.
+ */
+.anvil-landmarks .lm-shapes {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+}
+
+.anvil-landmarks .lm-shape {
+	--lm-shape-color: var(--interactive-accent);
+	cursor: pointer;
+}
+
+.anvil-landmarks .lm-shape-line {
+	stroke: var(--lm-shape-color);
+	stroke-width: 2;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+
+.anvil-landmarks .lm-shape.is-area .lm-shape-line {
+	fill: var(--lm-shape-color);
+	fill-opacity: 0.12;
+	pointer-events: visiblePainted;
+}
+
+.anvil-landmarks .lm-shape.is-path .lm-shape-line {
+	fill: none;
+	stroke-width: 3;
+	pointer-events: none;
+}
+
+/* A wide, see-through line along a path, so it's easy to point at. */
+.anvil-landmarks .lm-shape-hit {
+	fill: none;
+	stroke: transparent;
+	stroke-width: 16;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+	pointer-events: stroke;
+}
+
+.anvil-landmarks .lm-shape.is-lit .lm-shape-line,
+.anvil-landmarks .lm-shape.is-open .lm-shape-line,
+.anvil-landmarks .lm-shape.is-selected .lm-shape-line {
+	stroke-width: 3;
+	fill-opacity: 0.3;
+}
+
+.anvil-landmarks .lm-shape.is-path.is-lit .lm-shape-line,
+.anvil-landmarks .lm-shape.is-path.is-open .lm-shape-line,
+.anvil-landmarks .lm-shape.is-path.is-selected .lm-shape-line {
+	stroke-width: 5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.anvil-landmarks .lm-shape-line {
+		transition: fill-opacity 120ms ease-out, stroke-width 120ms ease-out;
+	}
+}
+
+/* What's being traced: a dashed outline on to the pointer, and its points so far. */
+.anvil-landmarks .lm-trace .lm-shape {
+	pointer-events: none;
+}
+
+.anvil-landmarks .lm-trace .lm-shape-line {
+	stroke-dasharray: 6 4;
+	pointer-events: none;
+	transition: none;
+}
+
+/* Handles on a selected area's or path's points, and on the middle of each side. */
+.anvil-landmarks .lm-handle {
+	--lm-handle: 12px;
+	position: absolute;
+	left: var(--lm-mark-x, 0);
+	top: var(--lm-mark-y, 0);
+	width: 0;
+	height: 0;
+	transform: scale(calc(1 / var(--lm-zoom, 1)));
+	transform-origin: 0 0;
+	z-index: 2;
+	pointer-events: auto;
+	cursor: move;
+}
+
+.anvil-landmarks .lm-handle::before {
+	content: "";
+	position: absolute;
+	left: calc(var(--lm-handle) / -2);
+	top: calc(var(--lm-handle) / -2);
+	box-sizing: border-box;
+	width: var(--lm-handle);
+	height: var(--lm-handle);
+	border: 2px solid var(--interactive-accent);
+	border-radius: 50%;
+	background-color: var(--background-primary);
+	box-shadow: var(--shadow-s);
+}
+
+.anvil-landmarks .lm-handle:hover::before {
+	background-color: var(--interactive-accent);
+}
+
+.anvil-landmarks .lm-handle.is-side {
+	--lm-handle: 9px;
+	cursor: copy;
+	opacity: 0.75;
+}
+
+.anvil-landmarks .lm-handle.is-traced {
+	--lm-handle: 9px;
+	pointer-events: none;
+}
+
+/* The first corner, once clicking it closes the area. */
+.anvil-landmarks .lm-handle.is-first {
+	--lm-handle: 14px;
+}
+
+.anvil-landmarks .lm-handle.is-first::before {
+	background-color: var(--interactive-accent);
+}
+
 /* In the editor: a landmark on a locked layer can be selected, not dragged. */
 .anvil-landmarks .lm-viewer-editing .lm-mark {
 	cursor: move;
@@ -431,6 +584,20 @@ body {
 
 .anvil-landmarks .lm-viewer-editing .lm-mark.is-locked {
 	cursor: default;
+}
+
+/* An area or path is dragged as a whole once it's selected; before that, a press on it pans. */
+.anvil-landmarks .lm-viewer-editing .lm-shape {
+	cursor: default;
+}
+
+.anvil-landmarks .lm-viewer-editing .lm-shape.is-selected {
+	cursor: move;
+}
+
+.anvil-landmarks .lm-viewport.is-adding .lm-shape,
+.anvil-landmarks .lm-viewport.is-adding .lm-mark {
+	cursor: crosshair;
 }
 
 .anvil-landmarks .lm-viewport.is-adding {

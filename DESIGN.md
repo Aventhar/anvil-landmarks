@@ -551,7 +551,20 @@ export. An exported file can be shared on its own: everything the scene needs is
    properties and leaves the note; **Make it a note** creates the note beside the
    scene's note on Save. Notes that name a scene but can't be placed are listed in the
    tree, with why. Undo covers notes too.*
-6. **Areas and paths.**
+6. **Areas and paths.** *Built: drawn in an SVG the picture's size under the marks
+   (`src/view/shapes.ts` for the geometry), lines the same width at any zoom. An area
+   is any outline of three or more points, not only a rectangle; a path, two or more.
+   The label (and the icon, if it has one) sits in an area's middle, kept inside an
+   outline bent round like an L or a C, or halfway along a path. Smaller areas are
+   drawn over bigger ones, so an area inside another can still be clicked. Pointing at
+   one, focusing it, or its popup being open lights up its outline and label together.
+   In the editor: **Add an area** and **Add a path** trace point by point (click the
+   first corner, double-click or Enter to finish; Backspace takes back a point, Esc
+   stops). A selected area or path shows handles: drag a point, drag a side's middle to
+   add one, Alt-click a point to take it out, and drag the shape itself to move it
+   (before it's selected, a press on it pans, so big areas don't get in the way).
+   Arrow keys nudge the whole shape. Note landmarks' areas and paths edit the same way.
+   Colours per landmark wait for the Look settings.*
 7. **Calibrating, units and measuring**: ruler, path, area and radius; custom units.
 8. **Travel time**: travel modes, custom time units, times on paths; exporting and
    importing units and modes.

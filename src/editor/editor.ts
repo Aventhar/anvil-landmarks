@@ -13,11 +13,11 @@
 import { App, ButtonComponent, Component, Notice, Platform, Setting, TFile, setIcon } from "obsidian";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
-import { BlockLandmark, Problem, Scene } from "../scene/types";
+import { BlockLandmark, LandmarkShape, Problem, Scene } from "../scene/types";
 import { iconText } from "../scene/write";
 import { readIcon } from "../scene/values";
 import { findPicture } from "../view/picture";
-import { SceneViewer } from "../view/viewer";
+import { CanvasTool, SceneViewer } from "../view/viewer";
 import { Camera } from "../view/camera";
 import { LandmarkRef, SceneNoteList } from "../view/landmarks";
 import { NoteLandmarkIndex, NoteProblem } from "../view/note-index";
@@ -26,19 +26,18 @@ import {
 	History,
 	NoteDraft,
 	Selection,
-	addPoint,
+	addShape,
 	copyNotes,
 	copyScene,
 	makeNote,
-	moveLandmarkTo,
 	noteDraft,
 	deleteLayer,
 	landmarkGroups,
 	landmarkName,
 	layerIcon,
 	moveLayer,
-	movePoint,
 	renameLayer,
+	reshape,
 	sameNotes,
 	sameScene,
 	shapeIcon,
@@ -73,11 +72,26 @@ export interface EditorHost {
 	noteIndex: NoteLandmarkIndex;
 }
 
-type CanvasTool = "select" | "point";
-
 const TOOLS: Array<{ tool: CanvasTool; icon: string; label: string; hint: string }> = [
-	{ tool: "select", icon: "mouse-pointer-2", label: "Select", hint: "Click a landmark to select it; drag it to move it." },
+	{
+		tool: "select",
+		icon: "mouse-pointer-2",
+		label: "Select",
+		hint: "Click a landmark to select it; drag it to move it. On an area or path: drag a corner, drag a side's middle to add one, Alt-click a corner to take it out.",
+	},
 	{ tool: "point", icon: "map-pin-plus", label: "Add a point", hint: "Click the picture to add a landmark there." },
+	{
+		tool: "area",
+		icon: "pentagon",
+		label: "Add an area",
+		hint: "Click each corner. Click the first again, double-click or press Enter to finish; Backspace takes back the last, Esc stops.",
+	},
+	{
+		tool: "path",
+		icon: "spline",
+		label: "Add a path",
+		hint: "Click each point along it. Double-click or press Enter to finish; Backspace takes back the last, Esc stops.",
+	},
 ];
 
 export class SceneEditor extends Component {
@@ -427,7 +441,7 @@ export class SceneEditor extends Component {
 			button.setAttribute("aria-pressed", String(t === tool));
 		}
 		this.toolHintEl.setText(TOOLS.find((t) => t.tool === tool)?.hint ?? "");
-		this.viewer?.setAdding(tool === "point");
+		this.viewer?.setTool(tool);
 	}
 
 	/** The selected landmark, block or note, or null. */
@@ -453,8 +467,8 @@ export class SceneEditor extends Component {
 		else this.select(ref.kind === "block" ? { kind: "landmark", index: ref.index } : { kind: "note", index: ref.index });
 	}
 
-	/** A point added on the canvas: selected, with its label ready to type. */
-	private addLandmark(at: { x: number; y: number }): void {
+	/** A point, area or path added on the canvas: selected, with its label ready to type. */
+	private addLandmark(shape: LandmarkShape): void {
 		const state = this.state;
 		if (!state) return;
 		// Added to the selected layer, or the selected landmark's, when it can take it.
@@ -467,17 +481,17 @@ export class SceneEditor extends Component {
 					: undefined;
 		const layer =
 			selection.kind === "layer" ? state.draft.layers[selection.index] : state.draft.layers.find((l) => l.name === selectedLayer);
-		const index = addPoint(state.draft, at, layer && !layer.hidden && !layer.locked ? layer.name : "");
+		const index = addShape(state.draft, shape, layer && !layer.hidden && !layer.locked ? layer.name : "");
 		this.changed(true, false);
 		this.setTool("select");
 		this.select({ kind: "landmark", index });
 		this.selectedEl.querySelector<HTMLInputElement>("input[type=text]")?.focus();
 	}
 
-	private moveLandmark(ref: LandmarkRef, at: { x: number; y: number }): void {
+	private reshapeLandmark(ref: LandmarkRef, shape: LandmarkShape): void {
 		const state = this.state;
 		if (!state) return;
-		const moved = ref.kind === "block" ? movePoint(state.draft, ref.index, at) : moveLandmarkTo(state.notes[ref.index]?.landmark, at);
+		const moved = reshape(ref.kind === "block" ? state.draft.landmarks[ref.index] : state.notes[ref.index]?.landmark, shape);
 		if (moved) this.changed(true, false);
 		state.selection = ref.kind === "block" ? { kind: "landmark", index: ref.index } : { kind: "note", index: ref.index };
 		this.renderTree();
@@ -1129,13 +1143,13 @@ export class SceneEditor extends Component {
 				editing: {
 					tool: () => this.tool,
 					select: (ref) => this.selectRef(ref),
-					move: (ref, at) => this.moveLandmark(ref, at),
-					add: (at) => this.addLandmark(at),
+					reshape: (ref, shape) => this.reshapeLandmark(ref, shape),
+					add: (shape) => this.addLandmark(shape),
 					remove: (ref) => this.deleteLandmark(ref),
 				},
 			})
 		);
-		this.viewer.setAdding(this.tool === "point");
+		this.viewer.setTool(this.tool);
 	}
 
 	private dropViewer(): void {

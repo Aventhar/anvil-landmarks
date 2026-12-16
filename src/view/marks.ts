@@ -6,7 +6,8 @@
 
 import { App, getIcon, setIcon } from "obsidian";
 import { fontFamilyCss } from "../kit/glyphs";
-import { BlockLandmark, LandmarkIcon } from "../scene/types";
+import { BlockLandmark, LandmarkIcon, LandmarkShape, Point } from "../scene/types";
+import { anchorOf, pointsAttr } from "./shapes";
 import { landmarkName } from "../editor/draft";
 
 /** The icon a landmark without one is drawn with, and one whose icon can't be found. */
@@ -57,17 +58,73 @@ export function drawIcon(el: HTMLElement, icon: LandmarkIcon | null, app: App, s
 	}
 }
 
-/** One mark: a focusable pin and label, named for screen readers. */
+/**
+ * One mark: a focusable pin and label, named for screen readers. A point's sits on it;
+ * an area's in its middle and a path's halfway along, where an area or path with a
+ * label and no icon shows just the label, and one with neither a small dot.
+ */
 export function drawMark(parent: HTMLElement, landmark: BlockLandmark, key: string, app: App, sourcePath: string): HTMLElement {
-	const at = landmark.shape.kind === "point" ? landmark.shape.at : { x: 0, y: 0 };
+	const { shape } = landmark;
 	const name = landmarkName(landmark);
 	const mark = parent.createDiv({
-		cls: "lm-mark",
+		cls: `lm-mark is-${shape.kind}`,
 		attr: { tabindex: "0", role: "button", "aria-label": name, "data-key": key },
 	});
-	mark.setCssProps({ "--lm-mark-x": `${at.x}px`, "--lm-mark-y": `${at.y}px` });
-	const pin = mark.createDiv({ cls: "lm-mark-pin", attr: { "aria-hidden": "true" } });
-	drawIcon(pin.createSpan({ cls: "lm-mark-icon" }), landmark.icon, app, sourcePath);
+	placeMark(mark, anchorOf(shape));
+	const point = shape.kind === "point";
+	if (point || landmark.icon) {
+		const pin = mark.createDiv({ cls: "lm-mark-pin", attr: { "aria-hidden": "true" } });
+		drawIcon(pin.createSpan({ cls: "lm-mark-icon" }), landmark.icon, app, sourcePath);
+	} else if (!landmark.label) {
+		mark.createDiv({ cls: "lm-mark-dot", attr: { "aria-hidden": "true" } });
+	}
+	mark.toggleClass("is-plain", !point && !landmark.icon && landmark.label !== "");
 	if (landmark.label) mark.createDiv({ cls: "lm-mark-label", text: landmark.label, attr: { "aria-hidden": "true" } });
 	return mark;
+}
+
+/** Puts a mark at a place on the picture. */
+export function placeMark(mark: HTMLElement, at: Point): void {
+	mark.setCssProps({ "--lm-mark-x": `${at.x}px`, "--lm-mark-y": `${at.y}px` });
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+
+/**
+ * An area or path drawn on the picture, in an SVG the picture's size: an area as a
+ * filled outline, a path as a line, with a wider see-through line along it so it's
+ * easy to point at. Lines stay the same width on screen at any zoom.
+ */
+export function drawShape(svg: SVGSVGElement, shape: LandmarkShape, key: string): SVGGElement | null {
+	if (shape.kind === "point") return null;
+	const doc = svg.ownerDocument;
+	const group = doc.createElementNS(SVG, "g");
+	group.setAttribute("class", `lm-shape is-${shape.kind}`);
+	group.setAttribute("data-key", key);
+	const tag = shape.kind === "area" ? "polygon" : "polyline";
+	for (const part of shape.kind === "path" ? ["lm-shape-hit", "lm-shape-line"] : ["lm-shape-line"]) {
+		const el = doc.createElementNS(SVG, tag);
+		el.setAttribute("class", part);
+		el.setAttribute("vector-effect", "non-scaling-stroke");
+		group.appendChild(el);
+	}
+	svg.appendChild(group);
+	reshapeShape(group, shape);
+	return group;
+}
+
+/** Moves an area's or path's drawing to new points. */
+export function reshapeShape(group: SVGGElement, shape: LandmarkShape): void {
+	if (shape.kind === "point") return;
+	const points = pointsAttr(shape.points);
+	for (const el of Array.from(group.children)) el.setAttribute("points", points);
+}
+
+/** A new SVG for shapes, filling the stage. */
+export function shapesSvg(parent: HTMLElement): SVGSVGElement {
+	const svg = parent.ownerDocument.createElementNS(SVG, "svg");
+	svg.setAttribute("class", "lm-shapes");
+	svg.setAttribute("aria-hidden", "true");
+	parent.appendChild(svg);
+	return svg;
 }

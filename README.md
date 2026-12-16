@@ -17,20 +17,26 @@ from `Aventhar/anvil-landmarks`. Built so far:
   picture (`image:Icons/tower.png`: SVG, PNG, JPEG, GIF, WebP, AVIF or BMP). Click or
   tap one, or press Enter on it, for its popup: its name, other names, and its link
   to a note or a web page.
+- **Areas and paths**: an area is any outline (a room, a country, a face), a path a
+  line through points (a route, a wire). Pointing at one lights it up, and its label
+  sits in its middle or halfway along.
 - **Note landmarks**: any note can place itself on a scene with properties,
-  `landmark-on: "[[My map]]"` and `landmark-at: [1240, 860]` (and optionally
+  `landmark-on: "[[My map]]"` and `landmark-at: [1240, 860]` (or `landmark-area`,
+  `landmark-path`; and optionally
   `landmark-icon`, `landmark-layer`, `landmark-label`). It shows like any landmark,
   and its popup shows the note. Bases, search and the graph see them as ordinary
   properties.
 - **The scene editor** (desktop): the scene's picture, layers and landmarks, their
   settings, Save and Revert, Undo and Redo. As a dialog, a window or a tab. On its
   canvas, click a landmark to select it, drag it to move it (arrow keys nudge it),
-  Delete removes it, and **Add a point** places a new one where you click. Note
+  Delete removes it, and **Add a point** places a new one where you click. **Add an
+  area** and **Add a path** trace new ones point by point; a selected area or path has
+  handles to drag its points, add more, or Alt-click one away. Note
   landmarks move and change the same way, written to their properties on Save, and
   **Make it a note** turns a block landmark into a note of its own.
 - **Sample scenes**, from Settings.
 
-Not yet: areas and paths aren't drawn, and layers aren't shown over the picture. The plan, step by step, is in
+Not yet: layers aren't shown over the picture, and nothing is measured yet. The plan, step by step, is in
 [DESIGN.md](DESIGN.md).
 
 ## Samples

@@ -37,12 +37,12 @@ export function landmarkAt(scene: Scene, notes: SceneNoteList, ref: LandmarkRef)
 	return (ref.kind === "block" ? scene.landmarks[ref.index] : notes[ref.index]) ?? null;
 }
 
-/** Every point landmark shown, block and note alike: not on a hidden layer. Areas and paths come later. */
+/** Every landmark shown, block and note alike, of every shape: those not on a hidden layer. */
 export function shownLandmarks(scene: Scene, notes: SceneNoteList): Array<{ ref: LandmarkRef; landmark: BlockLandmark }> {
 	const shown: Array<{ ref: LandmarkRef; landmark: BlockLandmark }> = [];
-	for (const index of shownPoints(scene)) shown.push({ ref: { kind: "block", index }, landmark: scene.landmarks[index] });
+	for (const index of shownIndexes(scene)) shown.push({ ref: { kind: "block", index }, landmark: scene.landmarks[index] });
 	notes.forEach((landmark, index) => {
-		if (landmark && landmark.shape.kind === "point" && !onHiddenLayer(scene, landmark)) shown.push({ ref: { kind: "note", index }, landmark });
+		if (landmark && !onHiddenLayer(scene, landmark)) shown.push({ ref: { kind: "note", index }, landmark });
 	});
 	return shown;
 }
@@ -57,14 +57,11 @@ export function onLockedLayer(scene: Scene, landmark: BlockLandmark): boolean {
 	return landmark.layer !== "" && scene.layers.some((l) => l.name === landmark.layer && l.locked);
 }
 
-/**
- * The landmarks drawn as marks, by index into scene.landmarks: the points not on a
- * hidden layer. Areas and paths are drawn from a later version.
- */
-export function shownPoints(scene: Scene): number[] {
+/** The block's landmarks shown, by index into scene.landmarks: those not on a hidden layer. */
+export function shownIndexes(scene: Scene): number[] {
 	const shown: number[] = [];
 	scene.landmarks.forEach((landmark, index) => {
-		if (landmark.shape.kind === "point" && !onHiddenLayer(scene, landmark)) shown.push(index);
+		if (!onHiddenLayer(scene, landmark)) shown.push(index);
 	});
 	return shown;
 }
