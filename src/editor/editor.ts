@@ -43,7 +43,7 @@ import {
 	shapeIcon,
 	validSelection,
 } from "./draft";
-import { SceneTarget, askUnsaved, currentText, findTargetFence, writeSceneToNote } from "./save";
+import { SceneTarget, ask, askUnsaved, currentText, findTargetFence, writeSceneToNote } from "./save";
 
 /** Everything an editor holds, so a closed one can be opened again as it was. */
 export interface EditorState {
@@ -327,10 +327,14 @@ export class SceneEditor extends Component {
 		if (!this.isDirty) return true;
 		const skipped = state.problems.filter((p) => p.severity === "warning").length;
 		if (skipped && !this.problemsAccepted) {
-			const ok = this.confirm(
-				`${skipped === 1 ? "1 part of this block was" : `${skipped} parts of this block were`} skipped when it was read. ` +
-					"Saving rewrites the block without them. Save anyway?"
-			);
+			const ok = await ask(this.app, {
+				title: "Save without the skipped parts?",
+				message:
+					`${skipped === 1 ? "1 part of this block was" : `${skipped} parts of this block were`} skipped when it was read. ` +
+					"Saving rewrites the block without them.",
+				yes: "Save anyway",
+				destructive: true,
+			});
 			if (!ok) return false;
 			this.problemsAccepted = true;
 		}
@@ -339,9 +343,12 @@ export class SceneEditor extends Component {
 			if (!sameScene(state.draft, state.saved)) {
 				let result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft);
 				if (result.kind === "changed") {
-					const ok = this.confirm(
-						`The scene was changed in ${state.target.file.basename} since the editor opened it. Save over those changes?`
-					);
+					const ok = await ask(this.app, {
+						title: "Save over the note's changes?",
+						message: `The scene was changed in ${state.target.file.basename} since the editor opened it. Saving replaces those changes with the editor's.`,
+						yes: "Save over them",
+						destructive: true,
+					});
 					if (!ok) return false;
 					result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft, true);
 				}
@@ -388,7 +395,13 @@ export class SceneEditor extends Component {
 	/** Throws away the changes and reads the scene from its note again. */
 	private async revert(): Promise<void> {
 		if (!this.state || !this.isDirty) return;
-		if (!this.confirm("Discard the changes to this scene and go back to what its note says?")) return;
+		const ok = await ask(this.app, {
+			title: "Discard the changes?",
+			message: "Go back to the scene as its note has it. Undo can't bring the changes back.",
+			yes: "Discard",
+			destructive: true,
+		});
+		if (!ok || !this.state) return;
 		const selection = this.state.selection;
 		await this.open(this.state.target);
 		if (this.state) {
@@ -593,11 +606,6 @@ export class SceneEditor extends Component {
 	private reclaimFocus(): void {
 		if (this.contentEl.contains(this.contentEl.doc.activeElement)) return;
 		this.contentEl.focus({ preventScroll: true });
-	}
-
-	/** Confirms in the editor's own window, which in a popout isn't the main one. */
-	private confirm(message: string): boolean {
-		return this.contentEl.win.confirm(message);
 	}
 
 	// ------------------------------------------------------------------ drawing

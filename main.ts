@@ -13,7 +13,7 @@ import {
 } from "obsidian";
 import { EditorState } from "./src/editor/editor";
 import { EDITOR_VIEW_TYPE, EditorViewState, SceneEditorModal, SceneEditorView } from "./src/editor/hosts";
-import { SceneTarget, askUnsaved, currentText, writeSceneToNote } from "./src/editor/save";
+import { SceneTarget, ask, askUnsaved, currentText, writeSceneToNote } from "./src/editor/save";
 import { openFloatingOverFullScreen } from "./src/editor/window-float";
 import { EditorMode, LandmarksData, defaultData, migrateData } from "./src/settings";
 import { AnvilToolsApi, TOOLS_API_VERSION, TOOLS_PLUGIN_ID } from "./src/kit/contracts/tools";
@@ -221,7 +221,15 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				let result: Awaited<ReturnType<typeof writeSceneToNote>> = { kind: "saved", index: state.target.index, source: state.readSource };
 				if (!sameScene(state.draft, state.saved)) {
 					result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft);
-					if (result.kind === "changed" && activeWindow.confirm(`The scene was changed in ${name} since the editor opened it. Save over those changes?`)) {
+					if (
+						result.kind === "changed" &&
+						(await ask(this.app, {
+							title: "Save over the note's changes?",
+							message: `The scene was changed in ${name} since the editor opened it. Saving replaces those changes with the editor's.`,
+							yes: "Save over them",
+							destructive: true,
+						}))
+					) {
 						result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft, true);
 					}
 				}

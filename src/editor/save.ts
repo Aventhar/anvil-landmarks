@@ -121,3 +121,53 @@ class UnsavedModal extends Modal {
 		this.resolve(this.choice);
 	}
 }
+
+export interface Question {
+	title: string;
+	message: string;
+	/** The button that goes ahead: "Save anyway", "Discard". */
+	yes: string;
+	/** Going ahead throws something away, so the button says so. */
+	destructive?: boolean;
+}
+
+/**
+ * A yes or no question, as an Obsidian dialog in the window in use. Unlike the
+ * system's, it doesn't stop Obsidian while it waits. Closing it any other way
+ * (Escape, a click outside, Cancel) is no.
+ */
+export function ask(app: App, question: Question): Promise<boolean> {
+	return new Promise((resolve) => new QuestionModal(app, question, resolve).open());
+}
+
+class QuestionModal extends Modal {
+	private answer = false;
+
+	constructor(
+		app: App,
+		private question: Question,
+		private resolve: (yes: boolean) => void
+	) {
+		super(app);
+	}
+
+	onOpen(): void {
+		this.titleEl.setText(this.question.title);
+		this.contentEl.createEl("p", { text: this.question.message });
+		new Setting(this.contentEl)
+			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
+			.addButton((b) => {
+				b.setButtonText(this.question.yes).onClick(() => {
+					this.answer = true;
+					this.close();
+				});
+				if (this.question.destructive) b.setDestructive().setCta();
+				else b.setCta();
+			});
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+		this.resolve(this.answer);
+	}
+}
