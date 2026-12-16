@@ -1,7 +1,17 @@
 # Anvil-Landmarks — Design
 
-Status: first draft, 2026-12-15. Nothing is built yet. Everything here is open to
-change until the first release.
+Status: first draft, 2026-12-15. Nothing is built yet.
+
+Decided so far:
+- "Scene" for the whole thing, "picture" for its base image.
+- Pixel coordinates.
+- Fixed property names, settled as we build.
+- Study mode built in from the start, as one feature among equals.
+- Calibrated measuring, custom units and travel time are musts.
+- Units and travel modes live in settings and export as files.
+- Scenes export and import complete.
+
+Everything else here is open to change until the first release.
 
 ## Positioning
 
@@ -36,27 +46,29 @@ Very different jobs reduce to the same three parts:
 | Stories and comics | Page or character art | Inks / colours / notes | Panels, items, lore |
 | Tours and teaching | A painting, a building, a slide | Highlights per stop | Stops, visited in order |
 
-So the core abstraction is **a picture, a stack of layers, and landmarks that point to
-notes.** No feature is "for maps": a grid helps a floor plan and a sewing pattern as
+So the core abstraction is **a scene: a picture, a stack of layers, and landmarks that
+point to notes.** No feature is "for maps": a grid helps a floor plan and a sewing pattern as
 much as a dungeon.
 
 ## Words
 
 The interface avoids map words, so no use feels secondary.
 
-- **Picture**: the base image a code block shows. "Picture" is the suite's word (see
-  Anvil-Layouts' "Pictures in exports").
+- **Scene**: the whole thing one code block shows: a picture, its layers and its
+  landmarks. Commands and settings speak of scenes ("New scene…").
+- **Picture**: the base image of a scene. "Picture" is the suite's word for an image
+  (see Anvil-Layouts' "Pictures in exports").
 - **Layer**: one thing stacked on the picture: another image, a drawing, or a group of
   landmarks. Layers can be shown, hidden, locked and faded.
 - **Landmark**: a marked place on the picture. It has a **shape**:
   - **point**: a pin, shown with an icon
   - **area**: a rectangle or traced outline, such as a room, a face or a country
   - **path**: a line through points, such as a route, a wire or an arrow
-- **Block landmark**: stored in the code block. Quick to add, private to the picture.
-- **Note landmark**: a note whose properties place it on a picture.
+- **Block landmark**: stored in the code block. Quick to add, private to the scene.
+- **Note landmark**: a note whose properties place it in a scene.
 - **View**: a named set of visible layers ("Player", "GM", "Before", "After").
 
-## Where a picture lives
+## Where a scene lives
 
 A code block in a note, language `anvil-landmarks`, written in YAML like an
 `anvil-layouts` block:
@@ -67,6 +79,8 @@ picture: Saltmarsh.webp
 size: 4096 x 3072
 scale: 70 px = 5 ft
 grid: square 70
+units: mi
+travel: [On foot, Horse, Riverboat]
 layers:
   - name: GM notes
     image: Saltmarsh GM.webp
@@ -95,9 +109,9 @@ views:
   layer, drawing) rewrites it through the editor with anvil-kit's `processNote`, so
   unsaved typing survives and Obsidian's undo works. The block stays readable and
   fixable by hand.
-- **The note around it is the picture's home.** It can hold a description, and other
+- **The note around it is the scene's home.** It can hold a description, and other
   notes link to it or embed it like any note.
-- **A window onto another picture**: a block that names another note's picture shows
+- **A window onto another scene**: a block that names another note's scene shows
   it, focused, without copying it:
 
   ````markdown
@@ -121,12 +135,96 @@ reason about pixels, and they match what image editors show.
   copy, a re-crop), Landmarks notices and offers to scale every landmark to match,
   rather than leaving them in the wrong places.
 - The pointer's position is shown in the corner. A command copies it.
-- **Scale** is optional: `70 px = 5 ft`, `100 px = 1 mile`, `412 px = 10 µm`. With a
-  scale, a measure tool gives real distances and areas. This matters as much to a floor
-  plan or a micrograph as to a map.
-- **Grid** is optional: square or hex, with a size and an offset.
+- **Scale and grid** are optional, and set by calibrating (see Measuring and travel).
 - **Image layers** have their own position and size in picture pixels, so a small inset
   (a building's interior, a zoomed photo) can sit exactly where it belongs.
+
+## Measuring and travel
+
+A must for the plugin, and useful well beyond maps: cable runs on a floor plan, plant
+spacing in a garden, seam lengths on a pattern, cells on a micrograph, a commute on a
+city plan.
+
+### Calibrating
+
+A scene's scale says how many picture pixels make one unit: `70 px = 5 ft`.
+
+- **Calibrate from something you know**: draw a line along it (a bridge, a wall, the
+  map's own scale bar, a ruler in the photo) and type its real length: `200 m`. The
+  scale is worked out from that. This is the main way, and nobody has to count pixels.
+- **Or type the scale** directly, or set it from a grid: "each square is 5 ft".
+- The block keeps the line it was calibrated from (`calibrated: 120,40 820,40 = 200 m`),
+  so it can be shown and checked again, and redone if the picture is replaced.
+- **Image layers can have their own scale**, for an inset drawn at a different scale
+  (a building plan inside a city map). Measuring over a layer uses that layer's scale.
+- The scale is the same everywhere on the picture. Very large real-world maps distort
+  distance (a world map in Mercator, say), and Landmarks doesn't correct for that. The
+  documentation should say so plainly.
+
+### Units
+
+- **Built in**: mm, cm, m, km, in, ft, yd, mi and nautical miles, all converting to one
+  another. Pixels are always available.
+- **Custom units**, defined in settings: a name, a plural, a symbol, and what it equals:
+  `league = 3 mi`, `hex = 6 mi`, `square = 5 ft`, `chain = 66 ft`, `µm = 0.001 mm`.
+- **Units of their own**: a made-up unit for an invented world (`span`, `stride`)
+  doesn't have to equal anything real. A scene calibrated in it converts only to units
+  defined from it.
+- Each scene picks the unit it shows (`units: mi`). Any measurement can be shown in
+  another unit on the spot.
+- Rounding and decimal places are a setting, so a floor plan can show `3.25 m` and a
+  continent `1,200 km`.
+
+### Measuring tools
+
+- **Ruler**: a straight line, with its length shown on it.
+- **Path**: click point after point, with each leg and the running total shown. A
+  path landmark always shows its length, so a saved route is measured too.
+- **Area**: a traced outline, with its area and perimeter (`42.6 m²`).
+- **Radius**: a circle from a point, for a range, a reach or a coverage zone. Several
+  rings at once are possible.
+- **Grid rules**: on a grid, distance can be measured straight, in steps counting
+  diagonals as one, alternating diagonals (1, 2, 1, 2), or hex steps, as different
+  games and plans count it.
+- Measurements are temporary unless kept: **Keep** turns one into a path or area
+  landmark, or a drawing. **Copy** puts the figures on the clipboard.
+
+### Travel time
+
+How long a path takes, for each way of travelling the user defines.
+
+- **Travel modes**, defined in settings: a name, an icon, and a speed in any units:
+  `On foot: 3 mph`, `Horse: 30 mi per day`, `Riverboat: 5 knots`, `Cart: 2 hexes per
+  watch`. Optional hours of travel per day, so `3 mph` with `8 h a day` gives days of
+  travel, not days of nonstop walking.
+- **Custom time units**, as with distance: `watch = 4 h`, `turn = 10 min`, `tenday =
+  10 days`.
+- A scene chooses which modes it offers (`travel: [On foot, Horse, Riverboat]`). Modes
+  are defined once in settings and shared across scenes, and a scene can override a
+  speed (horses on rough terrain).
+- **Shown wherever there's a length**: measuring a path, and a path landmark's popup,
+  list the time for each of the scene's modes: "On foot: 2 days 3 h · Horse: 1 day".
+- Times are written in the largest sensible units ("2 days 3 h", not "51 h"), and
+  respect custom time units when a mode's speed uses them.
+- **Later: terrain.** Areas could carry a cost, such as `Forest ×2` or `Road ×0.5`, and
+  a path's time would add up the parts crossing each. It's a natural extension of area
+  landmarks, but not for the first version.
+
+### Units and travel modes live in settings
+
+Custom units, custom time units and travel modes are defined in settings, once, and
+every scene uses them. They can be shared:
+
+- **Export** writes some or all of them to a file, `<name>.units.json`, in the Anvil
+  folder's `Exports`: "Pathfinder travel", "Metric surveying", "My homebrew world".
+- **Import** adds what it holds. As across the suite, it never silently replaces
+  anything: a unit or mode with the same name and the same definition is skipped, and
+  one with the same name but a different definition is listed so the user chooses to
+  keep theirs, take the new one, or keep both under different names.
+- A scene that names a unit or mode the vault doesn't have still opens. It measures in
+  pixels and says which definitions are missing, so they can be imported.
+- Scene exports carry the definitions their scene uses (see Exporting and importing
+  scenes), so a scene arrives working.
 
 ## Landmarks: in the block, or notes
 
@@ -135,13 +233,17 @@ Both look and work the same on screen.
 **Block landmarks** are for quick marks: a label, an icon, maybe a link. They're stored
 in the block's `landmarks:` list.
 
-**Note landmarks** are notes that place themselves on a picture through properties:
+**Note landmarks** are notes that place themselves in a scene through properties:
 
 ```yaml
 landmark-on: "[[Saltmarsh]]"
 landmark-at: [1240, 860]
 landmark-icon: lucide:anchor
 ```
+
+**Property names are fixed**, not chosen in settings: everyone's notes then work the
+same way, and Bases filters and samples can be shared. The names above are working
+names, settled as the build goes; once released, they don't change.
 
 - An area uses `landmark-area` with its points, and a path uses `landmark-path`.
 - Dragging a note landmark updates its properties with `processFrontMatter`.
@@ -150,18 +252,18 @@ landmark-icon: lucide:anchor
 - Because they're properties, the rest of Obsidian sees them: Bases tables, search,
   the graph, and other plugins.
 
-Block landmarks keep small pictures self-contained. Note landmarks are what make the
+Block landmarks keep small scenes self-contained. Note landmarks are what make the
 plugin more than a viewer.
 
 ## Presets: start from what it's for
 
-**New picture…** asks what the picture is for, and sets sensible defaults. The choice
+**New scene…** asks what the scene is for, and sets sensible defaults. The choice
 isn't stored as a "type" and nothing is locked: everything stays adjustable.
 
 | Preset | Starts with |
 |---|---|
-| Map | Grid off, a scale prompt, point landmarks, Player / GM views |
-| Floor plan | Scale prompt (px = ft or m), area landmarks for rooms, measure tool |
+| Map | Grid off, a calibration prompt, travel modes, point landmarks, Player / GM views |
+| Floor plan | Calibration prompt (ft or m), area landmarks for rooms, area and ruler tools |
 | Diagram | Area and point landmarks, a Labels layer, study mode offered |
 | Photo | Area landmarks for faces, each offered as a person note |
 | Review | Numbered point landmarks with an open / resolved status |
@@ -174,8 +276,7 @@ uses rather than one map.
 
 These grow out of the same model; none needs a separate engine.
 
-- **Study mode**: landmark labels are hidden. Tap one to reveal it, or let it quiz you
-  ("Where is the mitral valve?"). Works on anatomy, geography, circuits and languages.
+- **Study mode**: labels are hidden and you test yourself on them (details below).
 - **Review**: landmarks carry a status (open / resolved) and a number. As note
   landmarks, Bases gives a list of open comments for free.
 - **Before / after**: drag a divider across two layers (a restoration, a renovation, a
@@ -183,9 +284,37 @@ These grow out of the same model; none needs a separate engine.
 - **Tour**: step through landmarks in order with Next and Back, zooming to each, with
   its note or label alongside. For a museum walk, a building's safety points, a
   story's journey, or teaching a diagram.
-- **Measure**: distances, path lengths and areas, in the picture's scale.
-- **Reveal**, possibly named Frontier: hide parts of a picture and uncover them as you
+- **Measure and travel time**: see Measuring and travel.
+- **Reveal**, possibly named Frontier: hide parts of a scene and uncover them as you
   go, for exploration in games or step-by-step teaching. Later, not first.
+
+Each of these is one feature among equals. None leads the README or the settings.
+
+### Study mode
+
+Any scene with labelled landmarks can be studied, with no extra setup:
+
+- Point landmarks hide their labels. Area landmarks become covers over that part of the
+  picture, which handles diagrams with labels printed into the image: draw a rectangle
+  over each printed label and name it.
+- The answer is the landmark's label. For a note landmark it's the note's title, and its
+  aliases count too.
+- A session covers the whole scene, or one layer or view.
+
+Ways to study:
+- **Reveal**: tap a cover or pin to check yourself.
+- **Where is it?**: tap the place named. Inside the area, or near the pin, is right.
+- **What is it?**: one landmark is highlighted. Type its name, ignoring case and accents,
+  or pick from four choices drawn from the scene's other labels.
+- **Hide all or hide one**: everything stays covered, or only the landmark being asked,
+  leaving the rest as context.
+
+A session ends with a score and "Go again on the ones I missed". A window block can open
+straight into study mode (`study: where`), so a lesson note can end with a self-test.
+
+Built in from the start: the landmark model carries labels and aliases, and areas can
+act as covers, from the first version. Sessions are session-only. Spaced repetition
+(remembering when each item is due) is left for later, as an open question.
 
 ## Layers
 
@@ -201,7 +330,7 @@ These grow out of the same model; none needs a separate engine.
 Tools: freehand, line and path, rectangle, ellipse, polygon, arrow, text, and erase.
 
 - **Saved as SVG files**, not in the block: notes stay small, drawings open in other
-  apps, and one drawing can be reused on several pictures. New drawings go in a new
+  apps, and one drawing can be reused in several scenes. New drawings go in a new
   Anvil subfolder, `Drawings`.
 - Shapes Landmarks draws carry `data-lm-*` attributes, so it can edit them again. A
   drawing changed in another app still shows. Landmarks edits what it recognises and
@@ -213,8 +342,8 @@ Tools: freehand, line and path, rectangle, ellipse, polygon, arrow, text, and er
 
 - Zoom with the wheel, trackpad or pinch. Pan by dragging. Fit, 100% and zoom-to-
   landmark commands. Keyboard: arrows pan, `+` and `-` zoom, Tab moves between landmarks.
-- **In a note**, the picture shows at a set height, which can be changed. **In its own
-  tab**, view type `anvil-landmarks-picture`, it fills the pane for editing.
+- **In a note**, the scene shows at a set height, which can be changed. **In its own
+  tab**, view type `anvil-landmarks-scene`, it fills the pane for editing.
 - **One stage, one transform.** The picture and image layers are `<img>` elements in a
   stage moved by a CSS transform. Drawings and landmark shapes sit in an SVG over it, so
   they stay sharp at any zoom. Point icons are drawn at a constant screen size.
@@ -240,10 +369,10 @@ All through the registry and published contracts, as SUITE.md requires.
   (`AnvilLayoutsApi.render`). Later, Layouts could gain a block that shows a Landmarks
   window, through Landmarks' own contract.
 - **Contract** (`anvil-kit/src/contracts/landmarks.ts`), version 1, kept small:
-  - `pictures()`: every note holding a picture
+  - `scenes()`: every note holding a scene
   - `landmarksOn(note)`
   - `render(el, spec, sourcePath, owner)`, which draws a window
-  - `reveal(landmark)`, which opens the picture zoomed to a landmark
+  - `reveal(landmark)`, which opens the scene zoomed to a landmark
   - `onLandmarksChanged(callback, owner)`
 - **Names**: plugin id `anvil-landmarks`, root class `.anvil-landmarks`, class prefix
   `lm-` (to be claimed in SUITE.md), private variables `--lm-*`, code block
@@ -254,8 +383,8 @@ All through the registry and published contracts, as SUITE.md requires.
 Bases (Obsidian 1.10+) lets a plugin add its own views (`registerBasesView`), with
 options for picking a note and properties.
 
-- **A Landmarks view for any base**: the base's results, shown as landmarks on a
-  picture. The options are the picture's note, the position property (default
+- **A Landmarks view for any base**: the base's results, shown as landmarks in a
+  scene. The options are the scene's note, the position property (default
   `landmark-at`), and optionally icon and label properties. The base's filters decide
   what shows: unvisited places, plants due for water, open review comments, every
   photo Grandma is in.
@@ -267,14 +396,14 @@ options for picking a note and properties.
 
 ## Obsidian Canvas
 
-Canvas positions are pixels too, so pictures line up with it one to one.
+Canvas positions are pixels too, so scenes line up with it one to one.
 
 - **Export to Canvas**: the picture becomes an image node at its full size. Each point
   landmark becomes a text node (block landmarks) or a file node (note landmarks) at its
-  position, and each area becomes a group. Good for planning around a picture:
+  position, and each area becomes a group. Good for planning around a scene:
   connecting landmarks, adding notes in the margins. The file goes in `Exports`.
-- **Pictures in canvases**: a canvas note node holding a Landmarks block should show the
-  live picture. To be tested early: embeds in canvases behave a little differently.
+- **Scenes in canvases**: a canvas note node holding a Landmarks block should show the
+  live scene. To be tested early: embeds in canvases behave a little differently.
 - **Import from Canvas**, later: a canvas laid out over an image becomes a landmark
   layer.
 
@@ -285,6 +414,47 @@ Canvas positions are pixels too, so pictures line up with it one to one.
   mobile says "Desktop only" in settings.
 - Pop-out windows work: `el.doc`, `el.win`, `activeDocument`, never the globals.
 - Landmarks are focusable and named for screen readers, and Tab moves between them.
+
+## Exporting and importing scenes
+
+A scene can be exported as one file and imported into another vault, complete. It
+follows Anvil-Layouts' exports, so the suite works one way.
+
+**An export, `<name>.scene.json`, carries:**
+- the code block that defines the scene, and optionally the rest of its note;
+- the picture, and every image layer;
+- every drawing (the SVG files);
+- custom icon art the landmarks use (SVG files from `Vectors`);
+- the custom units, time units and travel modes the scene uses;
+- note landmarks, if chosen: "Include 12 landmark notes". Without them, they're left
+  out and the scene shows its block landmarks only.
+
+Files travel inside the export, base64-encoded, one entry per file however many places
+name it. Each entry keeps every reference to it exactly as the block writes it, so on
+import each can be pointed at wherever the file lands. The format carries a
+`formatVersion`, written as the lowest number that holds what it carries, so an older
+version of the plugin can still import what it understands, and refuses what it
+doesn't rather than dropping parts.
+
+Fonts aren't carried, as in Anvil-Layouts: glyph icons name their font family, and a
+missing font is drawn in a fallback. The import says which fonts the scene uses that
+the vault doesn't have.
+
+**Importing:**
+- Everything is decoded and checked before anything is written, so a damaged file
+  changes nothing.
+- The scene's note is created in a folder the user picks. Files go into the Anvil
+  folder: pictures to `Images`, drawings to `Drawings`, icon art to `Vectors`.
+- **Nothing is overwritten.** A file already in the vault with identical bytes is
+  reused. One with the same name but different bytes is saved under a new name, and
+  the block's references are rewritten to match.
+- Note landmarks are created beside the scene's note, with `landmark-on` pointing at
+  the new scene, never at a same-named note already in the vault.
+- Units and travel modes are added as a units import would add them.
+- A summary at the end says what was added, what was reused, and what was renamed.
+
+**Also:** "Export scene" and "Import scene" are commands, and the scene's menu offers
+export. An exported file can be shared on its own: everything the scene needs is inside.
 
 ## Data
 
@@ -303,31 +473,36 @@ Canvas positions are pixels too, so pictures line up with it one to one.
    popups.
 4. **Note landmarks**: properties, dragging writes them, Make it a note.
 5. **Areas and paths.**
-6. **Layers and views**: image layers, show and hide, opacity, named views; windows
-   onto another picture.
-7. **Presets and the sample vault**, one sample per use.
-8. **Bases view.**
-9. **Glyph picker in anvil-kit**: every icon kind.
-10. **Drawing layers**, saved as SVG.
-11. **Scale, grid and measure.**
-12. **Study mode, review status, before / after, tours.**
-13. **Canvas export.**
-14. Later: reveal, tiling for huge pictures, import from Canvas.
+6. **Calibrating, units and measuring**: ruler, path, area and radius; custom units.
+7. **Travel time**: travel modes, custom time units, times on paths; exporting and
+   importing units and modes.
+8. **Study mode**: reveal, where is it, what is it.
+9. **Layers and views**: image layers, show and hide, opacity, named views; windows
+   onto another scene.
+10. **Presets and the sample vault**, one sample per use.
+11. **Bases view.**
+12. **Glyph picker in anvil-kit**: every icon kind.
+13. **Drawing layers**, saved as SVG.
+14. **Exporting and importing scenes.**
+15. **Grid** and grid rules for measuring.
+16. **Review status, before / after, tours.**
+17. **Canvas export.**
+18. Later: reveal, terrain costs for travel, tiling for huge pictures, import from
+    Canvas.
 
-Steps 1–4 make a useful plugin. Steps 5–8 are what make it Landmarks.
+Steps 1–4 make a useful plugin. Steps 5–11 are what make it Landmarks.
 
 ## Open questions
 
-- **Property names**: fixed `landmark-*` names, or chosen in settings? Fixed is
-  simpler and lets Bases filters be shared. Settings would avoid clashes.
-- **A note on several pictures** (a person in many photos): a list in `landmark-on`
-  with matching positions, or one property per picture?
-- **Several pictures in one note**: give blocks an `id` so `[[Note#id]]` can name one?
+- **A note in several scenes** (a person in many photos): a list in `landmark-on`
+  with matching positions, or one property per scene?
+- **Several scenes in one note**: give blocks an `id` so `[[Note#id]]` can name one?
 - **Stable ids for block landmarks**, so a link can point to one?
-- **Study mode**: part of Landmarks, or its own small plugin that uses Landmarks'
-  contract?
-- **Word for the whole thing in the interface**: "picture" is plain. Would "board" or
-  "scene" read better in commands ("New picture…")?
+- **Default grid rule**: straight-line distance, or whatever the scene's preset
+  suggests?
+- **Spaced repetition for study mode**: record results on note landmarks (last right,
+  next due) so Bases can list what's due, or work with existing spaced repetition
+  plugins? Either way, later.
 
 ## Prior art
 
