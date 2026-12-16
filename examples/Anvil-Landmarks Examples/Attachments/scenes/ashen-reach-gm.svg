@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1400" viewBox="0 0 2000 1400">
+<path d="M960,470 C1080,400 1260,430 1300,540 S1220,720 1080,690 S930,560 960,470" fill="none" stroke="#b3261e" stroke-width="5" stroke-dasharray="16 10"/>
+<text x="1300" y="470" font-family="Georgia, serif" font-size="26" font-style="italic" fill="#b3261e">bog-wight patrols</text>
+<circle cx="1140" cy="800" r="16" fill="#f2efe6" stroke="#b3261e" stroke-width="3"/>
+<circle cx="1134" cy="798" r="4" fill="#b3261e"/><circle cx="1146" cy="798" r="4" fill="#b3261e"/>
+<rect x="1132" y="812" width="16" height="8" fill="#f2efe6" stroke="#b3261e" stroke-width="3"/>
+<path d="M690,995 l20,20 M710,995 l-20,20" stroke="#b3261e" stroke-width="6" stroke-linecap="round"/>
+<path d="M1150,830 C1230,950 1420,980 1580,920" fill="none" stroke="#b3261e" stroke-width="4" stroke-dasharray="4 10" stroke-linecap="round"/>
+</svg>

@@ -248,7 +248,10 @@ landmark-icon: lucide:anchor
 same way, and Bases filters and samples can be shared. The names above are working
 names, settled as the build goes; once released, they don't change.
 
-- An area uses `landmark-area` with its points, and a path uses `landmark-path`.
+- An area uses `landmark-area` with its points, and a path uses `landmark-path`, each
+  written as text the way the block writes them: `"950,650 1210,650 1210,1030"`. Not a
+  list of lists: Obsidian reads `[[950, 650], …]` as a link, and Properties can't show
+  nested lists.
 - Dragging a note landmark updates its properties with `processFrontMatter`.
 - **Make it a note**: a command turns a block landmark into a new note landmark, moving
   its label, icon and link across.
@@ -500,7 +503,7 @@ export. An exported file can be shared on its own: everything the scene needs is
 1. **Block format, parser and validator**, with tests. This document, made executable.
    *Done: `src/scene/`.*
 2. **Viewer**: zoom, pan, fit, the coordinate readout, in a note and in its own tab;
-   touch viewing on mobile.
+   touch viewing on mobile. *Built: `src/view/`; tried in Obsidian 1.16.1 alongside Tools and Layouts.*
 3. **Scene editor shell**: the four panes, Save and Revert, the close confirmation.
    Every step after this adds its part to the editor and to the view in a note.
 4. **Block landmarks**: points with label, link and Lucide icon; add, drag, delete;
@@ -513,7 +516,11 @@ export. An exported file can be shared on its own: everything the scene needs is
 9. **Study mode**: reveal, where is it, what is it.
 10. **Layers and views**: image layers, show and hide, opacity, named views; windows
     onto another scene.
-11. **Presets and the sample vault**, one sample per use.
+11. **Presets and the sample vault**, one sample per use. *Samples started early:
+    `examples/Anvil-Landmarks Examples/` holds five scenes (map, floor plan, garden,
+    study, design review), installed from Settings like Anvil-Layouts' samples. Their
+    notes describe each scene as the first release will show it; keep them in step as
+    features land, since each version installs the samples tagged with it.*
 12. **Bases view.**
 13. **Every icon kind**, through the glyph picker, which moved to anvil-kit in 1.2.0.
 14. **Drawing layers**, saved as SVG.

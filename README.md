@@ -7,6 +7,19 @@ Anvil suite for Obsidian.
 
 **Status:** in design, not yet usable. See [DESIGN.md](DESIGN.md).
 
+## Samples
+
+Five finished scenes, one for each kind of use, install from Settings → Anvil-Landmarks
+→ **Sample scenes**:
+
+- **The Ashen Reach**: a campaign map with a scale, travel modes and a hidden GM layer.
+- **Willow Cottage**: a floor plan calibrated from one wall, with a wiring layer.
+- **Kitchen Garden**: a garden plan whose plants are notes, placed by their properties.
+- **Seas of the Moon**: a photograph of the Moon to study, feature by feature.
+- **Checkout Review**: comments pinned to a screenshot, with the revised screen as a layer.
+
+See [examples/README.md](examples/README.md) for what each one shows.
+
 ## Better together
 
 Anvil-Landmarks is part of the **Anvil suite**: plugins for Obsidian by the same author, built to work on their own and to work better side by side. They share one look, one folder and one set of habits, so moving between them feels like using one tool.

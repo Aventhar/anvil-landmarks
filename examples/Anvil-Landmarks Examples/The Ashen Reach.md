@@ -1,0 +1,61 @@
+---
+tags: [landmarks-sample]
+---
+A coast for a tabletop campaign: three towns, a ruined keep, a marsh nobody crosses
+twice and a lighthouse on its rock. The map is the picture. The towns, the forest, the
+marsh and the old coast road are its landmarks, each a click away from its own note.
+
+- **Scale**: the map's bar says 10 miles is 200 pixels, so the scene's scale is
+  100 px = 5 mi. Measure a ride along the road and the travel modes say how long it takes.
+- **GM notes** is a layer over the map, hidden from players: the bog-wight patrols, the
+  smugglers' cave and their route out to Lantern Rock. Its two landmarks belong to that
+  layer and hide with it. The **Player** and **GM** views switch between the two.
+- [[Port Halloway]] has a note of its own. The other places are block landmarks: a label
+  and an icon, no note until one is needed.
+
+```anvil-landmarks
+picture: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach.svg
+size: 2000 x 1400
+scale: 100 px = 5 mi
+units: mi
+travel: [On foot, Horse, Riverboat]
+height: 520
+layers:
+  - name: GM notes
+    image: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach-gm.svg
+    hidden: true
+landmarks:
+  - at: 990, 925
+    label: Port Halloway
+    link: "[[Port Halloway]]"
+    icon: lucide:anchor
+  - at: 820, 555
+    label: Greyford
+    icon: lucide:house
+  - at: 420, 975
+    label: Ashbury
+    icon: lucide:house
+  - at: 600, 295
+    label: Hollow Keep
+    icon: lucide:castle
+  - at: 1600, 895
+    label: Lantern Rock
+    icon: lucide:flame
+  - area: 230,620 330,520 480,500 640,540 720,650 680,800 540,880 360,860 250,770
+    label: The Thornwood
+  - area: 1010,470 1210,455 1270,560 1190,660 1040,650 980,560
+    label: Cinder Marsh
+  - path: 420,980 520,1030 600,1035 680,1015 860,975 990,930
+    label: Old Coast Road
+  - at: 1140, 800
+    label: Smugglers' cave
+    icon: lucide:skull
+    layer: GM notes
+  - at: 700, 1005
+    label: Ambush on the road
+    icon: lucide:swords
+    layer: GM notes
+views:
+  Player: []
+  GM: [GM notes]
+```

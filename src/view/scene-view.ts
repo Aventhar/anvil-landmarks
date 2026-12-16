@@ -1,0 +1,116 @@
+/**
+ * A scene in its own tab: the same viewer, filling the tab, where the wheel zooms.
+ * It remembers the note and which scene block in it, follows the note when it's
+ * renamed, and redraws when it changes, keeping where you were looking.
+ */
+
+import { ItemView, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
+import { findSceneFences } from "../scene/fences";
+import { readSceneBlock } from "../scene/read";
+import { Camera } from "./camera";
+import { SceneViewer } from "./viewer";
+
+export const SCENE_VIEW_TYPE = "anvil-landmarks-scene";
+
+export interface SceneViewState extends Record<string, unknown> {
+	/** The note holding the scene. Not `file`: tools that tidy tabs read that as the file a tab shows, and two scenes in one note would look like duplicates. */
+	note: string;
+	/** Which scene block in the note, from 0. */
+	index: number;
+}
+
+export class SceneView extends ItemView {
+	private state: SceneViewState = { note: "", index: 0 };
+	private viewer: SceneViewer | null = null;
+
+	constructor(leaf: WorkspaceLeaf) {
+		super(leaf);
+	}
+
+	getViewType(): string {
+		return SCENE_VIEW_TYPE;
+	}
+
+	getDisplayText(): string {
+		const file = this.app.vault.getFileByPath(this.state.note);
+		return file ? file.basename : "Scene";
+	}
+
+	getIcon(): string {
+		return "map";
+	}
+
+	getState(): Record<string, unknown> {
+		return { ...this.state };
+	}
+
+	async setState(state: unknown, result: ViewStateResult): Promise<void> {
+		const next = state as Partial<SceneViewState> | null;
+		if (typeof next?.note === "string") {
+			this.state = { note: next.note, index: Number.isInteger(next.index) ? Number(next.index) : 0 };
+			await this.draw(null);
+			this.retitle();
+		}
+		await super.setState(state, result);
+	}
+
+	async onOpen(): Promise<void> {
+		this.contentEl.addClass("anvil-landmarks", "lm-scene-view");
+		this.registerEvent(
+			this.app.vault.on("modify", (file) => {
+				if (file.path === this.state.note) void this.draw(this.viewer?.currentCamera() ?? null);
+			})
+		);
+		this.registerEvent(
+			this.app.vault.on("rename", (file, oldPath) => {
+				if (oldPath !== this.state.note) return;
+				this.state.note = file.path;
+				this.app.workspace.requestSaveLayout();
+				this.retitle();
+			})
+		);
+		await this.draw(null);
+	}
+
+	/**
+	 * Names the tab and its header after the note. Obsidian draws the header as the
+	 * view opens, before it knows which note it shows, and doesn't redraw its title.
+	 */
+	private retitle(): void {
+		(this.leaf as unknown as { updateHeader?: () => void }).updateHeader?.();
+		this.containerEl.querySelector(".view-header-title")?.setText(this.getDisplayText());
+	}
+
+	async onClose(): Promise<void> {
+		this.clearViewer();
+	}
+
+	private clearViewer(): void {
+		if (this.viewer) this.removeChild(this.viewer);
+		this.viewer = null;
+		this.contentEl.empty();
+	}
+
+	private async draw(camera: Camera | null): Promise<void> {
+		const file = this.app.vault.getFileByPath(this.state.note);
+		if (!(file instanceof TFile)) {
+			this.clearViewer();
+			if (this.state.note) this.contentEl.createDiv({ cls: "lm-viewer-notice lm-viewer-notice-error", text: `The note "${this.state.note}" isn't in the vault any more.` });
+			return;
+		}
+		const text = await this.app.vault.cachedRead(file);
+		const fence = findSceneFences(text)[this.state.index];
+		this.clearViewer();
+		if (!fence) {
+			this.contentEl.createDiv({ cls: "lm-viewer-notice lm-viewer-notice-error", text: `${file.basename} has no scene here any more.` });
+			return;
+		}
+		const { block, problems } = readSceneBlock(fence.source);
+		if (!block || block.kind !== "scene") {
+			const reason = problems.find((p) => p.severity === "error")?.message ?? "This block shows another note's scene. Open that note's scene instead.";
+			this.contentEl.createDiv({ cls: "lm-viewer-notice lm-viewer-notice-error", text: reason });
+			return;
+		}
+		this.viewer = this.addChild(new SceneViewer(this.contentEl, { app: this.app, scene: block, sourcePath: file.path, inTab: true, camera }));
+	}
+}

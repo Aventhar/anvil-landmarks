@@ -1,0 +1,297 @@
+/**
+ * The scene viewer: the picture on a stage that zooms and pans, a toolbar, and the
+ * pointer's position in picture pixels. Used in notes and in a scene's own tab.
+ *
+ * In a note, the wheel scrolls the note as usual and zooms only with Ctrl or ⌘ held
+ * (or a trackpad pinch), so a scene never traps the reader scrolling past it. In its
+ * own tab, the wheel zooms.
+ */
+
+import { App, Component, setIcon } from "obsidian";
+import { Point, Scene, Size } from "../scene/types";
+import {
+	Camera,
+	clampZoom,
+	fit,
+	keepInView,
+	pan,
+	toPicture,
+	wheelFactor,
+	zoomAt,
+	zoomLabel,
+	zoomLimits,
+} from "./camera";
+import { findPicture } from "./picture";
+
+/** How tall a scene shows in a note unless its block says. */
+export const DEFAULT_HEIGHT = 480;
+
+/** One step of the zoom buttons and keys. */
+const STEP = 1.25;
+
+export interface ViewerOptions {
+	app: App;
+	scene: Scene;
+	/** The note the scene is in, for finding its picture. */
+	sourcePath: string;
+	/** In its own tab: fills it, and the wheel zooms. */
+	inTab: boolean;
+	/** Where to start looking, to keep the view when the scene is redrawn. */
+	camera?: Camera | null;
+	/** Shown as a toolbar button when given. */
+	openInTab?: () => void;
+}
+
+export class SceneViewer extends Component {
+	private viewportEl!: HTMLElement;
+	private stageEl!: HTMLElement;
+	private zoomEl!: HTMLElement;
+	private readoutEl!: HTMLElement;
+	private noticeEl!: HTMLElement;
+
+	private picture: Size | null = null;
+	private camera: Camera = { x: 0, y: 0, zoom: 1 };
+	/** Whether the user has moved the view since it was fitted, so a resize refits only if not. */
+	private moved = false;
+	private pointers = new Map<number, Point>();
+	private lastPinch: { distance: number; middle: Point } | null = null;
+
+	constructor(
+		private containerEl: HTMLElement,
+		private options: ViewerOptions
+	) {
+		super();
+	}
+
+	/** The current view, to hand to the next viewer when the scene is redrawn. */
+	currentCamera(): Camera | null {
+		return this.picture ? { ...this.camera } : null;
+	}
+
+	onload(): void {
+		const { scene, inTab } = this.options;
+		const root = this.containerEl.createDiv({ cls: "lm-viewer" });
+		root.toggleClass("lm-viewer-tab", inTab);
+		if (!inTab) root.setCssProps({ "--lm-viewer-height": `${scene.height ?? DEFAULT_HEIGHT}px` });
+
+		this.viewportEl = root.createDiv({
+			cls: "lm-viewport",
+			attr: { tabindex: "0", role: "img", "aria-label": `Scene: ${scene.picture}` },
+		});
+		this.stageEl = this.viewportEl.createDiv({ cls: "lm-stage" });
+		this.drawToolbar(root);
+		this.readoutEl = root.createDiv({ cls: "lm-readout", attr: { "aria-hidden": "true" } });
+		this.noticeEl = this.containerEl.createDiv({ cls: "lm-viewer-notice" });
+
+		const file = findPicture(this.options.app, scene.picture, this.options.sourcePath);
+		if (!file) {
+			// Nothing to look at: just the reason, without an empty frame.
+			root.remove();
+			this.showNotice(`The picture "${scene.picture}" isn't in the vault. Check its name, or add the file.`, true);
+			return;
+		}
+		const img = this.stageEl.createEl("img", {
+			cls: "lm-picture",
+			attr: { src: this.options.app.vault.getResourcePath(file), alt: "", draggable: "false" },
+		});
+		img.addEventListener("load", () => this.pictureLoaded(img));
+		img.addEventListener("error", () => {
+			root.remove();
+			this.showNotice(`The picture "${file.path}" can't be shown. Is it an image?`, true);
+		});
+
+		this.listen();
+	}
+
+	private drawToolbar(root: HTMLElement): void {
+		const bar = root.createDiv({ cls: "lm-toolbar" });
+		const button = (icon: string, label: string, action: () => void): HTMLElement => {
+			const el = bar.createEl("button", { cls: "lm-tool clickable-icon", attr: { "aria-label": label } });
+			setIcon(el, icon);
+			el.addEventListener("click", action);
+			return el;
+		};
+		button("zoom-out", "Zoom out", () => this.zoomBy(1 / STEP));
+		this.zoomEl = bar.createEl("button", { cls: "lm-tool lm-zoom", text: "100%", attr: { "aria-label": "Show at 100%" } });
+		this.zoomEl.addEventListener("click", () => this.zoomTo(1));
+		button("zoom-in", "Zoom in", () => this.zoomBy(STEP));
+		button("maximize", "Fit the whole picture", () => this.fitPicture());
+		if (this.options.openInTab) button("external-link", "Open in its own tab", this.options.openInTab);
+	}
+
+	private pictureLoaded(img: HTMLImageElement): void {
+		this.picture = { width: img.naturalWidth, height: img.naturalHeight };
+		this.stageEl.setCssProps({ "--lm-picture-width": `${this.picture.width}px`, "--lm-picture-height": `${this.picture.height}px` });
+		const recorded = this.options.scene.size;
+		if (recorded && (recorded.width !== this.picture.width || recorded.height !== this.picture.height)) {
+			this.showNotice(
+				`The picture is ${this.picture.width} x ${this.picture.height}, but the scene was made for ${recorded.width} x ${recorded.height}, so its landmarks may sit in the wrong places.`,
+				false
+			);
+		}
+		const start = this.options.camera;
+		if (start) {
+			this.moved = true;
+			this.apply(start);
+		} else {
+			this.fitPicture();
+		}
+		// Hidden until now, so it never shows at full size before it's fitted.
+		this.stageEl.addClass("is-ready");
+	}
+
+	private showNotice(text: string, error: boolean): void {
+		this.noticeEl.setText(text);
+		this.noticeEl.toggleClass("lm-viewer-notice-error", error);
+	}
+
+	private view(): Size {
+		return { width: this.viewportEl.clientWidth, height: this.viewportEl.clientHeight };
+	}
+
+	/** Shows the camera, kept within limits and with part of the picture in view. */
+	private apply(camera: Camera): void {
+		if (!this.picture) return;
+		const view = this.view();
+		const zoom = clampZoom(camera.zoom, zoomLimits(this.picture, view));
+		const at = zoom === camera.zoom ? camera : zoomAt(camera, zoom, { x: view.width / 2, y: view.height / 2 });
+		this.camera = keepInView({ ...at, zoom }, this.picture, view);
+		this.stageEl.setCssProps({
+			"--lm-x": `${this.camera.x}px`,
+			"--lm-y": `${this.camera.y}px`,
+			"--lm-zoom": String(this.camera.zoom),
+		});
+		this.zoomEl.setText(zoomLabel(this.camera.zoom));
+	}
+
+	fitPicture(): void {
+		if (!this.picture) return;
+		this.moved = false;
+		this.apply(fit(this.picture, this.view()));
+	}
+
+	private zoomTo(zoom: number): void {
+		if (!this.picture) return;
+		this.moved = true;
+		const view = this.view();
+		this.apply(zoomAt(this.camera, zoom, { x: view.width / 2, y: view.height / 2 }));
+	}
+
+	private zoomBy(factor: number, at?: Point): void {
+		if (!this.picture) return;
+		this.moved = true;
+		const view = this.view();
+		const limits = zoomLimits(this.picture, view);
+		const zoom = clampZoom(this.camera.zoom * factor, limits);
+		this.apply(zoomAt(this.camera, zoom, at ?? { x: view.width / 2, y: view.height / 2 }));
+	}
+
+	private panBy(dx: number, dy: number): void {
+		this.moved = true;
+		this.apply(pan(this.camera, dx, dy));
+	}
+
+	/** A pointer's position within the viewport. */
+	private local(event: { clientX: number; clientY: number }): Point {
+		const box = this.viewportEl.getBoundingClientRect();
+		return { x: event.clientX - box.left, y: event.clientY - box.top };
+	}
+
+	private listen(): void {
+		const viewport = this.viewportEl;
+
+		this.registerDomEvent(viewport, "wheel", (event: WheelEvent) => {
+			if (!this.picture) return;
+			// In a note, a plain wheel scrolls the note. A trackpad pinch arrives with ctrlKey.
+			if (!this.options.inTab && !event.ctrlKey && !event.metaKey) return;
+			event.preventDefault();
+			this.zoomBy(wheelFactor(event.deltaY, event.deltaMode), this.local(event));
+		}, { passive: false });
+
+		this.registerDomEvent(viewport, "pointerdown", (event: PointerEvent) => {
+			if (event.button !== 0 && event.pointerType === "mouse") return;
+			this.pointers.set(event.pointerId, this.local(event));
+			// Keeps the drag when the pointer leaves the scene. A pointer that can't be
+			// captured still drags while it's over it.
+			try {
+				viewport.setPointerCapture(event.pointerId);
+			} catch {
+				// Nothing to do.
+			}
+			this.lastPinch = null;
+			viewport.addClass("is-panning");
+		});
+
+		this.registerDomEvent(viewport, "pointermove", (event: PointerEvent) => {
+			const point = this.local(event);
+			if (this.picture && event.pointerType === "mouse") this.showReadout(point);
+			const previous = this.pointers.get(event.pointerId);
+			if (!previous) return;
+			this.pointers.set(event.pointerId, point);
+			if (this.pointers.size === 1) {
+				this.panBy(point.x - previous.x, point.y - previous.y);
+				return;
+			}
+			const [a, b] = [...this.pointers.values()];
+			const distance = Math.hypot(a.x - b.x, a.y - b.y);
+			const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+			if (this.lastPinch && this.lastPinch.distance > 0) {
+				const moved = pan(this.camera, middle.x - this.lastPinch.middle.x, middle.y - this.lastPinch.middle.y);
+				this.camera = moved;
+				this.zoomBy(distance / this.lastPinch.distance, middle);
+			}
+			this.lastPinch = { distance, middle };
+		});
+
+		const release = (event: PointerEvent): void => {
+			this.pointers.delete(event.pointerId);
+			this.lastPinch = null;
+			if (this.pointers.size === 0) viewport.removeClass("is-panning");
+		};
+		this.registerDomEvent(viewport, "pointerup", release);
+		this.registerDomEvent(viewport, "pointercancel", release);
+		this.registerDomEvent(viewport, "pointerleave", (event: PointerEvent) => {
+			if (event.pointerType === "mouse") this.readoutEl.setText("");
+		});
+
+		this.registerDomEvent(viewport, "dblclick", (event: MouseEvent) => {
+			this.zoomBy(event.shiftKey ? 1 / 2 : 2, this.local(event));
+		});
+
+		this.registerDomEvent(viewport, "keydown", (event: KeyboardEvent) => {
+			const step = 0.1 * Math.min(this.view().width, this.view().height);
+			const keys: Record<string, () => void> = {
+				ArrowLeft: () => this.panBy(step, 0),
+				ArrowRight: () => this.panBy(-step, 0),
+				ArrowUp: () => this.panBy(0, step),
+				ArrowDown: () => this.panBy(0, -step),
+				"+": () => this.zoomBy(STEP),
+				"=": () => this.zoomBy(STEP),
+				"-": () => this.zoomBy(1 / STEP),
+				"0": () => this.fitPicture(),
+				"1": () => this.zoomTo(1),
+			};
+			const action = keys[event.key];
+			if (!action || event.ctrlKey || event.metaKey || event.altKey) return;
+			event.preventDefault();
+			action();
+		});
+
+		// Refit when the space changes, unless the user has moved the view.
+		const observer = new ResizeObserver(() => {
+			if (!this.picture) return;
+			if (this.moved) this.apply(this.camera);
+			else this.fitPicture();
+		});
+		observer.observe(viewport);
+		this.register(() => observer.disconnect());
+	}
+
+	private showReadout(point: Point): void {
+		if (!this.picture) return;
+		const at = toPicture(this.camera, point);
+		const inside = at.x >= 0 && at.y >= 0 && at.x <= this.picture.width && at.y <= this.picture.height;
+		this.readoutEl.setText(inside ? `${Math.floor(at.x)}, ${Math.floor(at.y)}` : "");
+	}
+}
+
