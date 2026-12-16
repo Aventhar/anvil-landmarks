@@ -7,5 +7,5 @@
 7. Control hover and other visual effects with settings similar to those in the -Layouts editor.
 8. A Frame layer with the allows asn image border with alpha to be placed over the picture
 9. Additional overlay layers, possibly dragable visula elemnts (Scale bar, compass rose, legend, other?) - with show/hide capabiity.
-10. automatic create vector 'Grid Layer' Configurable Square or Hex Grid, control grid size, line weight, color and opacity
-11. 
+10. automatically create transparent vector 'Grid Layer' Configurable Square or Hex Grid, control grid size, line weight, color and opacity
+11. Obsidian Right Sidebar - controls and fields to manipulate scenes, layer order grid comtrols - Or could this be a sidebar across the anvil suite that changes based on focused document?

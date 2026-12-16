@@ -328,6 +328,9 @@ act as covers, from the first version. Sessions are session-only. Spaced repetit
   another floor or a historic overlay.
 - **Drawing layers**: lines, shapes, arrows and text, saved as an SVG file.
 - **Landmark groups**: landmarks can belong to a layer, so they hide with it.
+- **Grid layer**: the scene's grid drawn as see-through vector lines, square or hex,
+  with its cell size, line weight, colour and opacity. Made from the block's `grid:`,
+  not from a file.
 - **Views**: named sets of visible layers, switched from a menu. A window block can
   pick a view, so a player's note never shows the GM layer.
 
@@ -587,6 +590,19 @@ export. An exported file can be shared on its own: everything the scene needs is
     onto another scene. A **frame** layer: a picture with see-through parts (an old
     map's border, a photo mount) drawn over everything, sized to the picture.
     Then, before step 11:
+    - **Grid layer**: the scene's `grid:` drawn as see-through vector lines over the
+      picture, made automatically rather than from a picture file: square or hex,
+      with its cell size, line weight, colour and opacity set in the editor, and shown
+      and hidden like any layer. Its grid rules for measuring stay in step 16.
+    - **The scene sidebar**: a panel in Obsidian's right sidebar that follows the
+      scene in the focused note, as Outline follows its note: layers (order, show and
+      hide, opacity, lock) and the view switcher, the grid, the measuring tools and
+      unit, and a searchable list of landmarks that centres the scene on one and opens
+      its popup. It's for viewing, and works on mobile as a drawer, where there's no
+      editor. Built as sections in a panel, with the section contract in anvil-kit, so
+      it can become a sidebar for the whole suite later: one Anvil panel whose
+      sections come from the plugins installed (a Layouts card's controls, a scene's,
+      Anvil-Tools' hidden properties), changing with the focused note.
     - **Overlays**: items fixed to the view rather than the picture, dragged into
       place: a scale bar (from the calibration), a compass rose, a legend of the
       icons and areas used. They draw on steps 7 and 10.
@@ -602,10 +618,8 @@ export. An exported file can be shared on its own: everything the scene needs is
 13. **Every icon kind**, through the glyph picker, which moved to anvil-kit in 1.2.0.
 14. **Drawing layers**, saved as SVG.
 15. **Exporting and importing scenes.**
-16. **Grid** and grid rules for measuring. The grid is drawn as a vector **grid
-    layer** over the picture, made from the scene's `grid:`: square or hex, with its
-    cell size, line weight, colour and opacity set in the editor, and shown and hidden
-    like any layer.
+16. **Grid rules** for measuring on the grid layer (drawn from step 10): straight,
+    diagonal steps, alternating diagonals, hex steps.
 17. **Review status, before / after, tours.**
 18. **Canvas export.**
 19. Later: reveal, terrain costs for travel, tiling for huge pictures, import from
@@ -619,6 +633,12 @@ Steps 1–5 make a useful plugin. Steps 6–12 are what make it Landmarks.
   with matching positions, or one property per scene?
 - **Several scenes in one note**: give blocks an `id` so `[[Note#id]]` can name one?
 - **Stable ids for block landmarks**, so a link can point to one?
+- **Changes from the scene sidebar**: only for looking (hiding a layer there lasts
+  until the note is closed, like choosing a view), or written to the note? Leaning
+  towards only for looking, with **Save as view** to keep a set.
+- **The grid layer**: pointy-top or flat-top hexes (both are used: a choice)? Lining
+  it up with a grid already printed in the picture by dragging its offset and size?
+  Snapping points and corners to it while placing and tracing?
 - **Default grid rule**: straight-line distance, or whatever the scene's preset
   suggests?
 - **Spaced repetition for study mode**: record results on note landmarks (last right,
