@@ -376,7 +376,10 @@ All through the registry and published contracts, as SUITE.md requires.
   pictures here: Obsidian can't show them. Fonts come from
   `AnvilToolsApi.fonts()`.
 - **The Anvil folder.** Landmarks follows Anvil-Tools' folder setting, with the
-  standard checkbox. Pictures it imports go in `Images`, icon art is read from
+  standard checkbox (Settings → Files; built). When the folder changes, Landmarks
+  moves its own folders: `Drawings`, and its samples, which install into a folder of
+  their own in `Samples` (`Samples/Anvil-Landmarks Examples`). Shared folders such as
+  `Images` are moved by the plugin that made them. Pictures it imports go in `Images`, icon art is read from
   `Vectors` and `Raster`, drawings go in the new `Drawings`, and Canvas exports go in `Exports`.
 - **Anvil-Layouts.** Popups draw a note landmark's note with its layout
   (`AnvilLayoutsApi.render`). Later, Layouts could gain a block that shows a Landmarks
@@ -544,7 +547,15 @@ export. An exported file can be shared on its own: everything the scene needs is
    importing units and modes.
 9. **Study mode**: reveal, where is it, what is it.
 10. **Layers and views**: image layers, show and hide, opacity, named views; windows
-    onto another scene.
+    onto another scene. A **frame** layer: a picture with see-through parts (an old
+    map's border, a photo mount) drawn over everything, sized to the picture.
+    Then, before step 11:
+    - **Overlays**: items fixed to the view rather than the picture, dragged into
+      place: a scale bar (from the calibration), a compass rose, a legend of the
+      icons and areas used. They draw on steps 7 and 10.
+    - **Look settings**, as in Anvil-Layouts' editor: pin size and colour, when
+      labels show (always, when pointed at or selected, never), and the hover lift
+      on or off.
 11. **Presets and the sample vault**, one sample per use. *Samples started early:
     `examples/Anvil-Landmarks Examples/` holds five scenes (map, floor plan, garden,
     study, design review), installed from Settings like Anvil-Layouts' samples. Their

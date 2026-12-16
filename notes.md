@@ -6,5 +6,5 @@
 6. add the setting for the plugin folder with the 'folllow -Tools toggle
 7. Control hover and other visual effects with settings similar to those in the -Layouts editor.
 8. A Frame layer with the allows asn image border with alpha to be placed over the picture
-9. Additional overlay layers, possibly dragable visula elemnts (Scale bar, compass rose, legend, other?)
+9. Additional overlay layers, possibly dragable visula elemnts (Scale bar, compass rose, legend, other?) - with show/hide capabiity.
 10. 

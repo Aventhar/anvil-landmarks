@@ -579,6 +579,11 @@ body {
 	overflow: hidden;
 }
 
+/* A setting that can't be used now, such as following Anvil-Tools while it's off. */
+.lm-setting-unavailable .setting-item-name {
+	color: var(--text-faint);
+}
+
 /* Settings: each group a bordered card, as in every Anvil plugin's settings. */
 .setting-group.lm-settings-card .setting-items {
 	border: 1px solid var(--anvil-border);

@@ -6,6 +6,7 @@ import {
 	Platform,
 	Plugin,
 	TFile,
+	Vault,
 	WorkspaceLeaf,
 	normalizePath,
 	requestUrl,
@@ -16,9 +17,10 @@ import { SceneTarget, askUnsaved, writeSceneToNote } from "./src/editor/save";
 import { openFloatingOverFullScreen } from "./src/editor/window-float";
 import { EditorMode, LandmarksData, defaultData, migrateData } from "./src/settings";
 import { AnvilToolsApi, TOOLS_API_VERSION, TOOLS_PLUGIN_ID } from "./src/kit/contracts/tools";
-import { anvilSubfolderOf } from "./src/kit/folders";
-import { getApi } from "./src/kit/registry";
-import { SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
+import { ANVIL_SUBFOLDERS, anvilSubfolderOf, cleanAnvilFolder } from "./src/kit/folders";
+import { onApi } from "./src/kit/registry";
+import { SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
+import { freePath, movedPath, nested } from "./src/anvil-folder";
 import { SampleReport } from "./src/samples-modal";
 import { findSceneFences } from "./src/scene/fences";
 import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
@@ -33,11 +35,16 @@ import { LandmarksSettingTab } from "./src/settings-tab";
  */
 declare const SAMPLE_FILES: Array<[string, string]>;
 
+/** How long the Anvil folder must stay unchanged, while it's typed, before files move. */
+const MOVE_SETTLE_MS = 1500;
+
 /** The scene editor's own window, as large as Anvil-Layouts' editor's. */
 const EDITOR_WINDOW_SIZE = { width: 1280, height: 860 };
 
 export default class AnvilLandmarksPlugin extends Plugin {
 	data: LandmarksData = defaultData();
+	/** Anvil-Tools' API while it runs: the Anvil folder is its to set. */
+	tools: AnvilToolsApi | null = null;
 	private settingTab!: LandmarksSettingTab;
 	/** Unsaved changes for the editor tab being opened to keep editing them. */
 	private pendingRestore: EditorState | null = null;
@@ -53,6 +60,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
 		this.settingTab = new LandmarksSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
+		this.setUpTools();
 
 		this.registerMarkdownCodeBlockProcessor(SCENE_BLOCK_LANGUAGE, (source, el, ctx) => {
 			el.addClass("anvil-landmarks");
@@ -209,12 +217,148 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	}
 
 	/**
-	 * Where samples are offered to go: Samples in the Anvil folder, which is Anvil-Tools'
-	 * when it's installed. Landmarks has no Anvil folder setting of its own yet.
+	 * Where samples are offered to go: a folder of their own in Samples, in the Anvil
+	 * folder, so they don't mix with other plugins' samples and can move with it.
 	 */
 	samplesFolder(): string {
-		const tools = getApi<AnvilToolsApi>(this.app, TOOLS_PLUGIN_ID, TOOLS_API_VERSION);
-		return normalizePath(anvilSubfolderOf(tools?.anvilFolder?.() ?? "", "samples"));
+		return normalizePath(`${anvilSubfolderOf(this.data.folder, "samples")}/${SAMPLES_ROOT}`);
+	}
+
+	// ------------------------------------------------------------ the Anvil folder
+
+	/**
+	 * Anvil-Tools owns the Anvil folder. While this plugin follows it, a change there is
+	 * taken up here, and this plugin's files move, unless the change came by Sync.
+	 */
+	private setUpTools(): void {
+		onApi<AnvilToolsApi>(this, TOOLS_PLUGIN_ID, TOOLS_API_VERSION, (api) => {
+			this.tools = api;
+			if (this.settingTab.containerEl.isShown()) this.settingTab.update();
+			if (!api) return;
+			api.onAnvilFolderChanged?.((folder, _from, moved) => {
+				if (this.followsTools()) void this.adoptAnvilFolder(cleanAnvilFolder(folder), moved);
+			}, this);
+			// Changed while this plugin was off: catch up, once the vault is loaded.
+			this.app.workspace.onLayoutReady(() => {
+				if (this.followsTools() && api.anvilFolder) void this.adoptAnvilFolder(cleanAnvilFolder(api.anvilFolder()), true);
+			});
+		});
+	}
+
+	/** Why Anvil-Tools' folder can't be followed now, or null when it can. */
+	toolsFolderUnavailable(): string | null {
+		if (!this.tools) return "Anvil-Tools isn't installed, or is turned off.";
+		if (!this.tools.anvilFolder || !this.tools.setAnvilFolder) return "Needs Anvil-Tools 1.0 or later.";
+		return null;
+	}
+
+	/** Whether the Anvil folder is Anvil-Tools' one now. */
+	followsTools(): boolean {
+		return this.data.useToolsFolder && this.toolsFolderUnavailable() === null;
+	}
+
+	/** Set while the folder is being typed here, so the settings tab isn't redrawn under the cursor. */
+	private typingFolder = false;
+
+	/**
+	 * Sets the Anvil folder from these settings. Following Anvil-Tools, it's set there,
+	 * for every plugin, and comes back here as a change; otherwise it's this plugin's.
+	 */
+	async setAnvilFolder(value: unknown): Promise<void> {
+		this.typingFolder = true;
+		try {
+			if (this.followsTools() && this.tools?.setAnvilFolder) await this.tools.setAnvilFolder(cleanAnvilFolder(value));
+			else await this.adoptAnvilFolder(cleanAnvilFolder(value), true);
+		} finally {
+			this.typingFolder = false;
+		}
+	}
+
+	/** Turns following Anvil-Tools' folder on or off. On, its folder is taken up at once. */
+	async setUseToolsFolder(on: boolean): Promise<void> {
+		this.data.useToolsFolder = on;
+		await this.save();
+		if (on && this.followsTools() && this.tools?.anvilFolder) await this.adoptAnvilFolder(cleanAnvilFolder(this.tools.anvilFolder()), true);
+	}
+
+	/** Makes `folder` the Anvil folder; with `move`, this plugin's files go there too. */
+	private async adoptAnvilFolder(folder: string, move: boolean): Promise<void> {
+		const from = cleanAnvilFolder(this.data.folder);
+		if (folder === from) return;
+		this.data.folder = folder;
+		await this.save();
+		if (move) this.anvilFolderMoved(from);
+		if (!this.typingFolder && this.settingTab.containerEl.isShown()) this.settingTab.update();
+	}
+
+	/** Where the Anvil folder was before a change still settling, while typing. */
+	private movingFrom: string | null = null;
+	private moveTimer = 0;
+
+	/** Waits for typing to stop, then moves this plugin's folders from the folder first left. */
+	private anvilFolderMoved(from: string): void {
+		this.movingFrom ??= from;
+		window.clearTimeout(this.moveTimer);
+		this.moveTimer = window.setTimeout(() => {
+			const start = this.movingFrom;
+			this.movingFrom = null;
+			if (start) void this.moveOwnFiles(start, cleanAnvilFolder(this.data.folder));
+		}, MOVE_SETTLE_MS);
+	}
+
+	/**
+	 * Moves this plugin's own folders, Drawings and its samples' folder in Samples, from
+	 * one Anvil folder to another, with Obsidian's own rename, so links to them follow.
+	 * Into an empty place a folder moves whole; where one is already, file by file, a
+	 * name taken there getting " 2". Folders other plugins share, such as Images, are
+	 * theirs to move; Exports stay, since they were made for taking elsewhere.
+	 */
+	private async moveOwnFiles(fromRoot: string, toRoot: string): Promise<void> {
+		if (fromRoot === toRoot) return;
+		const { vault, fileManager } = this.app;
+		const own = [
+			{ name: ANVIL_SUBFOLDERS.drawings, from: anvilSubfolderOf(fromRoot, "drawings"), to: anvilSubfolderOf(toRoot, "drawings") },
+			{
+				name: `${ANVIL_SUBFOLDERS.samples}/${SAMPLES_ROOT}`,
+				from: `${anvilSubfolderOf(fromRoot, "samples")}/${SAMPLES_ROOT}`,
+				to: `${anvilSubfolderOf(toRoot, "samples")}/${SAMPLES_ROOT}`,
+			},
+		];
+		const moved: string[] = [];
+		for (const { name, from: rawFrom, to: rawTo } of own) {
+			const from = normalizePath(rawFrom);
+			const to = normalizePath(rawTo);
+			const folder = vault.getFolderByPath(from);
+			if (!folder || nested(from, to)) continue;
+			try {
+				if (!vault.getAbstractFileByPath(to)) {
+					await this.ensureFolder(to.slice(0, to.lastIndexOf("/")));
+					await fileManager.renameFile(folder, to);
+				} else {
+					const files: TFile[] = [];
+					Vault.recurseChildren(folder, (child) => {
+						if (child instanceof TFile) files.push(child);
+					});
+					for (const file of files) {
+						const target = movedPath(file.path, from, to);
+						if (!target) continue;
+						await this.ensureFolder(target.slice(0, target.lastIndexOf("/")));
+						await fileManager.renameFile(file, freePath(target, (p) => vault.getAbstractFileByPath(p) !== null));
+					}
+					// The old folder goes, if moving left nothing in it.
+					let left = false;
+					Vault.recurseChildren(folder, (child) => {
+						if (child instanceof TFile) left = true;
+					});
+					if (!left) await fileManager.trashFile(folder);
+				}
+				moved.push(name);
+			} catch (error) {
+				console.error(`Anvil-Landmarks: moving ${from} to ${to} failed`, error);
+				new Notice(`Anvil-Landmarks couldn't move ${from} to ${to}. What's left is still in ${from}.`);
+			}
+		}
+		if (moved.length > 0) new Notice(`Anvil-Landmarks moved ${moved.join(" and ")} to ${toRoot}.`);
 	}
 
 	/**

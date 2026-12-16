@@ -1,11 +1,16 @@
 import { App, Plugin, PluginSettingTab, SettingDefinitionItem } from "obsidian";
 import { SampleInstaller, SamplesModal } from "./samples-modal";
+import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { EditorMode, LandmarksData, ToolbarPlace } from "./settings";
 
 export type SettingsHost = Plugin &
 	SampleInstaller & {
 		data: LandmarksData;
 		save(): Promise<void>;
+		toolsFolderUnavailable(): string | null;
+		followsTools(): boolean;
+		setAnvilFolder(value: unknown): Promise<void>;
+		setUseToolsFolder(on: boolean): Promise<void>;
 	};
 
 /**
@@ -25,10 +30,13 @@ export class LandmarksSettingTab extends PluginSettingTab {
 	getControlValue(key: string): unknown {
 		if (key === "editorMode") return this.plugin.data.editorMode;
 		if (key === "toolbar") return this.plugin.data.toolbar;
+		if (key === "folder") return cleanAnvilFolder(this.plugin.data.folder);
 		return undefined;
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
+		// Saved, and moved, by the plugin: perhaps in Anvil-Tools.
+		if (key === "folder") return this.plugin.setAnvilFolder(value);
 		if (key === "editorMode") this.plugin.data.editorMode = value as EditorMode;
 		if (key === "toolbar") this.plugin.data.toolbar = value as ToolbarPlace;
 		await this.plugin.save();
@@ -84,6 +92,41 @@ export class LandmarksSettingTab extends PluginSettingTab {
 			},
 			{
 				type: "group",
+				heading: "Files",
+				cls: "lm-settings-card",
+				items: [
+					{
+						name: "Use Anvil folder location from Anvil-Tools settings",
+						desc: this.useToolsFolderDesc(),
+						render: (setting) => {
+							const unavailable = this.plugin.toolsFolderUnavailable();
+							setting.addToggle((toggle) =>
+								toggle
+									.setValue(this.plugin.data.useToolsFolder)
+									.setDisabled(unavailable !== null)
+									.onChange(async (on) => {
+										await this.plugin.setUseToolsFolder(on);
+										this.update();
+									})
+							);
+							if (unavailable) setting.settingEl.addClass("lm-setting-unavailable");
+						},
+					},
+					{
+						name: "Anvil folder",
+						desc:
+							(this.plugin.followsTools()
+								? "Anvil-Tools' folder, shared by every Anvil plugin that uses it: changing it here changes it there. "
+								: "") +
+							"Anvil-Landmarks keeps drawings in its Drawings folder, exports in Exports and its samples in " +
+							"Samples, and reads icon pictures from Vectors and Raster. Changing it moves Drawings and the " +
+							"samples. Files you put elsewhere stay there.",
+						control: { type: "folder", key: "folder", placeholder: DEFAULT_ANVIL_FOLDER, includeRoot: false },
+					},
+				],
+			},
+			{
+				type: "group",
 				heading: "Samples",
 				cls: "lm-settings-card",
 				items: [
@@ -104,5 +147,14 @@ export class LandmarksSettingTab extends PluginSettingTab {
 				],
 			},
 		];
+	}
+
+	/** What the Anvil-Tools folder row says, with why it's greyed out when it is. */
+	private useToolsFolderDesc(): string {
+		const unavailable = this.plugin.toolsFolderUnavailable();
+		const base =
+			"On, Anvil-Landmarks uses the Anvil folder set in Anvil-Tools, and changing it here changes it " +
+			"for every Anvil plugin. Off, Anvil-Landmarks keeps a folder of its own.";
+		return unavailable ? `${base} ${unavailable} Until then, the folder below is used as it is.` : base;
 	}
 }

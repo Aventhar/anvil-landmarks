@@ -168,7 +168,9 @@ describe("finding the block again to save", () => {
 
 describe("settings", () => {
 	it("reads saved settings, with defaults for anything missing or wrong", () => {
-		expect(migrateData(null)).toEqual({ dataVersion: 1, editorMode: "modal", toolbar: "over" });
+		expect(migrateData(null)).toEqual({ dataVersion: 1, editorMode: "modal", toolbar: "over", useToolsFolder: true, folder: "Anvil" });
+		expect(migrateData({ useToolsFolder: false, folder: "/Assets//Anvil/" })).toMatchObject({ useToolsFolder: false, folder: "Assets/Anvil" });
+		expect(migrateData({ useToolsFolder: "yes" }).useToolsFolder).toBe(true);
 		expect(migrateData({ toolbar: "below" }).toolbar).toBe("below");
 		expect(migrateData({ toolbar: "sideways" }).toolbar).toBe("over");
 		expect(migrateData({ editorMode: "window" }).editorMode).toBe("window");
