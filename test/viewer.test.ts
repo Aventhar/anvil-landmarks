@@ -92,12 +92,19 @@ describe("the camera", () => {
 	});
 
 	it("never loses the picture off an edge", () => {
+		// Bigger than the view: its edges stop at the view's edges.
 		const far = keepInView(pan({ x: 0, y: 0, zoom: 1 }, -10_000, 10_000), picture, view);
-		// At least 64 px of the picture stays in view on each axis.
-		expect(far.x + picture.width).toBeGreaterThanOrEqual(64);
-		expect(far.y).toBeLessThanOrEqual(view.height - 64);
+		expect(far.x).toBe(view.width - picture.width);
+		expect(far.y).toBe(0);
 		const fine = { x: -300, y: -200, zoom: 1 };
 		expect(keepInView(fine, picture, view)).toEqual(fine);
+		// Smaller than the view: kept wholly inside it, and free to move there.
+		const small = { width: 100, height: 50 };
+		expect(keepInView({ x: -20, y: 9_999, zoom: 1 }, small, view)).toEqual({ x: 0, y: view.height - 50, zoom: 1 });
+		expect(keepInView({ x: 30, y: 40, zoom: 1 }, small, view)).toEqual({ x: 30, y: 40, zoom: 1 });
+		// The fitted view is always allowed.
+		const fitted = fit(picture, view);
+		expect(keepInView(fitted, picture, view)).toEqual(fitted);
 	});
 
 	it("turns the wheel into zoom: in for up, out for down, mouse notches as steps", () => {

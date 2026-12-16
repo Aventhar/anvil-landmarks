@@ -238,6 +238,8 @@ body {
 /* The scene: a viewport the picture zooms and pans in, a toolbar, and the readout. */
 .anvil-landmarks .lm-viewer {
 	position: relative;
+	display: flex;
+	flex-direction: column;
 	height: var(--lm-viewer-height, 480px);
 	overflow: hidden;
 	border: 1px solid var(--background-modifier-border);
@@ -249,6 +251,13 @@ body {
 	height: 100%;
 	border: none;
 	border-radius: 0;
+}
+
+/* The picture's area: all of the viewer, less the toolbar's strip when there is one. */
+.anvil-landmarks .lm-area {
+	position: relative;
+	flex: 1 1 auto;
+	min-height: 0;
 }
 
 .anvil-landmarks .lm-viewport {
@@ -336,8 +345,28 @@ body {
 	box-shadow: var(--shadow-s);
 }
 
+/* Pointed at, focused or selected: brought to the front, and pointed at, lifted a little. */
+.anvil-landmarks .lm-mark:hover,
+.anvil-landmarks .lm-mark:focus-visible,
+.anvil-landmarks .lm-mark.is-selected {
+	z-index: 1;
+}
+
 .anvil-landmarks .lm-mark:hover .lm-mark-pin {
 	border-color: var(--interactive-accent-hover);
+	box-shadow: var(--shadow-l);
+	transform: scale(1.15);
+}
+
+.anvil-landmarks .lm-mark:hover .lm-mark-label {
+	box-shadow: var(--shadow-l);
+	font-weight: var(--font-semibold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.anvil-landmarks .lm-mark-pin {
+		transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+	}
 }
 
 .anvil-landmarks .lm-mark:focus-visible .lm-mark-pin,
@@ -450,9 +479,6 @@ body {
 }
 
 .anvil-landmarks .lm-toolbar {
-	position: absolute;
-	top: var(--anvil-space-4);
-	right: var(--anvil-space-4);
 	display: flex;
 	align-items: center;
 	gap: var(--anvil-space-1);
@@ -460,6 +486,43 @@ body {
 	border-radius: var(--anvil-radius-m);
 	background-color: var(--background-primary);
 	box-shadow: var(--shadow-s);
+}
+
+/* Over the picture, in its top right corner. */
+.anvil-landmarks .lm-area > .lm-toolbar {
+	position: absolute;
+	top: var(--anvil-space-4);
+	right: var(--anvil-space-4);
+}
+
+/* A strip of its own above or below the picture, holding the toolbar and the pointer's position. */
+.anvil-landmarks .lm-strip {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--anvil-space-4);
+	padding: var(--anvil-space-1) var(--anvil-space-3);
+	background-color: var(--background-primary);
+}
+
+.anvil-landmarks .lm-strip:first-child {
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.anvil-landmarks .lm-strip:last-child {
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.anvil-landmarks .lm-strip .lm-toolbar {
+	margin-left: auto;
+	padding: 0;
+	background-color: transparent;
+	box-shadow: none;
+}
+
+.anvil-landmarks .lm-strip .lm-readout {
+	padding: 0;
+	background-color: transparent;
 }
 
 .anvil-landmarks .lm-zoom {
@@ -473,9 +536,6 @@ body {
 
 /* The pointer's position, in picture pixels. */
 .anvil-landmarks .lm-readout {
-	position: absolute;
-	bottom: var(--anvil-space-4);
-	left: var(--anvil-space-4);
 	padding: 0 var(--anvil-space-3);
 	border-radius: var(--anvil-radius-s);
 	background-color: var(--background-primary);
@@ -483,6 +543,12 @@ body {
 	font-family: var(--font-monospace);
 	font-size: var(--anvil-text-small);
 	pointer-events: none;
+}
+
+.anvil-landmarks .lm-area > .lm-readout {
+	position: absolute;
+	bottom: var(--anvil-space-4);
+	left: var(--anvil-space-4);
 }
 
 .anvil-landmarks .lm-readout:empty {

@@ -72,14 +72,13 @@ export function pan(camera: Camera, dx: number, dy: number): Camera {
 }
 
 /**
- * Keeps part of the picture in view, so it can't be lost off an edge: at least 64
- * screen pixels of it, or half of it when it's smaller than that, or half the view.
+ * Stops the picture at the viewer's edges. Along each axis, a picture bigger than the
+ * view can't be pulled in past its own edge, so there's never empty space beside it;
+ * a picture smaller than the view stays wholly inside it, free to move.
  */
 export function keepInView(camera: Camera, picture: Size, view: Size): Camera {
-	const along = (offset: number, shown: number, room: number): number => {
-		const keep = Math.min(64, shown / 2, room / 2);
-		return Math.min(Math.max(offset, keep - shown), room - keep);
-	};
+	const along = (offset: number, shown: number, room: number): number =>
+		shown >= room ? Math.min(Math.max(offset, room - shown), 0) : Math.min(Math.max(offset, 0), room - shown);
 	return {
 		zoom: camera.zoom,
 		x: along(camera.x, picture.width * camera.zoom, view.width),

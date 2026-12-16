@@ -10,15 +10,21 @@ export type EditorMode = "modal" | "window" | "tab";
 
 const EDITOR_MODES: EditorMode[] = ["modal", "window", "tab"];
 
+/** Where a scene's toolbar sits: over the picture, or in a strip above or below it. */
+export type ToolbarPlace = "over" | "above" | "below";
+
+const TOOLBAR_PLACES: ToolbarPlace[] = ["over", "above", "below"];
+
 export const DATA_VERSION = 1;
 
 export interface LandmarksData {
 	dataVersion: number;
 	editorMode: EditorMode;
+	toolbar: ToolbarPlace;
 }
 
 export function defaultData(): LandmarksData {
-	return { dataVersion: DATA_VERSION, editorMode: "modal" };
+	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over" };
 }
 
 /** Saved settings as this version reads them: anything missing or unknown gets its default. */
@@ -27,5 +33,6 @@ export function migrateData(saved: unknown): LandmarksData {
 	if (typeof saved !== "object" || saved === null) return data;
 	const record = saved as Record<string, unknown>;
 	if (EDITOR_MODES.includes(record.editorMode as EditorMode)) data.editorMode = record.editorMode as EditorMode;
+	if (TOOLBAR_PLACES.includes(record.toolbar as ToolbarPlace)) data.toolbar = record.toolbar as ToolbarPlace;
 	return data;
 }

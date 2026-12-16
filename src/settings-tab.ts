@@ -1,6 +1,6 @@
 import { App, Plugin, PluginSettingTab, SettingDefinitionItem } from "obsidian";
 import { SampleInstaller, SamplesModal } from "./samples-modal";
-import { EditorMode, LandmarksData } from "./settings";
+import { EditorMode, LandmarksData, ToolbarPlace } from "./settings";
 
 export type SettingsHost = Plugin &
 	SampleInstaller & {
@@ -24,16 +24,41 @@ export class LandmarksSettingTab extends PluginSettingTab {
 
 	getControlValue(key: string): unknown {
 		if (key === "editorMode") return this.plugin.data.editorMode;
+		if (key === "toolbar") return this.plugin.data.toolbar;
 		return undefined;
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
 		if (key === "editorMode") this.plugin.data.editorMode = value as EditorMode;
+		if (key === "toolbar") this.plugin.data.toolbar = value as ToolbarPlace;
 		await this.plugin.save();
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
 		return [
+			{
+				type: "group",
+				heading: "Viewing",
+				cls: "lm-settings-card",
+				items: [
+					{
+						name: "Toolbar",
+						desc:
+							"Where a scene's zoom buttons sit: over the picture, taking no room, or in a " +
+							"strip of their own above or below it, so they never cover the picture. The " +
+							"strip also shows the pointer's position.",
+						control: {
+							type: "dropdown",
+							key: "toolbar",
+							options: {
+								over: "Over the picture",
+								above: "In a strip above it",
+								below: "In a strip below it",
+							},
+						},
+					},
+				],
+			},
 			{
 				type: "group",
 				heading: "Editor",

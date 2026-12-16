@@ -14,6 +14,7 @@
 
 import { App, Component, Keymap, setIcon } from "obsidian";
 import { Point, Scene, Size } from "../scene/types";
+import { ToolbarPlace } from "../settings";
 import { landmarkName } from "../editor/draft";
 import {
 	Camera,
@@ -34,6 +35,18 @@ import { findPicture } from "./picture";
 
 /** How tall a scene shows in a note unless its block says. */
 export const DEFAULT_HEIGHT = 480;
+
+/** Where every viewer's toolbar sits: the setting, shared by all of them. */
+let toolbarPlace: ToolbarPlace = "over";
+/** The viewers on screen, so a change of the setting moves their toolbars at once. */
+const liveViewers = new Set<SceneViewer>();
+
+/** Sets where toolbars sit, and moves the toolbars of the viewers already showing. */
+export function setToolbarPlace(place: ToolbarPlace): void {
+	if (place === toolbarPlace) return;
+	toolbarPlace = place;
+	for (const viewer of liveViewers) viewer.placeToolbar();
+}
 
 /** One step of the zoom buttons and keys. */
 const STEP = 1.25;
@@ -88,6 +101,11 @@ export interface ViewerOptions {
 
 export class SceneViewer extends Component {
 	private rootEl!: HTMLElement;
+	/** The picture's area: the viewport, and over it the popup, and the toolbar when it's over the picture. */
+	private areaEl!: HTMLElement;
+	private toolbarEl!: HTMLElement;
+	/** The strip above or below the picture, when the toolbar is in one. */
+	private stripEl: HTMLElement | null = null;
 	private viewportEl!: HTMLElement;
 	private stageEl!: HTMLElement;
 	private marksEl!: HTMLElement;
@@ -126,14 +144,18 @@ export class SceneViewer extends Component {
 		root.toggleClass("lm-viewer-tab", inTab);
 		if (!inTab) root.setCssProps({ "--lm-viewer-height": `${scene.height ?? DEFAULT_HEIGHT}px` });
 
-		this.viewportEl = root.createDiv({
+		this.areaEl = root.createDiv({ cls: "lm-area" });
+		this.viewportEl = this.areaEl.createDiv({
 			cls: "lm-viewport",
 			attr: { tabindex: "0", role: "img", "aria-label": `Scene: ${scene.picture}` },
 		});
 		this.stageEl = this.viewportEl.createDiv({ cls: "lm-stage" });
-		this.drawToolbar(root);
+		this.drawToolbar(this.areaEl);
 		root.toggleClass("lm-viewer-editing", this.options.editing !== undefined);
-		this.readoutEl = root.createDiv({ cls: "lm-readout", attr: { "aria-hidden": "true" } });
+		this.readoutEl = this.areaEl.createDiv({ cls: "lm-readout", attr: { "aria-hidden": "true" } });
+		this.placeToolbar();
+		liveViewers.add(this);
+		this.register(() => liveViewers.delete(this));
 		this.noticeEl = this.containerEl.createDiv({ cls: "lm-viewer-notice" });
 
 		const file = findPicture(this.options.app, scene.picture, this.options.sourcePath);
@@ -158,8 +180,28 @@ export class SceneViewer extends Component {
 		this.listen();
 	}
 
-	private drawToolbar(root: HTMLElement): void {
-		const bar = root.createDiv({ cls: "lm-toolbar" });
+	/**
+	 * Puts the toolbar where the setting says: over the picture, or in a strip above or
+	 * below it. The pointer's position goes with it into the strip.
+	 */
+	placeToolbar(): void {
+		if (!this.rootEl) return;
+		const over = toolbarPlace === "over";
+		this.rootEl.toggleClass("lm-has-strip", !over);
+		if (over) {
+			this.areaEl.append(this.toolbarEl, this.readoutEl);
+			this.stripEl?.remove();
+			this.stripEl = null;
+		} else {
+			this.stripEl ??= this.rootEl.createDiv({ cls: "lm-strip" });
+			this.stripEl.append(this.readoutEl, this.toolbarEl);
+			if (toolbarPlace === "above") this.rootEl.prepend(this.stripEl);
+			else this.rootEl.append(this.stripEl);
+		}
+	}
+
+	private drawToolbar(parent: HTMLElement): void {
+		const bar = (this.toolbarEl = parent.createDiv({ cls: "lm-toolbar" }));
 		const button = (icon: string, label: string, action: () => void): HTMLElement => {
 			const el = bar.createEl("button", { cls: "lm-tool clickable-icon", attr: { "aria-label": label } });
 			setIcon(el, icon);
@@ -243,7 +285,7 @@ export class SceneViewer extends Component {
 		if (!landmark || landmark.shape.kind !== "point") return;
 		this.closePopup();
 		this.popupIndex = index;
-		const popup = (this.popupEl = this.rootEl.createDiv({ cls: "lm-popup", attr: { role: "dialog", "aria-label": landmarkName(landmark) } }));
+		const popup = (this.popupEl = this.areaEl.createDiv({ cls: "lm-popup", attr: { role: "dialog", "aria-label": landmarkName(landmark) } }));
 		const head = popup.createDiv({ cls: "lm-popup-head" });
 		head.createDiv({ cls: "lm-popup-title", text: landmarkName(landmark) });
 		const close = head.createEl("button", { cls: "lm-popup-close clickable-icon", attr: { "aria-label": "Close" } });

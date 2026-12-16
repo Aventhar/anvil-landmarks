@@ -24,7 +24,7 @@ import { findSceneFences } from "./src/scene/fences";
 import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
 import { Problem } from "./src/scene/types";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
-import { SceneViewer } from "./src/view/viewer";
+import { SceneViewer, setToolbarPlace } from "./src/view/viewer";
 import { LandmarksSettingTab } from "./src/settings-tab";
 
 /**
@@ -44,6 +44,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		this.data = migrateData(await this.loadData());
+		setToolbarPlace(this.data.toolbar);
 		// Editing is desktop first: on mobile, scenes are for viewing.
 		const canEdit = !Platform.isMobile;
 		const edit = canEdit ? (file: TFile, index: number) => void this.editScene({ file, index }) : undefined;
@@ -101,10 +102,12 @@ export default class AnvilLandmarksPlugin extends Plugin {
 
 	async onExternalSettingsChange(): Promise<void> {
 		this.data = migrateData(await this.loadData());
+		setToolbarPlace(this.data.toolbar);
 		if (this.settingTab.containerEl.isShown()) this.settingTab.update();
 	}
 
 	async save(): Promise<void> {
+		setToolbarPlace(this.data.toolbar);
 		await this.saveData(this.data);
 	}
 

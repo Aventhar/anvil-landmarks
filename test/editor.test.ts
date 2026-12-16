@@ -168,7 +168,9 @@ describe("finding the block again to save", () => {
 
 describe("settings", () => {
 	it("reads saved settings, with defaults for anything missing or wrong", () => {
-		expect(migrateData(null)).toEqual({ dataVersion: 1, editorMode: "modal" });
+		expect(migrateData(null)).toEqual({ dataVersion: 1, editorMode: "modal", toolbar: "over" });
+		expect(migrateData({ toolbar: "below" }).toolbar).toBe("below");
+		expect(migrateData({ toolbar: "sideways" }).toolbar).toBe("over");
 		expect(migrateData({ editorMode: "window" }).editorMode).toBe("window");
 		expect(migrateData({ editorMode: "popup" }).editorMode).toBe("modal");
 	});

@@ -346,7 +346,10 @@ Tools: freehand, line and path, rectangle, ellipse, polygon, arrow, text, and er
 
 ## Viewing
 
-- Zoom with the wheel, trackpad or pinch. Pan by dragging. Fit, 100% and zoom-to-
+- Zoom with the wheel, trackpad or pinch. Pan by dragging; panning stops at the
+  picture's edges, and a picture smaller than the view stays wholly inside it. The
+  toolbar sits over the picture or in a strip above or below it (a setting, applied
+  to every scene on screen at once). Fit, 100% and zoom-to-
   landmark commands. Keyboard: arrows pan, `+` and `-` zoom, Tab moves between landmarks.
 - **In a note**, the scene shows at a set height, which can be changed. **In its own
   tab**, view type `anvil-landmarks-scene`, it fills the pane for editing.

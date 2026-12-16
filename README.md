@@ -9,7 +9,9 @@ Anvil suite for Obsidian.
 from `Aventhar/anvil-landmarks`. Built so far:
 
 - **Viewing**: a scene in a note, or in a tab of its own, with zoom, pan and the
-  pointer's position in picture pixels. Touch zoom and pan on mobile.
+  pointer's position in picture pixels. Touch zoom and pan on mobile. Panning stops
+  at the picture's edges. The toolbar sits over the picture, or in a strip above or
+  below it (Settings → **Toolbar**).
 - **Landmarks** marked on the picture with an icon and a label, the same size at any
   zoom. Icons can be one of Obsidian's (`lucide:anchor`), an emoji, or your own
   picture (`image:Icons/tower.png`: SVG, PNG, JPEG, GIF, WebP, AVIF or BMP). Click or
