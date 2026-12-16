@@ -128,3 +128,31 @@ export function shapesSvg(parent: HTMLElement): SVGSVGElement {
 	parent.appendChild(svg);
 	return svg;
 }
+
+/** A circle on the picture, for measuring a radius: its outline, and the line from its centre. */
+export function drawCircle(svg: SVGSVGElement, centre: Point, edge: Point): SVGGElement {
+	const doc = svg.ownerDocument;
+	const group = doc.createElementNS(SVG, "g");
+	group.setAttribute("class", "lm-shape is-area is-circle");
+	const circle = doc.createElementNS(SVG, "circle");
+	circle.setAttribute("class", "lm-shape-line");
+	circle.setAttribute("vector-effect", "non-scaling-stroke");
+	circle.setAttribute("cx", String(centre.x));
+	circle.setAttribute("cy", String(centre.y));
+	circle.setAttribute("r", String(Math.hypot(edge.x - centre.x, edge.y - centre.y)));
+	const line = doc.createElementNS(SVG, "polyline");
+	line.setAttribute("class", "lm-shape-line is-radius");
+	line.setAttribute("vector-effect", "non-scaling-stroke");
+	line.setAttribute("points", pointsAttr([centre, edge]));
+	group.append(circle, line);
+	svg.appendChild(group);
+	return group;
+}
+
+/** A figure written on the picture beside what's measured, the same size at any zoom. */
+export function drawFigure(parent: HTMLElement, at: Point, text: string): HTMLElement {
+	const el = parent.createDiv({ cls: "lm-figure", attr: { "aria-hidden": "true" } });
+	el.createSpan({ text });
+	placeMark(el, at);
+	return el;
+}

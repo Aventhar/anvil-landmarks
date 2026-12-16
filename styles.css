@@ -719,6 +719,122 @@ body {
 	font-variant-numeric: tabular-nums;
 }
 
+/* A toolbar button whose mode is on, such as Measure. */
+.anvil-landmarks .lm-tool.is-active {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+/* Measuring: a crosshair over everything, landmarks included. */
+.anvil-landmarks .lm-viewport.is-measuring,
+.anvil-landmarks .lm-viewport.is-measuring .lm-shape,
+.anvil-landmarks .lm-viewport.is-measuring .lm-mark {
+	cursor: crosshair;
+}
+
+/* A figure on the picture beside what's measured, the same size at any zoom. */
+.anvil-landmarks .lm-figure {
+	position: absolute;
+	left: var(--lm-mark-x, 0);
+	top: var(--lm-mark-y, 0);
+	width: 0;
+	height: 0;
+	transform: scale(calc(1 / var(--lm-zoom, 1)));
+	transform-origin: 0 0;
+	z-index: 3;
+	pointer-events: none;
+}
+
+.anvil-landmarks .lm-figure > span {
+	position: absolute;
+	left: 10px;
+	top: 10px;
+	padding: 0 var(--anvil-space-2);
+	border-radius: var(--anvil-radius-s);
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+	font-size: var(--anvil-text-small);
+	font-variant-numeric: tabular-nums;
+	line-height: 1.5;
+	white-space: nowrap;
+	box-shadow: var(--shadow-s);
+}
+
+.anvil-landmarks .lm-figure.is-done > span {
+	font-weight: var(--font-semibold);
+}
+
+/* The calibration line, shown in the editor to check it: its length at its middle. */
+.anvil-landmarks .lm-trace .lm-shape.is-calibration .lm-shape-line {
+	stroke: var(--text-accent);
+	stroke-dasharray: 2 4;
+}
+
+.anvil-landmarks .lm-figure.is-calibration > span {
+	left: 0;
+	top: 0;
+	color: var(--text-accent);
+	transform: translate(-50%, -150%);
+}
+
+.anvil-landmarks .lm-shape.is-circle .lm-shape-line.is-radius {
+	fill: none;
+}
+
+/* What was last measured: its figures, a unit to show them in, Copy and Clear. Top left. */
+.anvil-landmarks .lm-measure {
+	position: absolute;
+	top: var(--anvil-space-4);
+	left: var(--anvil-space-4);
+	z-index: 4;
+	display: flex;
+	flex-direction: column;
+	gap: var(--anvil-space-2);
+	max-width: min(20em, 60%);
+	padding: var(--anvil-space-3);
+	border-radius: var(--anvil-radius-m);
+	background-color: var(--background-primary);
+	box-shadow: var(--shadow-s);
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-landmarks .lm-measure-row {
+	display: flex;
+	gap: var(--anvil-space-3);
+	justify-content: space-between;
+}
+
+.anvil-landmarks .lm-measure-label {
+	color: var(--text-muted);
+}
+
+.anvil-landmarks .lm-measure-value {
+	font-variant-numeric: tabular-nums;
+	font-weight: var(--font-semibold);
+}
+
+.anvil-landmarks .lm-measure-note {
+	color: var(--text-muted);
+}
+
+.anvil-landmarks .lm-measure-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--anvil-space-1);
+}
+
+.anvil-landmarks .lm-measure-unit {
+	flex: 1;
+	min-width: 0;
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-landmarks .lm-popup-figures {
+	color: var(--text-muted);
+	font-size: var(--anvil-text-small);
+	font-variant-numeric: tabular-nums;
+}
+
 /* The pointer's position, in picture pixels. */
 .anvil-landmarks .lm-readout {
 	padding: 0 var(--anvil-space-3);
@@ -767,6 +883,18 @@ body {
 /* A setting that can't be used now, such as following Anvil-Tools while it's off. */
 .lm-setting-unavailable .setting-item-name {
 	color: var(--text-faint);
+}
+
+/* One of your units that can't be worked out: what's wrong is in its description. */
+.lm-setting-problem .setting-item-description {
+	color: var(--text-error);
+}
+
+/* Why a unit can't be added as it stands. */
+.lm-unit-problem {
+	min-height: 1.5em;
+	color: var(--text-error);
+	font-size: var(--anvil-text-small);
 }
 
 /* Settings: each group a bordered card, as in every Anvil plugin's settings. */

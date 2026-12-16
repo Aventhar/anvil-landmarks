@@ -34,9 +34,15 @@ from `Aventhar/anvil-landmarks`. Built so far:
   handles to drag its points, add more, or Alt-click one away. Note
   landmarks move and change the same way, written to their properties on Save, and
   **Make it a note** turns a block landmark into a note of its own.
+- **Measuring**: the toolbar's ruler measures a line, a path, an area or a radius,
+  in the scene's units, shown in another on the spot. Path and area landmarks show
+  their length, area and perimeter. A scene gets its scale by **calibrating**: in the
+  editor, draw a line along something you know and type its length (`25 m`). Units:
+  mm to nautical miles built in, and your own in Settings (a league of 3 mi, or a
+  unit of its own for an invented world).
 - **Sample scenes**, from Settings.
 
-Not yet: layers aren't shown over the picture, and nothing is measured yet. The plan, step by step, is in
+Not yet: layers aren't shown over the picture, and there's no travel time yet. The plan, step by step, is in
 [DESIGN.md](DESIGN.md).
 
 ## Samples

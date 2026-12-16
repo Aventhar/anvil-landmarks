@@ -27,6 +27,7 @@ import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
 import { Problem } from "./src/scene/types";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
 import { SceneViewer, setToolbarPlace } from "./src/view/viewer";
+import { setMeasuring } from "./src/measure/current";
 import { NoteLandmarkIndex } from "./src/view/note-index";
 import { writeNotes } from "./src/editor/save-notes";
 import { sameNotes, sameScene } from "./src/editor/draft";
@@ -58,6 +59,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	async onload(): Promise<void> {
 		this.data = migrateData(await this.loadData());
 		setToolbarPlace(this.data.toolbar);
+		setMeasuring(this.data.units, this.data.decimals);
 		// Editing is desktop first: on mobile, scenes are for viewing.
 		const canEdit = !Platform.isMobile;
 		const edit = canEdit ? (file: TFile, index: number) => void this.editScene({ file, index }) : undefined;
@@ -128,11 +130,13 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	async onExternalSettingsChange(): Promise<void> {
 		this.data = migrateData(await this.loadData());
 		setToolbarPlace(this.data.toolbar);
+		setMeasuring(this.data.units, this.data.decimals);
 		if (this.settingTab?.containerEl.isShown()) this.settingTab.update();
 	}
 
 	async save(): Promise<void> {
 		setToolbarPlace(this.data.toolbar);
+		setMeasuring(this.data.units, this.data.decimals);
 		await this.saveData(this.data);
 	}
 

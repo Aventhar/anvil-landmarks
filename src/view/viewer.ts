@@ -15,8 +15,10 @@
  * click.
  */
 
-import { App, Component, Keymap, MarkdownRenderer, TFile, setIcon } from "obsidian";
-import { LandmarkShape, Point, Scene, Size } from "../scene/types";
+import { App, Component, Keymap, MarkdownRenderer, Menu, TFile, setIcon } from "obsidian";
+import { Calibration, LandmarkShape, Point, Scene, Size } from "../scene/types";
+import { measuring, onMeasuringChange } from "../measure/current";
+import { MeasureKind, figures, figuresText, lengthText, sceneRuler } from "../measure/measure";
 import { ToolbarPlace } from "../settings";
 import { landmarkName } from "../editor/draft";
 import {
@@ -44,8 +46,8 @@ import {
 	sameRef,
 	shownLandmarks,
 } from "./landmarks";
-import { drawMark, drawShape, placeMark, reshapeShape, shapesSvg } from "./marks";
-import { MIN_POINTS, anchorOf, bounds, midpoints, translated, withPoint, withPointAdded, withPointRemoved } from "./shapes";
+import { drawCircle, drawFigure, drawMark, drawShape, placeMark, reshapeShape, shapesSvg } from "./marks";
+import { MIN_POINTS, anchorOf, bounds, midpoints, midway, pathLength, translated, withPoint, withPointAdded, withPointRemoved } from "./shapes";
 import { findPicture } from "./picture";
 
 /** How tall a scene shows in a note unless its block says. */
@@ -106,12 +108,27 @@ interface Press {
 	shape: LandmarkShape | null;
 }
 
-/** An area or path being traced: its points so far, and where the pointer is. */
+/**
+ * Something being traced, point by point: an area or path to add in the editor, a
+ * measurement, or the line a scene is calibrated from. Its points so far, and where
+ * the pointer is.
+ */
 interface Tracing {
-	kind: "area" | "path";
+	kind: MeasureKind;
+	purpose: "add" | "measure" | "calibrate";
 	points: Point[];
 	pointer: Point | null;
 }
+
+/** The fewest points each kind of tracing takes; a ruler and a radius take exactly two. */
+const TRACE_POINTS: Record<MeasureKind, number> = { area: MIN_POINTS.area, path: MIN_POINTS.path, ruler: 2, radius: 2 };
+
+const MEASURES: Array<{ kind: MeasureKind; icon: string; title: string }> = [
+	{ kind: "ruler", icon: "ruler", title: "A straight line" },
+	{ kind: "path", icon: "spline", title: "A path, point by point" },
+	{ kind: "area", icon: "pentagon", title: "An area" },
+	{ kind: "radius", icon: "circle-dot", title: "A radius, from a centre" },
+];
 
 export interface ViewerOptions {
 	app: App;
@@ -149,6 +166,20 @@ export class SceneViewer extends Component {
 	private traceSvg!: SVGSVGElement;
 	private traceEl!: HTMLElement;
 	private tracing: Tracing | null = null;
+	/** What clicking measures, while measuring; null when it doesn't. */
+	private measureKind: MeasureKind | null = null;
+	/** The last thing measured, shown until it's cleared or the next is begun. */
+	private measured: { kind: MeasureKind; points: Point[] } | null = null;
+	/** The unit measurements are shown in here, picked on the spot, or "" for the scene's. */
+	private measureUnit = "";
+	private measureButton: HTMLElement | null = null;
+	private measurePanelEl: HTMLElement | null = null;
+	/** The line the scene was calibrated from, shown in the editor to check it. */
+	private calibration: Calibration | null = null;
+	/** Called with the line drawn to calibrate from, while calibrating. */
+	private calibrated: ((from: Point, to: Point) => void) | null = null;
+	/** Called when calibrating stops without a line. */
+	private calibrationStopped: (() => void) | null = null;
 	/** The landmark lit up as pointed at or focused, by key. */
 	private litKey: string | null = null;
 	private popupEl: HTMLElement | null = null;
@@ -219,6 +250,7 @@ export class SceneViewer extends Component {
 		this.traceSvg.addClass("lm-trace");
 		this.traceEl = this.stageEl.createDiv({ cls: "lm-marks lm-trace-points" });
 		this.drawMarks();
+		this.register(onMeasuringChange(() => this.measuringChanged()));
 		img.addEventListener("load", () => this.pictureLoaded(img));
 		img.addEventListener("error", () => {
 			root.remove();
@@ -261,6 +293,7 @@ export class SceneViewer extends Component {
 		this.zoomEl.addEventListener("click", () => this.zoomTo(1));
 		button("zoom-in", "Zoom in", () => this.zoomBy(STEP));
 		button("maximize", "Fit the whole picture", () => this.fitPicture());
+		this.measureButton = button("ruler", "Measure", () => this.measureMenu());
 		if (this.options.edit) button("pencil", "Edit scene", this.options.edit);
 		if (this.options.openInTab) button("external-link", "Open in its own tab", this.options.openInTab);
 	}
@@ -305,7 +338,84 @@ export class SceneViewer extends Component {
 	/** Shows a crosshair while clicking adds a landmark, and drops a tracing for another tool. */
 	setTool(tool: CanvasTool): void {
 		this.viewportEl?.toggleClass("is-adding", tool !== "select");
-		if (this.tracing && this.tracing.kind !== tool) this.stopTracing();
+		if (this.tracing?.purpose === "add" && this.tracing.kind !== tool) this.stopTracing();
+	}
+
+	/** The menu of things to measure, and a way to stop. */
+	private measureMenu(): void {
+		const menu = new Menu();
+		for (const { kind, icon, title } of MEASURES) {
+			menu.addItem((item) =>
+				item
+					.setTitle(title)
+					.setIcon(icon)
+					.setChecked(this.measureKind === kind)
+					.onClick(() => this.startMeasuring(kind))
+			);
+		}
+		if (this.measureKind || this.measured) {
+			menu.addSeparator();
+			menu.addItem((item) => item.setTitle("Stop measuring").setIcon("x").onClick(() => this.stopMeasuring()));
+		}
+		const box = this.measureButton?.getBoundingClientRect();
+		if (box) menu.showAtPosition({ x: box.left, y: box.bottom }, this.rootEl.doc);
+		else menu.showAtMouseEvent(new MouseEvent("click"));
+	}
+
+	/** Clicks measure from now on: a line, a path, an area or a radius. */
+	startMeasuring(kind: MeasureKind): void {
+		this.measureKind = kind;
+		if (this.tracing && this.tracing.purpose !== "add") this.stopTracing();
+		this.measured = null;
+		this.measureButton?.addClass("is-active");
+		this.viewportEl.addClass("is-measuring");
+		this.drawTracing();
+		this.viewportEl.focus({ preventScroll: true });
+	}
+
+	/** Back to clicking landmarks, with what was measured cleared. */
+	stopMeasuring(): void {
+		this.measureKind = null;
+		this.measured = null;
+		if (this.tracing?.purpose === "measure") this.tracing = null;
+		this.measureButton?.removeClass("is-active");
+		this.viewportEl.removeClass("is-measuring");
+		this.drawTracing();
+	}
+
+	/**
+	 * Calibrating, in the editor: the next two clicks draw a line along something of
+	 * known length, handed back to be given its length.
+	 */
+	calibrate(done: (from: Point, to: Point) => void, stopped: () => void): void {
+		this.stopMeasuring();
+		this.calibrated = done;
+		this.calibrationStopped = stopped;
+		this.tracing = { kind: "ruler", purpose: "calibrate", points: [], pointer: null };
+		this.viewportEl.addClass("is-measuring");
+		this.drawTracing();
+		this.viewportEl.focus({ preventScroll: true });
+	}
+
+	/** Shows the line the scene was calibrated from, or none. */
+	showCalibration(calibration: Calibration | null): void {
+		this.calibration = calibration;
+		if (this.marksEl) this.drawTracing();
+	}
+
+	/** Units or decimals changed in settings: figures are written again. */
+	private measuringChanged(): void {
+		this.drawTracing();
+		const popup = this.popupRef;
+		if (popup && !this.options.editing) {
+			this.closePopup();
+			this.openPopup(popup);
+		}
+	}
+
+	/** How the scene measures here: its scale, in the unit picked, if any. */
+	private ruler(): ReturnType<typeof sceneRuler> {
+		return sceneRuler(this.options.scene, measuring().units, this.measureUnit);
 	}
 
 	private drawMarks(): void {
@@ -448,6 +558,11 @@ export class SceneViewer extends Component {
 		setIcon(close, "x");
 		close.addEventListener("click", () => this.closePopup(true));
 		if (landmark.aliases.length) popup.createDiv({ cls: "lm-popup-aliases", text: `Also known as ${landmark.aliases.join(", ")}` });
+		const { shape } = landmark;
+		if (shape.kind !== "point") {
+			const list = figures(shape.kind, shape.points, this.ruler(), measuring().decimals);
+			popup.createDiv({ cls: "lm-popup-figures", text: figuresText(shape.kind === "path" ? list.slice(0, 1) : list) });
+		}
 		const note = ref.kind === "note" ? this.options.app.vault.getFileByPath(landmark.link) : null;
 		const target = note ? null : linkTarget(landmark.link);
 		if (note) {
@@ -516,9 +631,14 @@ export class SceneViewer extends Component {
 	/** A click (a press that didn't move) on a landmark, or on the picture. */
 	private clicked(ref: LandmarkRef | null, point: Point): void {
 		const { editing } = this.options;
+		const measure = this.tracing && this.tracing.purpose !== "add" ? this.tracing : null;
+		if (measure || this.measureKind) {
+			this.traceAt(measure?.kind ?? this.measureKind ?? "ruler", point, measure?.purpose ?? "measure");
+			return;
+		}
 		if (editing) {
 			const tool = editing.tool();
-			if (tool === "area" || tool === "path") this.traceAt(tool, point);
+			if (tool === "area" || tool === "path") this.traceAt(tool, point, "add");
 			else if (ref) editing.select(ref);
 			else if (tool === "point" && this.picture) {
 				const at = toPicture(this.camera, point);
@@ -547,7 +667,7 @@ export class SceneViewer extends Component {
 		const editing = this.options.editing;
 		if (!editing || !ref || !this.movable(ref)) return false;
 		const tool = editing.tool();
-		if (tool === "area" || tool === "path") return false;
+		if (tool === "area" || tool === "path" || this.measureKind || this.tracing) return false;
 		if (part.kind !== "whole" || this.landmark(ref)?.shape.kind === "point") return true;
 		return sameRef(ref, this.options.selected);
 	}
@@ -566,13 +686,18 @@ export class SceneViewer extends Component {
 		return translated(shape, to.x - from.x, to.y - from.y, this.picture);
 	}
 
-	/** A click while tracing: the first point, the next, or the first again to close an area. */
-	private traceAt(kind: "area" | "path", point: Point): void {
+	/**
+	 * A click while tracing: the first point, the next, or the first again to close an
+	 * area. A ruler, a radius and a calibration line finish at their second point.
+	 */
+	private traceAt(kind: MeasureKind, point: Point, purpose: Tracing["purpose"]): void {
 		if (!this.picture) return;
 		const at = toPicture(this.camera, point);
 		if (at.x < 0 || at.y < 0 || at.x > this.picture.width || at.y > this.picture.height) return;
 		const here = onPicture(at, this.picture);
-		const tracing = (this.tracing ??= { kind, points: [], pointer: null });
+		if (this.tracing && (this.tracing.kind !== kind || this.tracing.purpose !== purpose)) this.tracing = null;
+		if (!this.tracing && purpose === "measure") this.measured = null;
+		const tracing = (this.tracing ??= { kind, purpose, points: [], pointer: null });
 		const near = (p: Point, distance: number): boolean => {
 			const screen = toScreen(this.camera, p);
 			return Math.hypot(screen.x - point.x, screen.y - point.y) <= distance;
@@ -582,35 +707,64 @@ export class SceneViewer extends Component {
 		// The second click of a double-click lands on the point the first one put down.
 		if (points.length && near(points[points.length - 1], DRAG_START)) return;
 		points.push(here);
+		if ((kind === "ruler" || kind === "radius") && points.length === 2) return this.finishTracing();
 		this.drawTracing();
 	}
 
-	/** Adds what's been traced, if it has enough points: an area three, a path two. */
+	/** Finishes what's being traced, if it has enough points: adds it, keeps the measurement, or calibrates from it. */
 	private finishTracing(): void {
 		const tracing = this.tracing;
-		if (!tracing || tracing.points.length < MIN_POINTS[tracing.kind]) return;
-		this.stopTracing();
+		if (!tracing || tracing.points.length < TRACE_POINTS[tracing.kind]) return;
+		this.tracing = null;
 		this.addedAt = Date.now();
-		this.options.editing?.add({ kind: tracing.kind, points: tracing.points });
+		const { kind, points, purpose } = tracing;
+		if (purpose === "measure") {
+			this.measured = { kind, points };
+		} else if (purpose === "calibrate") {
+			const done = this.calibrated;
+			this.calibrated = null;
+			this.calibrationStopped = null;
+			this.viewportEl.removeClass("is-measuring");
+			done?.(points[0], points[1]);
+		} else if (kind === "area" || kind === "path") {
+			this.options.editing?.add({ kind, points });
+		}
+		this.drawTracing();
 	}
 
 	private stopTracing(): void {
+		if (this.tracing?.purpose === "calibrate") {
+			this.calibrated = null;
+			this.viewportEl.removeClass("is-measuring");
+			this.calibrationStopped?.();
+			this.calibrationStopped = null;
+		}
 		this.tracing = null;
 		this.drawTracing();
 	}
 
-	/** What's been traced so far, with a line on to the pointer. */
+	/**
+	 * What's being traced, with a line on to the pointer and its figures beside it; what
+	 * was last measured, with its panel; and, in the editor, the calibration line.
+	 */
 	private drawTracing(): void {
 		if (!this.traceSvg) return;
 		this.traceSvg.empty();
 		this.traceEl.empty();
 		const tracing = this.tracing;
 		this.viewportEl.toggleClass("is-tracing", tracing !== null);
+		const { decimals } = measuring();
+		const ruler = this.ruler();
+		if (this.calibration && this.options.editing) {
+			const { from, to, amount, unit } = this.calibration;
+			drawShape(this.traceSvg, { kind: "path", points: [from, to] }, "")?.classList.add("is-calibration");
+			drawFigure(this.traceEl, midway([from, to]), `${amount} ${unit}`).addClass("is-calibration");
+		}
+		if (this.measured) this.drawMeasure(this.measured.kind, this.measured.points, ruler, decimals, true);
+		this.drawMeasurePanel();
 		if (!tracing || !tracing.points.length) return;
 		const points = tracing.pointer ? [...tracing.points, tracing.pointer] : tracing.points;
-		const shape: LandmarkShape =
-			tracing.kind === "area" && points.length >= MIN_POINTS.area ? { kind: "area", points } : { kind: "path", points };
-		if (points.length >= 2) drawShape(this.traceSvg, shape, "")?.classList.add("is-traced");
+		this.drawMeasure(tracing.kind, points, ruler, decimals, false);
 		const closes = tracing.kind === "area" && tracing.points.length >= MIN_POINTS.area;
 		tracing.points.forEach((at, index) => {
 			const handle = this.traceEl.createDiv({ cls: "lm-handle is-traced", attr: { "aria-hidden": "true" } });
@@ -619,10 +773,84 @@ export class SceneViewer extends Component {
 		});
 	}
 
+	/** A measurement's line, outline or circle, and its figures at its end. */
+	private drawMeasure(kind: MeasureKind, points: Point[], ruler: ReturnType<typeof sceneRuler>, decimals: ReturnType<typeof measuring>["decimals"], done: boolean): void {
+		if (points.length < 2) return;
+		if (kind === "radius") drawCircle(this.traceSvg, points[0], points[1]).classList.add("is-traced");
+		else {
+			const shape: LandmarkShape = kind === "area" && points.length >= MIN_POINTS.area ? { kind: "area", points } : { kind: "path", points };
+			drawShape(this.traceSvg, shape, "")?.classList.add("is-traced");
+		}
+		const shown = kind === "area" && points.length < MIN_POINTS.area ? "ruler" : kind;
+		const text =
+			kind === "path" && !done && points.length > 2
+				? `${lengthText(pathLength(points.slice(-2)), ruler, decimals)} · ${figures("path", points, ruler, decimals)[0].value} in all`
+				: figures(shown, points, ruler, decimals)[0].value;
+		drawFigure(this.traceEl, points[points.length - 1], text).toggleClass("is-done", done);
+	}
+
+	/** The panel for what was last measured: its figures, a unit to show them in, Copy and Clear. */
+	private drawMeasurePanel(): void {
+		const measured = this.measured;
+		if (!measured) {
+			this.measurePanelEl?.remove();
+			this.measurePanelEl = null;
+			return;
+		}
+		const ruler = this.ruler();
+		const list = figures(measured.kind, measured.points, ruler, measuring().decimals);
+		const panel = (this.measurePanelEl ??= this.areaEl.createDiv({ cls: "lm-measure", attr: { role: "status" } }));
+		panel.empty();
+		const rows = panel.createDiv({ cls: "lm-measure-figures" });
+		for (const { label, value } of list) {
+			const row = rows.createDiv({ cls: "lm-measure-row" });
+			row.createSpan({ cls: "lm-measure-label", text: label });
+			row.createSpan({ cls: "lm-measure-value", text: value });
+		}
+		if (ruler.note) panel.createDiv({ cls: "lm-measure-note", text: ruler.note });
+		const actions = panel.createDiv({ cls: "lm-measure-actions" });
+		const family = ruler.unit ? measuring().units.family(ruler.unit) : [];
+		if (family.length > 1) {
+			const select = actions.createEl("select", { cls: "dropdown lm-measure-unit", attr: { "aria-label": "Show in" } });
+			for (const unit of family) {
+				const text = unit.def.symbol || unit.def.name;
+				select.createEl("option", { text: unit.def.symbol ? `${unit.def.symbol} (${unit.def.name})` : unit.def.name, value: text });
+			}
+			select.value = ruler.unit?.def.symbol || ruler.unit?.def.name || "";
+			select.addEventListener("change", () => {
+				this.measureUnit = select.value;
+				this.drawTracing();
+			});
+		}
+		const button = (icon: string, label: string, action: () => void): void => {
+			const el = actions.createEl("button", { cls: "clickable-icon", attr: { "aria-label": label } });
+			setIcon(el, icon);
+			el.addEventListener("click", action);
+		};
+		button("copy", "Copy the figures", () => {
+			void navigator.clipboard.writeText(figuresText(list));
+		});
+		button("x", "Clear", () => {
+			this.measured = null;
+			this.drawTracing();
+		});
+	}
+
 	/** Keys while tracing: Enter finishes, Esc stops, Backspace takes back the last point. True when used. */
 	private tracingKey(event: KeyboardEvent): boolean {
 		const tracing = this.tracing;
-		if (!tracing || event.ctrlKey || event.metaKey || event.altKey) return false;
+		if (event.ctrlKey || event.metaKey || event.altKey) return false;
+		if (!tracing) {
+			// Esc clears what was measured, then stops measuring.
+			if (event.key !== "Escape" || (!this.measured && !this.measureKind)) return false;
+			if (this.measured) {
+				this.measured = null;
+				this.drawTracing();
+			} else this.stopMeasuring();
+			event.preventDefault();
+			event.stopPropagation();
+			return true;
+		}
 		if (event.key === "Enter") this.finishTracing();
 		else if (event.key === "Escape") this.stopTracing();
 		else if (event.key === "Backspace" || event.key === "Delete") {
@@ -787,7 +1015,7 @@ export class SceneViewer extends Component {
 
 		// Pointing at a landmark, or focusing it, lights up its mark and its shape together.
 		this.registerDomEvent(viewport, "pointerover", (event: PointerEvent) => {
-			if (!this.press?.moved) this.light(this.tracing ? null : (this.keyOf(event.target) ?? null));
+			if (!this.press?.moved) this.light(this.tracing || this.measureKind ? null : (this.keyOf(event.target) ?? null));
 		});
 		this.registerDomEvent(viewport, "focusin", (event: FocusEvent) => this.light(this.keyOf(event.target) ?? null));
 

@@ -13,9 +13,12 @@
 import { App, ButtonComponent, Component, Notice, Platform, Setting, TFile, setIcon } from "obsidian";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
-import { BlockLandmark, LandmarkShape, Problem, Scene } from "../scene/types";
-import { iconText } from "../scene/write";
-import { readIcon } from "../scene/values";
+import { BlockLandmark, LandmarkShape, Point, Problem, Scene } from "../scene/types";
+import { measuring } from "../measure/current";
+import { figures, figuresText, sceneRuler } from "../measure/measure";
+import { askLength, scaleFrom } from "./calibrate";
+import { iconText, scaleText } from "../scene/write";
+import { readIcon, readScale } from "../scene/values";
 import { findPicture } from "../view/picture";
 import { CanvasTool, SceneViewer } from "../view/viewer";
 import { Camera } from "../view/camera";
@@ -472,7 +475,9 @@ export class SceneEditor extends Component {
 
 	/** The canvas's landmarks drawn again, as the draft has them. */
 	private showCanvasLandmarks(): void {
-		if (this.state) this.viewer?.showLandmarks(this.state.draft, this.selectedLandmark(), this.canvasNotes());
+		if (!this.state) return;
+		this.viewer?.showLandmarks(this.state.draft, this.selectedLandmark(), this.canvasNotes());
+		this.viewer?.showCalibration(this.state.selection.kind === "scene" ? this.state.draft.calibrated : null);
 	}
 
 	private selectRef(ref: LandmarkRef | null): void {
@@ -895,6 +900,8 @@ export class SceneEditor extends Component {
 			);
 		});
 
+		this.measuringFields(el);
+
 		new Setting(el)
 			.setName("Height in notes")
 			.setDesc("How tall the scene shows in a note, in pixels. Empty for 480.")
@@ -908,6 +915,94 @@ export class SceneEditor extends Component {
 					this.changed(false, false);
 				});
 			});
+	}
+
+	/** The scene's scale, set by calibrating or typed, and the unit it's measured in. */
+	private measuringFields(el: HTMLElement): void {
+		const state = this.state as EditorState;
+		const { draft } = state;
+		const { units } = measuring();
+		new Setting(el).setName("Measuring").setHeading();
+
+		const describe = (): string => {
+			const cal = draft.calibrated;
+			if (draft.scale && cal) {
+				return `Calibrated from a line ${Math.round(Math.hypot(cal.to.x - cal.from.x, cal.to.y - cal.from.y))} pixels long that is ${cal.amount} ${cal.unit}, shown dotted on the canvas.`;
+			}
+			if (draft.scale) return "How many picture pixels make how much of a unit. Calibrate to work it out from something you know.";
+			return "Without a scale, measuring is in pixels. Calibrate: draw a line along something you know the length of.";
+		};
+		const scale = new Setting(el).setName("Scale").setDesc(describe());
+		scale.addText((t) => {
+			t.setPlaceholder("70 px = 5 ft").setValue(draft.scale ? scaleText(draft.scale) : "");
+			t.onChange((value) => {
+				const text = value.trim();
+				const read = text ? readScale(text) : null;
+				t.inputEl.toggleClass("lm-invalid", read !== null && "problem" in read);
+				if (read && "problem" in read) return;
+				draft.scale = read ? read.value : null;
+				// A scale typed by hand isn't the one the line gave any more.
+				if (!draft.scale || !draft.calibrated || scaleText(scaleFrom(draft.calibrated)) !== scaleText(draft.scale)) draft.calibrated = null;
+				scale.setDesc(describe());
+				this.changed(false, false);
+			});
+		});
+		scale.addButton((b) =>
+			b.setButtonText("Calibrate…").onClick(() => {
+				this.viewer?.calibrate(
+					(from, to) => void this.calibrateFrom(from, to),
+					() => this.setTool(this.tool)
+				);
+				this.toolHintEl.setText("Click both ends of something you know the length of. Esc stops.");
+			})
+		);
+
+		const from = draft.scale ? units.find(draft.scale.unit) : null;
+		const family = from ? units.family(from) : [];
+		new Setting(el)
+			.setName("Show in")
+			.setDesc(
+				!draft.scale
+					? "Set a scale first."
+					: family.length
+						? "The unit measurements are shown in."
+						: `${draft.scale.unit} isn't a unit this vault knows, so measurements are shown in it as written. Add it in Settings to convert it.`
+			)
+			.addDropdown((d) => {
+				const options: Record<string, string> = { "": draft.scale ? `As the scale (${draft.scale.unit})` : "As the scale" };
+				for (const unit of family) {
+					if (unit === from) continue;
+					options[unit.def.symbol || unit.def.name] = unit.def.symbol ? `${unit.def.name} (${unit.def.symbol})` : unit.def.name;
+				}
+				// The scene's units, as written: the scale's own unit is "as the scale".
+				const shown = units.find(draft.units);
+				const current = !draft.units || (shown && shown === from) ? "" : draft.units;
+				if (current && !(current in options) && !family.some((u) => u === shown)) options[current] = `${current} (not available)`;
+				d.addOptions(options);
+				d.setValue(shown && shown !== from && family.includes(shown) ? shown.def.symbol || shown.def.name : current);
+				d.setDisabled(!draft.scale || !family.length);
+				d.onChange((value) => {
+					draft.units = value;
+					this.changed(true, false);
+				});
+			});
+	}
+
+	/** The line drawn to calibrate from: its real length asked, and the scale worked out. */
+	private async calibrateFrom(from: Point, to: Point): Promise<void> {
+		this.setTool(this.tool);
+		const length = await askLength(this.app, measuring().units, from, to);
+		const state = this.state;
+		if (!length || !state) return;
+		state.draft.calibrated = { from, to, amount: length.amount, unit: length.unit };
+		state.draft.scale = scaleFrom(state.draft.calibrated);
+		if (state.draft.units && state.draft.units !== length.unit) {
+			const shown = measuring().units.find(state.draft.units);
+			const now = measuring().units.find(length.unit);
+			if (!shown || !now || shown.root !== now.root) state.draft.units = "";
+		}
+		this.changed(true, false);
+		this.select({ kind: "scene" });
 	}
 
 	private layerFields(el: HTMLElement, index: number): void {
@@ -1099,12 +1194,14 @@ export class SceneEditor extends Component {
 			});
 
 		const { shape } = landmark;
+		const { units, decimals } = measuring();
+		const measured = shape.kind === "point" ? [] : figures(shape.kind, shape.points, sceneRuler(draft, units), decimals);
 		new Setting(el)
 			.setName("Place")
 			.setDesc(
 				shape.kind === "point"
 					? `A point at ${Math.round(shape.at.x)}, ${Math.round(shape.at.y)}.`
-					: `${shape.kind === "area" ? "An area" : "A path"} through ${shape.points.length} points.`
+					: `${shape.kind === "area" ? "An area" : "A path"} through ${shape.points.length} points. ${figuresText(shape.kind === "path" ? measured.slice(0, 1) : measured)}.`
 			);
 	}
 

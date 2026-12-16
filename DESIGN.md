@@ -566,6 +566,20 @@ export. An exported file can be shared on its own: everything the scene needs is
    Arrow keys nudge the whole shape. Note landmarks' areas and paths edit the same way.
    Colours per landmark wait for the Look settings.*
 7. **Calibrating, units and measuring**: ruler, path, area and radius; custom units.
+   *Built: `src/measure/units.ts` (built-in units through the metre, the user's own
+   from settings, families that convert within themselves) and `measure.ts` (a scene's
+   ruler, figures, number formatting). The scene toolbar's **Measure** button measures
+   a straight line, a path (each leg and the total while tracing), an area (area and
+   perimeter) or a radius (and the circle's area), in viewing and in the editor; a
+   panel shows the figures, switches the unit on the spot, copies them, and clears.
+   Esc clears, then stops. Path and area landmarks show their figures in their popup
+   and the editor's Place. In the editor, the scene's **Scale** is typed or
+   **Calibrated** from a line drawn along something known, kept as `calibrated:` and
+   shown dotted while the scene is selected; **Show in** picks the unit. Settings has
+   decimal places and the user's own units. A scale in a unit the vault doesn't know
+   still measures, in that unit as written, and says it can't convert. Not yet: Keep
+   (a measurement into a landmark), several rings, grid rules (step 16) and layers'
+   own scales (step 10).*
 8. **Travel time**: travel modes, custom time units, times on paths; exporting and
    importing units and modes.
 9. **Study mode**: reveal, where is it, what is it.
@@ -588,7 +602,10 @@ export. An exported file can be shared on its own: everything the scene needs is
 13. **Every icon kind**, through the glyph picker, which moved to anvil-kit in 1.2.0.
 14. **Drawing layers**, saved as SVG.
 15. **Exporting and importing scenes.**
-16. **Grid** and grid rules for measuring.
+16. **Grid** and grid rules for measuring. The grid is drawn as a vector **grid
+    layer** over the picture, made from the scene's `grid:`: square or hex, with its
+    cell size, line weight, colour and opacity set in the editor, and shown and hidden
+    like any layer.
 17. **Review status, before / after, tours.**
 18. **Canvas export.**
 19. Later: reveal, terrain costs for travel, tiling for huge pictures, import from

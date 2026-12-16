@@ -168,12 +168,27 @@ describe("finding the block again to save", () => {
 
 describe("settings", () => {
 	it("reads saved settings, with defaults for anything missing or wrong", () => {
-		expect(migrateData(null)).toEqual({ dataVersion: 1, editorMode: "modal", toolbar: "over", useToolsFolder: true, folder: "Anvil" });
+		expect(migrateData(null)).toEqual({ dataVersion: 1, editorMode: "modal", toolbar: "over", useToolsFolder: true, folder: "Anvil", units: [], decimals: "auto" });
 		expect(migrateData({ useToolsFolder: false, folder: "/Assets//Anvil/" })).toMatchObject({ useToolsFolder: false, folder: "Assets/Anvil" });
 		expect(migrateData({ useToolsFolder: "yes" }).useToolsFolder).toBe(true);
 		expect(migrateData({ toolbar: "below" }).toolbar).toBe("below");
 		expect(migrateData({ toolbar: "sideways" }).toolbar).toBe("over");
 		expect(migrateData({ editorMode: "window" }).editorMode).toBe("window");
 		expect(migrateData({ editorMode: "popup" }).editorMode).toBe("modal");
+		expect(migrateData({ decimals: 2 }).decimals).toBe(2);
+		expect(migrateData({ decimals: 7 }).decimals).toBe("auto");
+		expect(
+			migrateData({
+				units: [
+					{ name: " league ", equals: { amount: 3, unit: "mi" } },
+					{ name: "span", symbol: "sp", equals: { amount: -1, unit: "m" } },
+					{ name: "" },
+					"hex",
+				],
+			}).units
+		).toEqual([
+			{ name: "league", plural: "", symbol: "", equals: { amount: 3, unit: "mi" } },
+			{ name: "span", plural: "", symbol: "sp", equals: null },
+		]);
 	});
 });

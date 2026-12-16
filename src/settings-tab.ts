@@ -1,7 +1,13 @@
-import { App, Plugin, PluginSettingTab, SettingDefinitionItem } from "obsidian";
+import { App, Plugin, PluginSettingTab, SettingDefinitionItem, SettingGroupItem } from "obsidian";
 import { SampleInstaller, SamplesModal } from "./samples-modal";
 import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { EditorMode, LandmarksData, ToolbarPlace } from "./settings";
+import { DECIMALS } from "./measure/measure";
+
+/** The decimal places as the dropdown names them: words, as numbers would be put first. */
+const DECIMAL_KEYS = ["auto", "none", "one", "two", "three"];
+import { UnitDef, Units, describeUnit } from "./measure/units";
+import { UnitModal } from "./unit-modal";
 
 export type SettingsHost = Plugin &
 	SampleInstaller & {
@@ -31,6 +37,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		if (key === "editorMode") return this.plugin.data.editorMode;
 		if (key === "toolbar") return this.plugin.data.toolbar;
 		if (key === "folder") return cleanAnvilFolder(this.plugin.data.folder);
+		if (key === "decimals") return DECIMAL_KEYS[DECIMALS.indexOf(this.plugin.data.decimals)];
 		return undefined;
 	}
 
@@ -39,6 +46,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		if (key === "folder") return this.plugin.setAnvilFolder(value);
 		if (key === "editorMode") this.plugin.data.editorMode = value as EditorMode;
 		if (key === "toolbar") this.plugin.data.toolbar = value as ToolbarPlace;
+		if (key === "decimals") this.plugin.data.decimals = DECIMALS[Math.max(0, DECIMAL_KEYS.indexOf(String(value)))];
 		await this.plugin.save();
 	}
 
@@ -63,6 +71,33 @@ export class LandmarksSettingTab extends PluginSettingTab {
 								above: "In a strip above it",
 								below: "In a strip below it",
 							},
+						},
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Measuring",
+				cls: "lm-settings-card",
+				items: [
+					{
+						name: "Decimal places",
+						desc: "How exactly measurements are written. Automatic shows fewer the bigger the number: 3.25 m, 42.6 m, 1,200 km.",
+						control: {
+							type: "dropdown",
+							key: "decimals",
+							options: { auto: "Automatic", none: "None", one: "One", two: "Two", three: "Three" },
+						},
+					},
+					...this.unitItems(),
+					{
+						name: "Add a unit",
+						desc:
+							"Built in: mm, cm, m, km, in, ft, yd, mi and nautical miles, all converting to " +
+							"one another. Add your own: a league of 3 mi, a hex of 6 mi, or a unit of its " +
+							"own for an invented world.",
+						render: (setting) => {
+							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editUnit(null)));
 						},
 					},
 				],
@@ -147,6 +182,45 @@ export class LandmarksSettingTab extends PluginSettingTab {
 				],
 			},
 		];
+	}
+
+	/** A row for each of the user's own units, to change or remove. */
+	private unitItems(): SettingGroupItem[] {
+		const defs = this.plugin.data.units;
+		const problems = new Units(defs).problems;
+		return defs.map((def) => {
+			const problem = problems.find((p) => p.name === def.name);
+			const symbol = def.symbol ? ` (${def.symbol})` : "";
+			return {
+				name: `${def.name}${symbol}`,
+				desc: problem ? `${def.name} ${problem.problem} Change it, or add what it needs.` : describeUnit(def),
+				render: (setting) => {
+					if (problem) setting.settingEl.addClass("lm-setting-problem");
+					setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editUnit(def)));
+					setting.addExtraButton((b) =>
+						b
+							.setIcon("trash-2")
+							.setTooltip("Remove")
+							.onClick(async () => {
+								this.plugin.data.units = this.plugin.data.units.filter((u) => u !== def);
+								await this.plugin.save();
+								this.update();
+							})
+					);
+				},
+			};
+		});
+	}
+
+	private editUnit(def: UnitDef | null): void {
+		const others = this.plugin.data.units.filter((u) => u !== def);
+		new UnitModal(this.app, def, others, (unit) => {
+			const units = this.plugin.data.units;
+			const index = def ? units.indexOf(def) : -1;
+			if (index >= 0) units[index] = unit;
+			else units.push(unit);
+			void this.plugin.save().then(() => this.update());
+		}).open();
 	}
 
 	/** What the Anvil-Tools folder row says, with why it's greyed out when it is. */

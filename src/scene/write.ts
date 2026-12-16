@@ -42,7 +42,12 @@ export function num(value: number): string {
 const point = (p: Point): string => `${num(p.x)}, ${num(p.y)}`;
 const points = (list: Point[]): string => list.map((p) => `${num(p.x)},${num(p.y)}`).join(" ");
 const size = (s: Size): string => `${num(s.width)} x ${num(s.height)}`;
-const scale = (s: Scale): string => yamlString(`${num(s.pixels)} px = ${num(s.amount)} ${s.unit}`);
+/** "70 px = 5 ft": a scale as the block writes it, before quoting. */
+export function scaleText(s: Scale): string {
+	return `${num(s.pixels)} px = ${num(s.amount)} ${s.unit}`;
+}
+
+const scale = (s: Scale): string => yamlString(scaleText(s));
 const calibration = (c: Calibration): string =>
 	yamlString(`${num(c.from.x)},${num(c.from.y)} ${num(c.to.x)},${num(c.to.y)} = ${num(c.amount)} ${c.unit}`);
 const list = (names: string[]): string => `[${names.map(flowString).join(", ")}]`;
