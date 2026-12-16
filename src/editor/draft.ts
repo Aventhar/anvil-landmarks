@@ -5,11 +5,64 @@
  * the tree. Plain code, no Obsidian, so it's tested on its own.
  */
 
+import { NoteLandmark } from "../scene/note-landmark";
 import { BlockLandmark, Layer, Point, Scene } from "../scene/types";
 import { writeScene } from "../scene/write";
 
-/** What the Selected pane shows. */
-export type Selection = { kind: "scene" } | { kind: "layer"; index: number } | { kind: "landmark"; index: number };
+/** What the Selected pane shows. A note is by index into the editor's note drafts. */
+export type Selection =
+	| { kind: "scene" }
+	| { kind: "layer"; index: number }
+	| { kind: "landmark"; index: number }
+	| { kind: "note"; index: number };
+
+/**
+ * A note landmark as the editor holds it until Save: its properties as they'll be
+ * written. Taken off the scene, it stays in the list, marked, so the others keep their
+ * places in it (and undo can bring it back).
+ */
+export interface NoteDraft {
+	landmark: NoteLandmark;
+	/** Taken off the scene: saving removes its landmark- properties. The note itself stays. */
+	removed: boolean;
+	/** Made from a block landmark: the note is created when the scene is saved. */
+	created: boolean;
+	/** A created note's text, below its properties: the block landmark's link. */
+	body: string;
+}
+
+/** A note draft for a note as it is in the vault. */
+export function noteDraft(landmark: NoteLandmark): NoteDraft {
+	return { landmark: JSON.parse(JSON.stringify(landmark)) as NoteLandmark, removed: false, created: false, body: "" };
+}
+
+/** Whether two lists of note drafts would save the same. */
+export function sameNotes(a: NoteDraft[], b: NoteDraft[]): boolean {
+	return JSON.stringify(a) === JSON.stringify(b);
+}
+
+export function copyNotes(notes: NoteDraft[]): NoteDraft[] {
+	return JSON.parse(JSON.stringify(notes)) as NoteDraft[];
+}
+
+/**
+ * Turns a block landmark into a note landmark, to be created as a note when saved: its
+ * place, label, other names, icon and layer go across, and its link goes into the
+ * note. `path` is where the note will be. Returns the new note's index.
+ */
+export function makeNote(scene: Scene, notes: NoteDraft[], index: number, path: string): number {
+	const block = scene.landmarks[index];
+	if (!block) return -1;
+	scene.landmarks.splice(index, 1);
+	const basename = path.slice(path.lastIndexOf("/") + 1).replace(/\.md$/, "");
+	notes.push({
+		landmark: { ...JSON.parse(JSON.stringify(block)) as BlockLandmark, label: block.label || basename, link: path, id: "", note: path },
+		removed: false,
+		created: true,
+		body: block.link ? `${block.link}\n` : "",
+	});
+	return notes.length - 1;
+}
 
 /** A deep copy, so the draft never shares anything with what was read or saved. */
 export function copyScene(scene: Scene): Scene {
@@ -22,9 +75,10 @@ export function sameScene(a: Scene, b: Scene): boolean {
 }
 
 /** A selection that still points at something, falling back to the scene. */
-export function validSelection(scene: Scene, selection: Selection): Selection {
+export function validSelection(scene: Scene, selection: Selection, notes: NoteDraft[] = []): Selection {
 	if (selection.kind === "layer" && !scene.layers[selection.index]) return { kind: "scene" };
 	if (selection.kind === "landmark" && !scene.landmarks[selection.index]) return { kind: "scene" };
+	if (selection.kind === "note" && (!notes[selection.index] || notes[selection.index].removed)) return { kind: "scene" };
 	return selection;
 }
 
@@ -47,14 +101,17 @@ export function layerIcon(layer: Layer): string {
 
 /**
  * The landmarks as the tree lists them: those on the picture itself first, then each
- * layer's, in stacking order. Indexes are into scene.landmarks.
+ * layer's, in stacking order. `indexes` are into scene.landmarks, `notes` into the
+ * note drafts; notes taken off the scene aren't listed.
  */
-export function landmarkGroups(scene: Scene): Array<{ layer: string; indexes: number[] }> {
-	const groups = [{ layer: "", indexes: [] as number[] }, ...scene.layers.map((l) => ({ layer: l.name, indexes: [] as number[] }))];
-	scene.landmarks.forEach((landmark, index) => {
-		(groups.find((g) => g.layer === landmark.layer) ?? groups[0]).indexes.push(index);
+export function landmarkGroups(scene: Scene, notes: NoteDraft[] = []): Array<{ layer: string; indexes: number[]; notes: number[] }> {
+	const groups = [{ layer: "", indexes: [] as number[], notes: [] as number[] }, ...scene.layers.map((l) => ({ layer: l.name, indexes: [] as number[], notes: [] as number[] }))];
+	const groupOf = (layer: string) => groups.find((g) => g.layer === layer) ?? groups[0];
+	scene.landmarks.forEach((landmark, index) => groupOf(landmark.layer).indexes.push(index));
+	notes.forEach((note, index) => {
+		if (!note.removed) groupOf(note.landmark.layer).notes.push(index);
 	});
-	return groups.filter((g) => g.indexes.length > 0);
+	return groups.filter((g) => g.indexes.length > 0 || g.notes.length > 0);
 }
 
 /**
@@ -107,9 +164,13 @@ export function addPoint(scene: Scene, at: Point, layer = ""): number {
 	return scene.landmarks.length - 1;
 }
 
-/** Moves a point landmark. False, changing nothing, for one that isn't a point or is already there. */
+/** Moves a point landmark, block or note. False, changing nothing, for one that isn't a point or is already there. */
 export function movePoint(scene: Scene, index: number, at: Point): boolean {
-	const shape = scene.landmarks[index]?.shape;
+	return moveLandmarkTo(scene.landmarks[index], at);
+}
+
+export function moveLandmarkTo(landmark: BlockLandmark | undefined, at: Point): boolean {
+	const shape = landmark?.shape;
 	if (shape?.kind !== "point" || (shape.at.x === at.x && shape.at.y === at.y)) return false;
 	shape.at = { x: at.x, y: at.y };
 	return true;
@@ -125,7 +186,7 @@ export const MAX_HISTORY = 100;
  * edit is a small change to one plain object, so a copy is cheap and can't drift from
  * the real state the way a hand-written inverse can.
  */
-export class History {
+export class History<T = Scene> {
 	private undoStack: string[] = [];
 	private redoStack: string[] = [];
 	/** The draft as of the last snapshot: what an undo returns to. */
@@ -142,7 +203,7 @@ export class History {
 		return this.redoStack.length > 0;
 	}
 
-	reset(scene: Scene | null): void {
+	reset(scene: T | null): void {
 		this.undoStack = [];
 		this.redoStack = [];
 		this.baseline = scene ? JSON.stringify(scene) : null;
@@ -153,7 +214,7 @@ export class History {
 	 * Call after each edit. Edits within COALESCE_MS of the last are one step; one
 	 * marked `separate` (adding or deleting something) always starts its own.
 	 */
-	record(scene: Scene, separate = false): void {
+	record(scene: T, separate = false): void {
 		const now = this.now();
 		if (this.baseline !== null && (separate || now - this.lastAt > COALESCE_MS)) {
 			this.undoStack.push(this.baseline);
@@ -165,24 +226,24 @@ export class History {
 	}
 
 	/** The scene to go back to, or null when there's nothing to undo. */
-	undo(current: Scene): Scene | null {
+	undo(current: T): T | null {
 		const previous = this.undoStack.pop();
 		if (previous === undefined) return null;
 		this.redoStack.push(JSON.stringify(current));
 		return this.restore(previous);
 	}
 
-	redo(current: Scene): Scene | null {
+	redo(current: T): T | null {
 		const next = this.redoStack.pop();
 		if (next === undefined) return null;
 		this.undoStack.push(JSON.stringify(current));
 		return this.restore(next);
 	}
 
-	private restore(json: string): Scene {
+	private restore(json: string): T {
 		this.baseline = json;
 		// The next edit starts its own step, rather than merging into what was undone.
 		this.lastAt = 0;
-		return JSON.parse(json) as Scene;
+		return JSON.parse(json) as T;
 	}
 }

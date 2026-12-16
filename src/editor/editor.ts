@@ -13,17 +13,25 @@
 import { App, ButtonComponent, Component, Notice, Platform, Setting, TFile, setIcon } from "obsidian";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
-import { Problem, Scene } from "../scene/types";
+import { BlockLandmark, Problem, Scene } from "../scene/types";
 import { iconText } from "../scene/write";
 import { readIcon } from "../scene/values";
 import { findPicture } from "../view/picture";
 import { SceneViewer } from "../view/viewer";
 import { Camera } from "../view/camera";
+import { LandmarkRef, SceneNoteList } from "../view/landmarks";
+import { NoteLandmarkIndex, NoteProblem } from "../view/note-index";
+import { writeNotes, plannedNotePath } from "./save-notes";
 import {
 	History,
+	NoteDraft,
 	Selection,
 	addPoint,
+	copyNotes,
 	copyScene,
+	makeNote,
+	moveLandmarkTo,
+	noteDraft,
 	deleteLayer,
 	landmarkGroups,
 	landmarkName,
@@ -31,6 +39,7 @@ import {
 	moveLayer,
 	movePoint,
 	renameLayer,
+	sameNotes,
 	sameScene,
 	shapeIcon,
 	validSelection,
@@ -46,11 +55,22 @@ export interface EditorState {
 	draft: Scene;
 	problems: Problem[];
 	selection: Selection;
+	/** Note landmarks as last read or saved, and as edited: saving writes the difference. */
+	savedNotes: NoteDraft[];
+	notes: NoteDraft[];
+}
+
+/** What undo and redo step through: the scene and its note landmarks together. */
+interface Snapshot {
+	scene: Scene;
+	notes: NoteDraft[];
 }
 
 export interface EditorHost {
 	/** Opens the scene's note, for the link in the header. */
 	openNote(file: TFile): void;
+	/** Which notes are landmarks on which scene. */
+	noteIndex: NoteLandmarkIndex;
 }
 
 type CanvasTool = "select" | "point";
@@ -64,7 +84,7 @@ export class SceneEditor extends Component {
 	private state: EditorState | null = null;
 	/** Why there's nothing to edit, when there isn't. */
 	private emptyReason = "";
-	private history = new History();
+	private history = new History<Snapshot>();
 	/** Saving a block read with problems drops the skipped parts: asked once. */
 	private problemsAccepted = false;
 	private saving = false;
@@ -103,7 +123,7 @@ export class SceneEditor extends Component {
 	}
 
 	get isDirty(): boolean {
-		return this.state !== null && !sameScene(this.state.draft, this.state.saved);
+		return this.state !== null && (!sameScene(this.state.draft, this.state.saved) || !sameNotes(this.state.notes, this.state.savedNotes));
 	}
 
 	get target(): SceneTarget | null {
@@ -124,6 +144,8 @@ export class SceneEditor extends Component {
 			draft: copyScene(s.draft),
 			problems: [...s.problems],
 			selection: { ...s.selection },
+			savedNotes: copyNotes(s.savedNotes),
+			notes: copyNotes(s.notes),
 		};
 	}
 
@@ -168,6 +190,9 @@ export class SceneEditor extends Component {
 				if (file === this.state?.target.file) this.renderHeader();
 			})
 		);
+		this.host.noteIndex.onChange((scenes) => {
+			if (this.state && scenes.has(this.state.target.file.path)) this.notesChanged();
+		}, this);
 		this.registerEvent(
 			this.app.vault.on("delete", (file) => {
 				if (file === this.state?.target.file) {
@@ -194,6 +219,7 @@ export class SceneEditor extends Component {
 			);
 			return;
 		}
+		const notes = this.indexedNotes(target);
 		this.restore({
 			target,
 			readSource: fence.source,
@@ -201,7 +227,55 @@ export class SceneEditor extends Component {
 			draft: copyScene(block),
 			problems,
 			selection: { kind: "scene" },
+			savedNotes: notes,
+			notes: copyNotes(notes),
 		});
+	}
+
+	/**
+	 * The note landmarks on a scene, as the index has them. A note names the note its
+	 * scene is in, so they're on the first scene there.
+	 */
+	private indexedNotes(target: SceneTarget): NoteDraft[] {
+		if (target.index !== 0) return [];
+		return this.host.noteIndex.on(target.file.path).landmarks.map(noteDraft);
+	}
+
+	/** Notes that name this scene but can't be placed on it. */
+	private noteProblems(): NoteProblem[] {
+		const state = this.state;
+		return state && state.target.index === 0 ? this.host.noteIndex.on(state.target.file.path).problems : [];
+	}
+
+	/**
+	 * The notes on this scene changed in the vault. With nothing unsaved, the editor takes
+	 * them up, keeping a selected note selected; with unsaved changes it keeps its own.
+	 */
+	private notesChanged(): void {
+		const state = this.state;
+		if (!state || this.saving) return;
+		if (this.isDirty) {
+			this.renderTree();
+			return;
+		}
+		const selected = state.selection.kind === "note" ? state.notes[state.selection.index]?.landmark.note : null;
+		const notes = this.indexedNotes(state.target);
+		state.savedNotes = notes;
+		state.notes = copyNotes(notes);
+		if (selected !== null) {
+			const index = notes.findIndex((n) => n.landmark.note === selected);
+			state.selection = index >= 0 ? { kind: "note", index } : { kind: "scene" };
+		}
+		this.history.reset(this.snapshotDraft());
+		this.renderTree();
+		this.renderSelected();
+		this.showCanvasLandmarks();
+		this.syncDirtyMarks();
+	}
+
+	private snapshotDraft(): Snapshot {
+		const state = this.state as EditorState;
+		return { scene: state.draft, notes: state.notes };
 	}
 
 	/** Opens the editor as a snapshot left it. */
@@ -209,7 +283,7 @@ export class SceneEditor extends Component {
 		this.state = state;
 		this.emptyReason = "";
 		this.problemsAccepted = false;
-		this.history.reset(state.draft);
+		this.history.reset(this.snapshotDraft());
 		this.canvasPicture = null;
 		this.renderAll();
 	}
@@ -248,22 +322,46 @@ export class SceneEditor extends Component {
 		}
 		this.saving = true;
 		try {
-			let result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft);
-			if (result.kind === "changed") {
-				const ok = this.confirm(
-					`The scene was changed in ${state.target.file.basename} since the editor opened it. Save over those changes?`
-				);
-				if (!ok) return false;
-				result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft, true);
+			if (!sameScene(state.draft, state.saved)) {
+				let result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft);
+				if (result.kind === "changed") {
+					const ok = this.confirm(
+						`The scene was changed in ${state.target.file.basename} since the editor opened it. Save over those changes?`
+					);
+					if (!ok) return false;
+					result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft, true);
+				}
+				if (result.kind !== "saved") {
+					new Notice(`${state.target.file.basename} has no scene here any more, so nothing was saved.`);
+					return false;
+				}
+				state.target.index = result.index;
+				state.readSource = result.source;
+				state.saved = copyScene(state.draft);
+				state.problems = [];
 			}
-			if (result.kind !== "saved") {
-				new Notice(`${state.target.file.basename} has no scene here any more, so nothing was saved.`);
-				return false;
+			if (!sameNotes(state.notes, state.savedNotes)) {
+				const { paths, failed } = await writeNotes(this.app, state.target.file, state.notes, state.savedNotes);
+				if (failed.length) new Notice(`Some landmark notes couldn't be saved: ${failed.join(" ")}`);
+				// Saved notes are as the vault has them now: created ones exist, removed ones are gone from the list.
+				const selected = state.selection.kind === "note" ? state.selection.index : -1;
+				const kept: NoteDraft[] = [];
+				state.notes.forEach((note, index) => {
+					if (note.removed) return;
+					note.landmark.note = paths[index];
+					note.landmark.link = paths[index];
+					note.created = false;
+					note.body = "";
+					if (index === selected) state.selection = { kind: "note", index: kept.length };
+					kept.push(note);
+				});
+				state.notes = kept;
+				state.savedNotes = copyNotes(kept);
+				this.history.reset(this.snapshotDraft());
+				this.renderTree();
+				this.renderSelected();
+				this.showCanvasLandmarks();
 			}
-			state.target.index = result.index;
-			state.readSource = result.source;
-			state.saved = copyScene(state.draft);
-			state.problems = [];
 			this.syncDirtyMarks();
 			this.renderHeader();
 			new Notice(`Saved the scene in ${state.target.file.basename}.`);
@@ -308,7 +406,7 @@ export class SceneEditor extends Component {
 	/** After any edit: history, Save's dot, the tree's labels. */
 	private changed(separate = false, redrawTree = true): void {
 		if (!this.state) return;
-		this.history.record(this.state.draft, separate);
+		this.history.record(this.snapshotDraft(), separate);
 		this.syncDirtyMarks();
 		if (redrawTree) this.renderTree();
 		this.showCanvasLandmarks();
@@ -332,15 +430,27 @@ export class SceneEditor extends Component {
 		this.viewer?.setAdding(tool === "point");
 	}
 
-	/** The selected landmark, by index, or null. */
-	private selectedLandmark(): number | null {
+	/** The selected landmark, block or note, or null. */
+	private selectedLandmark(): LandmarkRef | null {
 		const selection = this.state?.selection;
-		return selection?.kind === "landmark" ? selection.index : null;
+		if (selection?.kind === "landmark") return { kind: "block", index: selection.index };
+		if (selection?.kind === "note") return { kind: "note", index: selection.index };
+		return null;
+	}
+
+	/** The note drafts as the canvas draws them: those taken off the scene as gaps. */
+	private canvasNotes(): SceneNoteList {
+		return (this.state?.notes ?? []).map((n) => (n.removed ? null : n.landmark));
 	}
 
 	/** The canvas's landmarks drawn again, as the draft has them. */
 	private showCanvasLandmarks(): void {
-		if (this.state) this.viewer?.showLandmarks(this.state.draft, this.selectedLandmark());
+		if (this.state) this.viewer?.showLandmarks(this.state.draft, this.selectedLandmark(), this.canvasNotes());
+	}
+
+	private selectRef(ref: LandmarkRef | null): void {
+		if (!ref) this.select({ kind: "scene" });
+		else this.select(ref.kind === "block" ? { kind: "landmark", index: ref.index } : { kind: "note", index: ref.index });
 	}
 
 	/** A point added on the canvas: selected, with its label ready to type. */
@@ -349,12 +459,14 @@ export class SceneEditor extends Component {
 		if (!state) return;
 		// Added to the selected layer, or the selected landmark's, when it can take it.
 		const selection = state.selection;
-		const layer =
-			selection.kind === "layer"
-				? state.draft.layers[selection.index]
-				: selection.kind === "landmark"
-					? state.draft.layers.find((l) => l.name === state.draft.landmarks[selection.index]?.layer)
+		const selectedLayer =
+			selection.kind === "landmark"
+				? state.draft.landmarks[selection.index]?.layer
+				: selection.kind === "note"
+					? state.notes[selection.index]?.landmark.layer
 					: undefined;
+		const layer =
+			selection.kind === "layer" ? state.draft.layers[selection.index] : state.draft.layers.find((l) => l.name === selectedLayer);
 		const index = addPoint(state.draft, at, layer && !layer.hidden && !layer.locked ? layer.name : "");
 		this.changed(true, false);
 		this.setTool("select");
@@ -362,20 +474,29 @@ export class SceneEditor extends Component {
 		this.selectedEl.querySelector<HTMLInputElement>("input[type=text]")?.focus();
 	}
 
-	private moveLandmark(index: number, at: { x: number; y: number }): void {
+	private moveLandmark(ref: LandmarkRef, at: { x: number; y: number }): void {
 		const state = this.state;
 		if (!state) return;
-		if (movePoint(state.draft, index, at)) this.changed(true, false);
-		state.selection = { kind: "landmark", index };
+		const moved = ref.kind === "block" ? movePoint(state.draft, ref.index, at) : moveLandmarkTo(state.notes[ref.index]?.landmark, at);
+		if (moved) this.changed(true, false);
+		state.selection = ref.kind === "block" ? { kind: "landmark", index: ref.index } : { kind: "note", index: ref.index };
 		this.renderTree();
 		this.renderSelected();
 		this.showCanvasLandmarks();
 	}
 
-	private deleteLandmark(index: number): void {
+	/** A block landmark is deleted; a note is taken off the scene when saved, and stays a note. */
+	private deleteLandmark(ref: LandmarkRef): void {
 		const state = this.state;
-		if (!state || !state.draft.landmarks[index]) return;
-		state.draft.landmarks.splice(index, 1);
+		if (!state) return;
+		if (ref.kind === "block") {
+			if (!state.draft.landmarks[ref.index]) return;
+			state.draft.landmarks.splice(ref.index, 1);
+		} else {
+			const note = state.notes[ref.index];
+			if (!note || note.removed) return;
+			note.removed = true;
+		}
 		state.selection = { kind: "scene" };
 		this.changed(true, false);
 		this.renderTree();
@@ -383,24 +504,38 @@ export class SceneEditor extends Component {
 		this.showCanvasLandmarks();
 	}
 
+	/** Turns the selected block landmark into a note, created beside the scene's note when saved. */
+	private makeItANote(index: number): void {
+		const state = this.state;
+		const block = state?.draft.landmarks[index];
+		if (!state || !block) return;
+		const pending = new Set(state.notes.filter((n) => n.created && !n.removed).map((n) => n.landmark.note));
+		const path = plannedNotePath(this.app, state.target.file, landmarkName(block), (p) => pending.has(p));
+		const noteIndex = makeNote(state.draft, state.notes, index, path);
+		if (noteIndex < 0) return;
+		this.changed(true, false);
+		this.select({ kind: "note", index: noteIndex });
+	}
+
 	private undo(): void {
 		if (!this.state) return;
-		const scene = this.history.undo(this.state.draft);
-		if (scene) this.replaceDraft(scene);
+		const snapshot = this.history.undo(this.snapshotDraft());
+		if (snapshot) this.replaceDraft(snapshot);
 		else new Notice("Nothing to undo.");
 	}
 
 	private redo(): void {
 		if (!this.state) return;
-		const scene = this.history.redo(this.state.draft);
-		if (scene) this.replaceDraft(scene);
+		const snapshot = this.history.redo(this.snapshotDraft());
+		if (snapshot) this.replaceDraft(snapshot);
 		else new Notice("Nothing to redo.");
 	}
 
-	private replaceDraft(scene: Scene): void {
+	private replaceDraft(snapshot: Snapshot): void {
 		if (!this.state) return;
-		this.state.draft = scene;
-		this.state.selection = validSelection(scene, this.state.selection);
+		this.state.draft = snapshot.scene;
+		this.state.notes = snapshot.notes;
+		this.state.selection = validSelection(snapshot.scene, this.state.selection, snapshot.notes);
 		this.renderAll();
 		this.reclaimFocus();
 	}
@@ -601,7 +736,7 @@ export class SceneEditor extends Component {
 			});
 		}
 
-		const groups = landmarkGroups(draft);
+		const groups = landmarkGroups(draft, state.notes);
 		if (groups.length) {
 			el.createDiv({ cls: "lm-tree-heading", text: "Landmarks" });
 			for (const group of groups) {
@@ -611,11 +746,41 @@ export class SceneEditor extends Component {
 					const landmark = draft.landmarks[index];
 					const r = row(box, { icon: shapeIcon(landmark), name: landmarkName(landmark), selection: { kind: "landmark", index } });
 					const actions = r.createDiv({ cls: "lm-tree-actions" });
-					this.actionButton(actions, "trash-2", "Delete the landmark", false, () => this.deleteLandmark(index));
+					this.actionButton(actions, "trash-2", "Delete the landmark", false, () => this.deleteLandmark({ kind: "block", index }));
+				}
+				for (const index of group.notes) {
+					const note = state.notes[index];
+					const r = row(box, {
+						icon: "file-text",
+						name: landmarkName(note.landmark),
+						label: note.created ? "New note" : "Note",
+						selection: { kind: "note", index },
+					});
+					const actions = r.createDiv({ cls: "lm-tree-actions" });
+					this.actionButton(actions, "x", "Take it off the scene. The note stays.", false, () => this.deleteLandmark({ kind: "note", index }));
 				}
 			}
 		} else {
 			el.createDiv({ cls: "lm-editor-hint", text: "No landmarks yet." });
+		}
+
+		const problems = this.noteProblems();
+		if (problems.length) {
+			const box = el.createEl("details", { cls: "lm-editor-problems" });
+			box.createEl("summary", {
+				text: `${problems.length === 1 ? "1 note names" : `${problems.length} notes name`} this scene but can't be placed on it.`,
+			});
+			const list = box.createEl("ul");
+			for (const problem of problems) {
+				const item = list.createEl("li");
+				const link = item.createEl("a", { text: problem.note.replace(/\.md$/, ""), href: "#" });
+				link.addEventListener("click", (evt) => {
+					evt.preventDefault();
+					const file = this.app.vault.getFileByPath(problem.note);
+					if (file) this.host.openNote(file);
+				});
+				item.appendText(` ${problem.message}`);
+			}
 		}
 	}
 
@@ -659,10 +824,11 @@ export class SceneEditor extends Component {
 		const state = this.state;
 		if (!state) return;
 		const { draft } = state;
-		state.selection = validSelection(draft, state.selection);
+		state.selection = validSelection(draft, state.selection, state.notes);
 		const selection = state.selection;
 		if (selection.kind === "layer") this.layerFields(el, selection.index);
 		else if (selection.kind === "landmark") this.landmarkFields(el, selection.index);
+		else if (selection.kind === "note") this.noteFields(el, selection.index);
 		else this.sceneFields(el);
 	}
 
@@ -825,6 +991,64 @@ export class SceneEditor extends Component {
 				})
 			);
 
+		this.placeFields(el, landmark);
+
+		new Setting(el)
+			.setName("Make it a note")
+			.setDesc(
+				"A note of its own, beside the scene's note, placed here by its properties: its label becomes " +
+					"the note's name, and its link goes in the note. Created when you save."
+			)
+			.addButton((b) => b.setButtonText("Make it a note").onClick(() => this.makeItANote(index)));
+	}
+
+	/** A note landmark: the note's own name and aliases, and its landmark- properties. */
+	private noteFields(el: HTMLElement, index: number): void {
+		const state = this.state as EditorState;
+		const draft = state.notes[index];
+		const { landmark } = draft;
+		el.createDiv({ cls: "lm-editor-pane-title", text: "Note landmark settings" });
+
+		const file = draft.created ? null : this.app.vault.getFileByPath(landmark.note);
+		const note = new Setting(el).setName("Note").setDesc(draft.created ? "A new note, created when you save." : landmark.note);
+		if (file) note.addExtraButton((b) => b.setIcon("file-text").setTooltip("Open the note").onClick(() => this.host.openNote(file)));
+
+		new Setting(el)
+			.setName(draft.created ? "Name" : "Label")
+			.setDesc(
+				draft.created
+					? "The new note's name, and the landmark's label."
+					: "Shown beside it, and the answer in study mode. Unset, it's the note's name."
+			)
+			.addText((t) => {
+				const basename = file?.basename ?? "";
+				t.setPlaceholder(basename).setValue(draft.created || landmark.label !== basename ? landmark.label : "");
+				t.onChange((value) => {
+					landmark.label = value.trim() || basename || "Landmark";
+					this.changed();
+				});
+			});
+		new Setting(el)
+			.setName("Also known as")
+			.setDesc("The note's aliases: other names study mode counts as right, separated by commas.")
+			.addText((t) =>
+				t.setValue(landmark.aliases.join(", ")).onChange((value) => {
+					landmark.aliases = value.split(",").map((a) => a.trim()).filter(Boolean);
+					this.changed(false, false);
+				})
+			);
+
+		this.placeFields(el, landmark);
+
+		new Setting(el)
+			.setName("Take it off the scene")
+			.setDesc("Saving removes its landmark- properties. The note itself stays, with everything else in it.")
+			.addButton((b) => b.setButtonText("Take it off").onClick(() => this.deleteLandmark({ kind: "note", index })));
+	}
+
+	/** Icon, layer and place: the same for a block landmark and a note. */
+	private placeFields(el: HTMLElement, landmark: BlockLandmark): void {
+		const { draft } = this.state as EditorState;
 		const icon = new Setting(el).setName("Icon").setDesc("Such as lucide:anchor, or an emoji.");
 		icon.addText((t) => {
 			t.setPlaceholder("lucide:map-pin").setValue(landmark.icon ? iconText(landmark.icon) : "");
@@ -901,12 +1125,13 @@ export class SceneEditor extends Component {
 				inTab: true,
 				camera,
 				selected: this.selectedLandmark(),
+				notes: this.canvasNotes(),
 				editing: {
 					tool: () => this.tool,
-					select: (index) => this.select(index === null ? { kind: "scene" } : { kind: "landmark", index }),
-					move: (index, at) => this.moveLandmark(index, at),
+					select: (ref) => this.selectRef(ref),
+					move: (ref, at) => this.moveLandmark(ref, at),
 					add: (at) => this.addLandmark(at),
-					remove: (index) => this.deleteLandmark(index),
+					remove: (ref) => this.deleteLandmark(ref),
 				},
 			})
 		);

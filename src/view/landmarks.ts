@@ -3,7 +3,49 @@
  * Obsidian, so it's tested on its own. Drawing them is marks.ts.
  */
 
+import { NoteLandmark } from "../scene/note-landmark";
 import { BlockLandmark, Point, Scene, Size } from "../scene/types";
+
+/** A landmark in a scene: one in the block, by index, or a note, by index into the scene's notes. */
+export interface LandmarkRef {
+	kind: "block" | "note";
+	index: number;
+}
+
+/** "b3", "n0": a ref as text, for an element's data and for comparing. */
+export function refKey(ref: LandmarkRef): string {
+	return `${ref.kind === "block" ? "b" : "n"}${ref.index}`;
+}
+
+export function refFromKey(key: string | undefined): LandmarkRef | null {
+	const match = /^([bn])(\d+)$/.exec(key ?? "");
+	return match ? { kind: match[1] === "b" ? "block" : "note", index: Number(match[2]) } : null;
+}
+
+export function sameRef(a: LandmarkRef | null | undefined, b: LandmarkRef | null | undefined): boolean {
+	return !!a && !!b && a.kind === b.kind && a.index === b.index;
+}
+
+/**
+ * The notes on a scene, as a viewer is given them: null for one taken off the scene in
+ * the editor but not saved yet, so the others keep their indexes.
+ */
+export type SceneNoteList = Array<NoteLandmark | null>;
+
+/** The landmark a ref points at, or null. */
+export function landmarkAt(scene: Scene, notes: SceneNoteList, ref: LandmarkRef): BlockLandmark | null {
+	return (ref.kind === "block" ? scene.landmarks[ref.index] : notes[ref.index]) ?? null;
+}
+
+/** Every point landmark shown, block and note alike: not on a hidden layer. Areas and paths come later. */
+export function shownLandmarks(scene: Scene, notes: SceneNoteList): Array<{ ref: LandmarkRef; landmark: BlockLandmark }> {
+	const shown: Array<{ ref: LandmarkRef; landmark: BlockLandmark }> = [];
+	for (const index of shownPoints(scene)) shown.push({ ref: { kind: "block", index }, landmark: scene.landmarks[index] });
+	notes.forEach((landmark, index) => {
+		if (landmark && landmark.shape.kind === "point" && !onHiddenLayer(scene, landmark)) shown.push({ ref: { kind: "note", index }, landmark });
+	});
+	return shown;
+}
 
 /** Whether a landmark's layer is hidden. One on a layer that isn't there counts as on the picture. */
 export function onHiddenLayer(scene: Scene, landmark: BlockLandmark): boolean {

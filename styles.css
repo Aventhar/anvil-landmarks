@@ -444,7 +444,7 @@ body {
 	top: var(--lm-popup-y, 0);
 	z-index: 1;
 	min-width: 10em;
-	max-width: min(20em, 80%);
+	max-width: min(22em, 80%);
 	padding: var(--anvil-space-3) var(--anvil-space-4);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--anvil-radius-m);
@@ -476,6 +476,24 @@ body {
 .anvil-landmarks .lm-popup-link {
 	display: inline-block;
 	margin-top: var(--anvil-space-2);
+}
+
+/* A note landmark's popup shows the note, scrolling when it's long. */
+.anvil-landmarks .lm-popup-note {
+	max-height: 14em;
+	overflow-y: auto;
+	margin-top: var(--anvil-space-3);
+	padding-top: var(--anvil-space-3);
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-landmarks .lm-popup-note > :first-child {
+	margin-top: 0;
+}
+
+.anvil-landmarks .lm-popup-note > :last-child {
+	margin-bottom: 0;
 }
 
 .anvil-landmarks .lm-toolbar {

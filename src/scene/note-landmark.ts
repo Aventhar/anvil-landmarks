@@ -1,0 +1,131 @@
+/**
+ * Note landmarks: notes that place themselves on a scene through their properties.
+ * See DESIGN.md, "Landmarks: in the block, or notes". Reading those properties, and
+ * the properties to write for a landmark. Plain code, no Obsidian.
+ *
+ * ```yaml
+ * landmark-on: "[[Saltmarsh]]"
+ * landmark-at: [1240, 860]
+ * landmark-icon: lucide:anchor
+ * ```
+ *
+ * A note names the note its scene is in; the first scene in that note is the one it's
+ * on. Its label is the note's name unless `landmark-label` says otherwise, and its
+ * other names are the note's own `aliases`.
+ */
+
+import { BlockLandmark, LandmarkShape, Point } from "./types";
+import { readIcon, readPoint, readPoints } from "./values";
+import { iconText, num } from "./write";
+
+/** The property names. Fixed, not settings, so every vault's notes work the same way. */
+export const NOTE_PROPERTIES = {
+	on: "landmark-on",
+	at: "landmark-at",
+	area: "landmark-area",
+	path: "landmark-path",
+	icon: "landmark-icon",
+	layer: "landmark-layer",
+	label: "landmark-label",
+} as const;
+
+/** Every landmark- property: what taking a note off its scene removes. */
+export const ALL_NOTE_PROPERTIES: string[] = Object.values(NOTE_PROPERTIES);
+
+/** A landmark that's a note: the same as a block landmark, with the note it is. */
+export interface NoteLandmark extends BlockLandmark {
+	/** The note's path. */
+	note: string;
+}
+
+export type NoteRead = { landmark: NoteLandmark } | { problem: string };
+
+const text = (value: unknown): string =>
+	typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "";
+
+/** The note's other names: its aliases property, as a list or one name. */
+function aliasesOf(frontmatter: Record<string, unknown>): string[] {
+	const value = frontmatter.aliases ?? frontmatter.alias;
+	const list = Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
+	return list.map(text).filter(Boolean);
+}
+
+/**
+ * The landmark a note's properties describe, or why it can't be placed. Only for a note
+ * with `landmark-on`: which scene that names is the caller's to work out.
+ */
+export function readNoteLandmark(frontmatter: Record<string, unknown>, note: { path: string; basename: string }): NoteRead {
+	const P = NOTE_PROPERTIES;
+	const places = ([P.at, P.area, P.path] as const).filter((key) => frontmatter[key] !== undefined && frontmatter[key] !== null && frontmatter[key] !== "");
+	if (places.length === 0) return { problem: `has no place on the scene: give it ${P.at} (a point), ${P.area} or ${P.path}.` };
+	if (places.length > 1) return { problem: `has more than one place (${places.join(", ")}). Give it one.` };
+
+	const key = places[0];
+	let shape: LandmarkShape;
+	if (key === P.at) {
+		const at = readPoint(frontmatter[key]);
+		if ("problem" in at) return { problem: `${key} ${at.problem}` };
+		shape = { kind: "point", at: at.value };
+	} else {
+		const points = readPoints(frontmatter[key], key === P.area ? 3 : 2);
+		if ("problem" in points) return { problem: `${key} ${points.problem}` };
+		shape = { kind: key === P.area ? "area" : "path", points: points.value };
+	}
+
+	let icon: BlockLandmark["icon"] = null;
+	const iconValue = text(frontmatter[P.icon]);
+	if (iconValue) {
+		const read = readIcon(iconValue);
+		// A bad icon doesn't lose the landmark: it's drawn with the default one.
+		if ("value" in read) icon = read.value;
+	}
+
+	return {
+		landmark: {
+			shape,
+			label: text(frontmatter[P.label]) || note.basename,
+			aliases: aliasesOf(frontmatter),
+			link: note.path,
+			icon,
+			layer: text(frontmatter[P.layer]),
+			id: "",
+			note: note.path,
+		},
+	};
+}
+
+/** "300,200 900,200 900,640": points as the properties write them, as text. */
+export function pointsText(points: Point[]): string {
+	return points.map((p) => `${num(p.x)},${num(p.y)}`).join(" ");
+}
+
+/**
+ * The landmark- properties a note should have for this landmark, by name, with
+ * undefined for each one it shouldn't have. `onScene` is the link to the scene's note.
+ */
+export function noteProperties(landmark: BlockLandmark, onScene: string, basename: string): Record<string, unknown> {
+	const P = NOTE_PROPERTIES;
+	const { shape } = landmark;
+	return {
+		[P.on]: onScene,
+		[P.at]: shape.kind === "point" ? [shape.at.x, shape.at.y] : undefined,
+		[P.area]: shape.kind === "area" ? pointsText(shape.points) : undefined,
+		[P.path]: shape.kind === "path" ? pointsText(shape.points) : undefined,
+		[P.icon]: landmark.icon ? iconText(landmark.icon) : undefined,
+		[P.layer]: landmark.layer || undefined,
+		[P.label]: landmark.label && landmark.label !== basename ? landmark.label : undefined,
+	};
+}
+
+/**
+ * A note name for a landmark's label: the characters a file name can't have made
+ * dashes, trimmed. "Landmark" for a label with nothing left.
+ */
+export function noteNameFor(label: string): string {
+	const name = label
+		.replace(/[\\/:*?"<>|#^[\]]/g, "-")
+		.replace(/\s+/g, " ")
+		.replace(/^[.\s-]+|[\s.-]+$/g, "")
+		.trim();
+	return name || "Landmark";
+}

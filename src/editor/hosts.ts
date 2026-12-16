@@ -12,6 +12,7 @@
 import { App, ItemView, Modal, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
 import { EditorState, SceneEditor } from "./editor";
 import { SceneTarget } from "./save";
+import { NoteLandmarkIndex } from "../view/note-index";
 
 export const EDITOR_VIEW_TYPE = "anvil-landmarks-editor";
 
@@ -19,6 +20,8 @@ export const EDITOR_VIEW_TYPE = "anvil-landmarks-editor";
 export interface EditorPlugin {
 	app: App;
 	openNote(file: TFile): void;
+	/** Which notes are landmarks on which scene. */
+	noteIndex: NoteLandmarkIndex;
 	/** A tab or window closed with unsaved changes: ask what to do with them. */
 	unsavedEditorClosed(state: EditorState): void;
 	/** The changes an editor tab opened to keep editing should start with, once. */

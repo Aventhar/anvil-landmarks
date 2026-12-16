@@ -58,12 +58,12 @@ export function drawIcon(el: HTMLElement, icon: LandmarkIcon | null, app: App, s
 }
 
 /** One mark: a focusable pin and label, named for screen readers. */
-export function drawMark(parent: HTMLElement, landmark: BlockLandmark, index: number, app: App, sourcePath: string): HTMLElement {
+export function drawMark(parent: HTMLElement, landmark: BlockLandmark, key: string, app: App, sourcePath: string): HTMLElement {
 	const at = landmark.shape.kind === "point" ? landmark.shape.at : { x: 0, y: 0 };
 	const name = landmarkName(landmark);
 	const mark = parent.createDiv({
 		cls: "lm-mark",
-		attr: { tabindex: "0", role: "button", "aria-label": name, "data-index": String(index) },
+		attr: { tabindex: "0", role: "button", "aria-label": name, "data-key": key },
 	});
 	mark.setCssProps({ "--lm-mark-x": `${at.x}px`, "--lm-mark-y": `${at.y}px` });
 	const pin = mark.createDiv({ cls: "lm-mark-pin", attr: { "aria-hidden": "true" } });

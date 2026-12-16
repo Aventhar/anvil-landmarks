@@ -78,9 +78,9 @@ describe("the draft", () => {
 
 	it("groups landmarks as the tree lists them", () => {
 		expect(landmarkGroups(scene())).toEqual([
-			{ layer: "", indexes: [0] },
-			{ layer: "GM", indexes: [1] },
-			{ layer: "Routes", indexes: [2] },
+			{ layer: "", indexes: [0], notes: [] },
+			{ layer: "GM", indexes: [1], notes: [] },
+			{ layer: "Routes", indexes: [2], notes: [] },
 		]);
 	});
 

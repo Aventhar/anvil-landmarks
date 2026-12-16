@@ -7,8 +7,10 @@
 import { ItemView, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
+import { Scene } from "../scene/types";
 import { Camera } from "./camera";
 import { SceneViewer } from "./viewer";
+import { NoteLandmarkIndex } from "./note-index";
 
 export const SCENE_VIEW_TYPE = "anvil-landmarks-scene";
 
@@ -22,10 +24,13 @@ export interface SceneViewState extends Record<string, unknown> {
 export class SceneView extends ItemView {
 	private state: SceneViewState = { note: "", index: 0 };
 	private viewer: SceneViewer | null = null;
+	/** The scene shown, so its note landmarks can be drawn again on their own. */
+	private scene: Scene | null = null;
 
 	/** `edit` opens the scene editor on a scene: given on desktop only. */
 	constructor(
 		leaf: WorkspaceLeaf,
+		private noteIndex: NoteLandmarkIndex,
 		private edit?: (file: TFile, index: number) => void
 	) {
 		super(leaf);
@@ -60,6 +65,11 @@ export class SceneView extends ItemView {
 
 	async onOpen(): Promise<void> {
 		this.contentEl.addClass("anvil-landmarks", "lm-scene-view");
+		// Notes are on the first scene in the note they name.
+		this.noteIndex.onChange((scenes) => {
+			const viewer = this.viewer;
+			if (viewer && this.scene && this.state.index === 0 && scenes.has(this.state.note)) viewer.showLandmarks(this.scene, null, this.noteIndex.on(this.state.note).landmarks);
+		}, this);
 		this.registerEvent(
 			this.app.vault.on("modify", (file) => {
 				if (file.path === this.state.note) void this.draw(this.viewer?.currentCamera() ?? null);
@@ -117,6 +127,7 @@ export class SceneView extends ItemView {
 		}
 		const index = fence.index;
 		const edit = this.edit;
+		this.scene = block;
 		this.viewer = this.addChild(
 			new SceneViewer(this.contentEl, {
 				app: this.app,
@@ -125,6 +136,7 @@ export class SceneView extends ItemView {
 				inTab: true,
 				camera,
 				edit: edit ? () => edit(file, index) : undefined,
+				notes: index === 0 ? this.noteIndex.on(file.path).landmarks : [],
 			})
 		);
 	}

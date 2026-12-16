@@ -540,7 +540,17 @@ export. An exported file can be shared on its own: everything the scene needs is
    pin. Landmarks on hidden layers aren't drawn. Viewing, a click, tap or Enter opens
    the popup (label, other names, link). In the editor: Select and Add a point tools,
    drag to move (not on a locked layer), arrows nudge, Delete deletes, all undoable.*
-5. **Note landmarks**: properties, dragging writes them, Make it a note.
+5. **Note landmarks**: properties, dragging writes them, Make it a note. *Built:
+   `src/scene/note-landmark.ts` reads and writes the properties, `src/view/note-index.ts`
+   keeps which notes are on which scene from the metadata cache. A note is on the first
+   scene in the note `landmark-on` names. Its label is the note's name unless
+   `landmark-label` says otherwise; its other names are its `aliases`. Its popup shows
+   the note (the Anvil-Layouts card comes later). In the editor, notes are listed with
+   the block landmarks; moving one, or changing its icon, layer, label or aliases,
+   writes its properties on Save; **Take it off the scene** removes its landmark-
+   properties and leaves the note; **Make it a note** creates the note beside the
+   scene's note on Save. Notes that name a scene but can't be placed are listed in the
+   tree, with why. Undo covers notes too.*
 6. **Areas and paths.**
 7. **Calibrating, units and measuring**: ruler, path, area and radius; custom units.
 8. **Travel time**: travel modes, custom time units, times on paths; exporting and

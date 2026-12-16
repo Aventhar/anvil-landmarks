@@ -13,7 +13,7 @@ import {
 } from "obsidian";
 import { EditorState } from "./src/editor/editor";
 import { EDITOR_VIEW_TYPE, EditorViewState, SceneEditorModal, SceneEditorView } from "./src/editor/hosts";
-import { SceneTarget, askUnsaved, writeSceneToNote } from "./src/editor/save";
+import { SceneTarget, askUnsaved, currentText, writeSceneToNote } from "./src/editor/save";
 import { openFloatingOverFullScreen } from "./src/editor/window-float";
 import { EditorMode, LandmarksData, defaultData, migrateData } from "./src/settings";
 import { AnvilToolsApi, TOOLS_API_VERSION, TOOLS_PLUGIN_ID } from "./src/kit/contracts/tools";
@@ -27,6 +27,9 @@ import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
 import { Problem } from "./src/scene/types";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
 import { SceneViewer, setToolbarPlace } from "./src/view/viewer";
+import { NoteLandmarkIndex } from "./src/view/note-index";
+import { writeNotes } from "./src/editor/save-notes";
+import { sameNotes, sameScene } from "./src/editor/draft";
 import { LandmarksSettingTab } from "./src/settings-tab";
 
 /**
@@ -43,6 +46,8 @@ const EDITOR_WINDOW_SIZE = { width: 1280, height: 860 };
 
 export default class AnvilLandmarksPlugin extends Plugin {
 	data: LandmarksData = defaultData();
+	/** Which notes are landmarks on which scene. */
+	noteIndex!: NoteLandmarkIndex;
 	/** Anvil-Tools' API while it runs: the Anvil folder is its to set. */
 	tools: AnvilToolsApi | null = null;
 	private settingTab!: LandmarksSettingTab;
@@ -56,7 +61,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		const canEdit = !Platform.isMobile;
 		const edit = canEdit ? (file: TFile, index: number) => void this.editScene({ file, index }) : undefined;
 
-		this.registerView(SCENE_VIEW_TYPE, (leaf) => new SceneView(leaf, edit));
+		this.noteIndex = this.addChild(new NoteLandmarkIndex(this.app));
+		this.registerView(SCENE_VIEW_TYPE, (leaf) => new SceneView(leaf, this.noteIndex, edit));
 		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
 		this.settingTab = new LandmarksSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
@@ -67,7 +73,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			const { block, problems } = readSceneBlock(source);
 			if (block?.kind === "scene") {
 				const child = new MarkdownRenderChild(el);
-				child.addChild(
+				const viewer = child.addChild(
 					new SceneViewer(el, {
 						app: this.app,
 						scene: block,
@@ -78,6 +84,16 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					})
 				);
 				ctx.addChild(child);
+				// Notes name the note a scene is in, so they're on its first scene. Which
+				// block this is is known once it's found in the note.
+				void this.blockTarget(source, el, ctx).then((target) => {
+					if (target?.index !== 0) return;
+					const showNotes = (): void => viewer.showLandmarks(block, null, this.noteIndex.on(target.file.path).landmarks);
+					showNotes();
+					this.noteIndex.onChange((scenes) => {
+						if (scenes.has(target.file.path)) showNotes();
+					}, child);
+				});
 			} else if (block?.kind === "window") {
 				el.createDiv({
 					cls: "lm-viewer-notice",
@@ -201,9 +217,16 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			if (choice === "keep") {
 				await this.editScene(state);
 			} else if (choice === "save") {
-				let result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft);
-				if (result.kind === "changed" && activeWindow.confirm(`The scene was changed in ${name} since the editor opened it. Save over those changes?`)) {
-					result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft, true);
+				let result: Awaited<ReturnType<typeof writeSceneToNote>> = { kind: "saved", index: state.target.index, source: state.readSource };
+				if (!sameScene(state.draft, state.saved)) {
+					result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft);
+					if (result.kind === "changed" && activeWindow.confirm(`The scene was changed in ${name} since the editor opened it. Save over those changes?`)) {
+						result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft, true);
+					}
+				}
+				if (result.kind === "saved" && !sameNotes(state.notes, state.savedNotes)) {
+					const { failed } = await writeNotes(this.app, state.target.file, state.notes, state.savedNotes);
+					if (failed.length) new Notice(`Some landmark notes couldn't be saved: ${failed.join(" ")}`);
 				}
 				if (result.kind === "saved") {
 					new Notice(`Saved the scene in ${name}.`);
@@ -412,10 +435,20 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	private async blockTarget(source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext): Promise<SceneTarget | null> {
 		const file = this.app.vault.getFileByPath(ctx.sourcePath);
 		if (!file) return null;
-		const fences = findSceneFences(await this.app.vault.cachedRead(file));
-		const line = ctx.getSectionInfo(el)?.lineStart;
+		// A block just drawn may not know its line yet: it does once it's on the page.
+		let line = ctx.getSectionInfo(el)?.lineStart;
+		for (let tries = 0; line === undefined && tries < 10; tries++) {
+			await new Promise((resolve) => el.win.setTimeout(resolve, 50));
+			line = ctx.getSectionInfo(el)?.lineStart;
+		}
+		// The open editor's text, not the file's: right after a save the file can lag behind it.
+		const fences = findSceneFences(await currentText(this.app, file));
+		const byText = fences.filter((f) => f.source.trim() === source.trim());
 		const fence =
-			fences.find((f) => f.open === line) ?? fences.find((f) => f.source.trim() === source.trim()) ?? fences[0];
+			fences.find((f) => f.open === line) ??
+			// By its text only when that's unmistakable: two blocks can be the same.
+			(byText.length === 1 ? byText[0] : undefined) ??
+			(line === undefined && byText.length === 0 ? fences[0] : undefined);
 		return fence ? { file, index: fence.index } : null;
 	}
 
