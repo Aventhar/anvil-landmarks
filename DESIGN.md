@@ -397,7 +397,8 @@ Tools: freehand, line and path, rectangle, ellipse, polygon, arrow, text, and er
   for a narrower note; `100% x 500` (a share of the note's width) keeps the height.
   `align:`
   (left, center by default, right) places a box narrower than the note. Windows take
-  both; the suite contract's `height` stays, read as `100% x` that height. **In its own tab**, view type
+  both, and so does the suite contract (version 2, anvil-kit 1.6.0: `viewSize` and
+  `align`, written as in a block). **In its own tab**, view type
   `anvil-landmarks-scene`, it fills the pane for editing.
 - **One stage, one transform.** The picture and image layers are `<img>` elements in a
   stage moved by a CSS transform. Drawings and landmark shapes sit in an SVG over it, so
@@ -465,7 +466,8 @@ All through the registry and published contracts, as SUITE.md requires.
     redraws when a color is added, renamed or deleted, not while one is picked.
   - Moving the Anvil folder moves the palette (`PaletteStore.moveFolder`).
 - **Contract** (`anvil-kit/src/contracts/landmarks.ts`), version 1, kept small.
-  *Published since 0.7.0 with `render` (anvil-kit 1.5.0); the rest are added as
+  *Published since 0.7.0 with `render` (anvil-kit 1.5.0; contract version 2 with
+  `viewSize` and `align` in kit 1.6.0); the rest are added as
   callers need them, which keeps the version:*
   - `render(el, spec, sourcePath, owner)`, which draws a window: `SceneWindowSpec`
     is a window block's fields (`show`, and optionally `focus`, `zoom`, `view`,

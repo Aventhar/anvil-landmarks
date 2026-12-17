@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.5.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.6.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * What Anvil-Landmarks offers the rest of the suite.
  *
@@ -6,20 +6,24 @@
  * depending on the Anvil-Landmarks repo. The plugin implements this interface; the
  * compiler holds the two together.
  *
- * Version 1. Adding a method keeps the version; removing or changing one raises it.
+ * Version 2. Adding a method keeps the version; removing or changing one raises it.
+ * Version 2 replaced the window's `height` with `viewSize` and `align`.
  */
 
 import type { Component } from "obsidian";
 import type { AnvilApi } from "../registry";
 
 export const LANDMARKS_PLUGIN_ID = "anvil-landmarks";
-export const LANDMARKS_API_VERSION = 1;
+export const LANDMARKS_API_VERSION = 2;
 
 /** The code block language a scene, or a window onto one, is written in. */
 export const LANDMARKS_BLOCK_LANGUAGE = "anvil-landmarks";
 
 /** Ways to study a scene, which a window can open straight into. */
 export type LandmarksStudyMode = "reveal" | "where" | "what";
+
+/** Where a window narrower than its note sits. */
+export type LandmarksAlign = "left" | "center" | "right";
 
 /**
  * A window onto a scene: what a window block says, as `show:`, `focus:` and the rest.
@@ -36,8 +40,14 @@ export interface SceneWindowSpec {
 	view?: string;
 	/** Opens study mode, this way of studying chosen. */
 	study?: LandmarksStudyMode | null;
-	/** How tall the window is, in pixels. Left out, the scene's own height. */
-	height?: number | null;
+	/**
+	 * The window's size, written as in a block's `view-size:`: "640 x 320" in pixels,
+	 * kept to that shape and shrunk to fit, or "60% x 400", a share of the note's width
+	 * and a height in pixels. Left out, the scene's own.
+	 */
+	viewSize?: string | null;
+	/** Where the window sits when it's narrower than the note. Left out, centered. */
+	align?: LandmarksAlign | null;
 }
 
 export interface AnvilLandmarksApi extends AnvilApi {

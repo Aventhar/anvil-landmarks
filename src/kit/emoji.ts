@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.5.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.6.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The emoji the glyph picker offers: Unicode's list, read once when first needed, and
  * the skin tones the ones with people and hands can take.

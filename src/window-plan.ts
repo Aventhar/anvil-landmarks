@@ -7,6 +7,7 @@
 import { BlockLandmark, Scene, ViewerAlign, ViewSize } from "./scene/types";
 import { LandmarkRef, SceneNoteList } from "./view/landmarks";
 import { showView } from "./sidebar/changes";
+import { readAlign, readViewSize } from "./scene/values";
 
 /**
  * The note a window's `show:` names, as a link path to resolve: "[[Saltmarsh]]",
@@ -51,6 +52,32 @@ export interface WindowAsks {
 	viewSize: ViewSize | null;
 	/** Where the window sits: its own, not the scene's. */
 	align: ViewerAlign;
+}
+
+/**
+ * The size and place another plugin asks for through the contract, written as in a
+ * block: "640 x 320" or "60% x 400", and left, center or right. What can't be read
+ * is left to the scene, and said.
+ */
+export function contractPlace(spec: { viewSize?: string | null; align?: string | null }): {
+	viewSize: ViewSize | null;
+	align: ViewerAlign;
+	problems: string[];
+} {
+	const problems: string[] = [];
+	let viewSize: ViewSize | null = null;
+	let align: ViewerAlign = "center";
+	if (spec.viewSize) {
+		const read = readViewSize(spec.viewSize);
+		if ("problem" in read) problems.push(`The window's size "${spec.viewSize}" ${read.problem} It takes the scene's own.`);
+		else viewSize = read.value;
+	}
+	if (spec.align) {
+		const read = readAlign(spec.align);
+		if ("problem" in read) problems.push(`The window's align "${spec.align}" ${read.problem} It's centered.`);
+		else align = read.value;
+	}
+	return { viewSize, align, problems };
 }
 
 /**

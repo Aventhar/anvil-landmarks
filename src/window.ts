@@ -15,7 +15,7 @@ import { readSceneBlock } from "./scene/read";
 import { Problem, Scene, ViewerAlign, ViewSize } from "./scene/types";
 import { NoteLandmarkIndex } from "./view/note-index";
 import { SceneViewer } from "./view/viewer";
-import { findFocus, linkPath, windowScene } from "./window-plan";
+import { contractPlace, findFocus, linkPath, windowScene } from "./window-plan";
 
 /** What a window needs from the plugin. */
 export interface WindowHost {
@@ -52,11 +52,9 @@ export function drawWindow(
 	owner: Component,
 	place?: WindowPlace
 ): void {
-	// From the contract: a height alone is the full width at that height.
-	const { viewSize, align }: WindowPlace = place ?? {
-		viewSize: spec.height ? { width: 100, widthUnit: "%", height: spec.height } : null,
-		align: "center",
-	};
+	// From the contract, the size and place are written as in a block.
+	const asked = place ? { ...place, problems: [] } : contractPlace(spec);
+	const { viewSize, align } = asked;
 	const { app } = host;
 	el.addClass("anvil-landmarks");
 	const holder = el.createDiv({ cls: "lm-window" });
@@ -92,6 +90,7 @@ export function drawWindow(
 		// Note landmarks are on the first scene block in their note.
 		const notes = found.index === 0 ? host.noteIndex.on(file.path).landmarks : [];
 		const { scene, problems } = windowScene(found.scene, { view: spec.view ?? "", viewSize, align });
+		problems.unshift(...asked.problems);
 		const focus = spec.focus ? findFocus(scene, notes, spec.focus) : null;
 		if (spec.focus && !focus) problems.push(`No landmark in the scene goes by "${spec.focus}", so the window shows the whole picture.`);
 		const target: SceneTarget = { file, index: found.index };

@@ -5,7 +5,7 @@ import { Scene } from "../src/scene/types";
 import { NoteLandmark } from "../src/scene/note-landmark";
 import { deleteOverlay, renameOverlay } from "../src/editor/draft";
 import { showView } from "../src/sidebar/changes";
-import { findFocus, linkPath, windowScene } from "../src/window-plan";
+import { findFocus, linkPath, windowScene, contractPlace } from "../src/window-plan";
 
 const SOURCE = [
 	"picture: map.png",
@@ -113,5 +113,23 @@ describe("windows", () => {
 		const { block, problems } = readSceneBlock('show: "[[Saltmarsh]]"\nfocus: The Drowned Bell\nzoom: 2\nview: Player\nstudy: where\nview-size: 100% x 300');
 		expect(problems).toEqual([]);
 		expect(block).toEqual({ kind: "window", format: 1, show: "[[Saltmarsh]]", focus: "The Drowned Bell", zoom: 2, view: "Player", study: "where", viewSize: { width: 100, widthUnit: "%", height: 300 }, align: "center" });
+	});
+});
+
+describe("a window asked for through the contract", () => {
+	it("reads its size and place as a block writes them", () => {
+		expect(contractPlace({ viewSize: "640 x 320", align: "right" })).toEqual({ viewSize: { width: 640, widthUnit: "px", height: 320 }, align: "right", problems: [] });
+		expect(contractPlace({ viewSize: "60% x 400" }).viewSize).toEqual({ width: 60, widthUnit: "%", height: 400 });
+	});
+
+	it("leaves the size to the scene and centers it when nothing is asked", () => {
+		expect(contractPlace({})).toEqual({ viewSize: null, align: "center", problems: [] });
+	});
+
+	it("says what it can't read, and leaves it to the scene", () => {
+		const place = contractPlace({ viewSize: "tall", align: "middle" });
+		expect(place.viewSize).toBeNull();
+		expect(place.align).toBe("center");
+		expect(place.problems).toHaveLength(2);
 	});
 });
