@@ -342,3 +342,57 @@ export function handleSize(grid: Grid, at: Point): number {
 	const local = toGridFrame(grid, at);
 	return Math.abs(handleDown(grid) ? local.y - grid.offset.y : local.x - grid.offset.x);
 }
+
+/** A cell by column and row, counted from the one at the grid's offset. */
+export interface Cell {
+	col: number;
+	row: number;
+}
+
+/**
+ * The cell a point is in: a square's, the nearest dot's, or the hex whose middle is
+ * nearest. Worked out in the grid's own (unturned) frame.
+ */
+export function cellAt(grid: Grid, s: number, point: Point): Cell {
+	const p = toGridFrame(grid, point);
+	if (grid.kind === "hex") {
+		const { dx, dy } = hexLayout(grid, s);
+		const col = Math.round((p.x - grid.offset.x) / dx);
+		const row = Math.round((p.y - grid.offset.y) / dy);
+		let best: Cell = { col, row };
+		let distance = Infinity;
+		for (let c = col - 1; c <= col + 1; c++) {
+			for (let r2 = row - 1; r2 <= row + 1; r2++) {
+				const center = hexCenter(grid, s, c, r2);
+				const d = Math.hypot(center.x - p.x, center.y - p.y);
+				if (d < distance) {
+					distance = d;
+					best = { col: c, row: r2 };
+				}
+			}
+		}
+		return best;
+	}
+	const at = grid.kind === "dots" ? Math.round : Math.floor;
+	return { col: at((p.x - grid.offset.x) / s), row: at((p.y - grid.offset.y) / s) };
+}
+
+/**
+ * Hexes from one cell to another, each step into a neighbor. Flat hexes shift odd
+ * columns down half a hex, pointy ones odd rows across, as hexCenter places them.
+ */
+export function hexSteps(grid: Grid, a: Cell, b: Cell): number {
+	const odd = (n: number): number => ((n % 2) + 2) % 2;
+	const cube = (c: Cell): [number, number, number] => {
+		if (grid.orientation === "flat") {
+			const x = c.col;
+			const z = c.row - (c.col - odd(c.col)) / 2;
+			return [x, -x - z, z];
+		}
+		const x = c.col - (c.row - odd(c.row)) / 2;
+		const z = c.row;
+		return [x, -x - z, z];
+	};
+	const [p, q] = [cube(a), cube(b)];
+	return (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2])) / 2;
+}

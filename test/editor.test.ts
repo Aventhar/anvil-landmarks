@@ -189,7 +189,7 @@ describe("settings", () => {
 		});
 		expect(migrateData({ travel: [] }).travel).toEqual([]);
 		expect(migrateData({ gridPresets: [{ name: "Wilds", grid: "HEX 6 mi offset 3,4", opacity: 2, major: 5 }, { name: "Bad", grid: "circle 5" }] }).gridPresets).toEqual([
-			{ name: "Wilds", grid: "hex 6 mi flat", color: "", weight: 1, opacity: 0.4, major: 5, labels: false },
+			{ name: "Wilds", grid: "hex 6 mi flat", color: "", weight: 1, opacity: 0.4, major: 5, labels: false, rule: "straight" },
 		]);
 		expect(migrateData({ travel: [{ name: "Cart", speed: "2 mph", hoursPerDay: 30 }, { speed: "1 mph" }] }).travel).toEqual([
 			{ name: "Cart", icon: "", speed: "2 mph", hoursPerDay: null },

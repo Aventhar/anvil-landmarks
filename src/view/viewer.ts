@@ -17,6 +17,7 @@
 
 import { BoxKind, DrawShape, DrawStyle, Drawing, draggedBox, isBoxKind, outline, shapeAt, shapePath, thinned } from "../drawing/model";
 import { fittedSize, setSize } from "./fit-size";
+import { cellsText, gridCount, ruleGrid } from "../measure/grid-rules";
 import { App, Component, Keymap, MarkdownRenderer, Menu, TFile, setIcon } from "obsidian";
 import { Calibration, Corner, LandmarkShape, Point, Scene, Size } from "../scene/types";
 import { measuring, onMeasuringChange } from "../measure/current";
@@ -1515,7 +1516,16 @@ export class SceneViewer extends Component {
 			row.createSpan({ cls: "lm-measure-label", text: label });
 			row.createSpan({ cls: "lm-measure-value", text: value });
 		}
-		const travel = measured.kind === "ruler" || measured.kind === "path" ? travelTimes(pathLength(measured.points), this.options.scene, measuring()) : [];
+		// On a grid with a rule, lines and paths count cells, and travel goes by them.
+		const onGrid = measured.kind === "ruler" || measured.kind === "path" ? ruleGrid(this.options.scene, measuring().units) : null;
+		const cells = onGrid ? gridCount(onGrid.grid, onGrid.pixels, measured.points, onGrid.rule) : null;
+		if (onGrid && cells !== null) {
+			const row = rows.createDiv({ cls: "lm-measure-row" });
+			row.createSpan({ cls: "lm-measure-label", text: "On the grid" });
+			row.createSpan({ cls: "lm-measure-value", text: `${cellsText(cells, onGrid.cell)} · ${lengthText(cells * onGrid.pixels, ruler, measuring().decimals)}` });
+		}
+		const length = cells !== null && onGrid ? cells * onGrid.pixels : pathLength(measured.points);
+		const travel = measured.kind === "ruler" || measured.kind === "path" ? travelTimes(length, this.options.scene, measuring()) : [];
 		if (travel.length) this.drawTravel(panel, travel);
 		if (ruler.note) panel.createDiv({ cls: "lm-measure-note", text: ruler.note });
 		const actions = panel.createDiv({ cls: "lm-measure-actions" });

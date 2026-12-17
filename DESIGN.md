@@ -825,6 +825,12 @@ export. An exported file can be shared on its own: everything the scene needs is
     Later: export from the scene's own menu.*
 16. **Grid rules** for measuring on the grid layer (drawn from step 10): straight,
     diagonal steps, alternating diagonals, hex steps.
+    *Built: `rule:` on a grid layer (`straight`, `steps`, `alternate`; also read as
+    "diagonal steps", "hex steps", "5-10-5"), set as "Measuring on it" in the grid's
+    fields and carried by presets. `src/measure/grid-rules.ts` counts cells along a
+    line or path, alternating diagonals over the whole path; the measure panel adds
+    "On the grid: 4 squares · 20 ft" and travel times go by it. The top shown grid
+    with a rule is the one measured on. Triangles measure straight.*
 17. **Review status, before / after, tours.**
 18. **Canvas export.**
 19. Later: reveal, terrain costs for travel, tiling for huge pictures, import from
@@ -843,8 +849,7 @@ Steps 1–5 make a useful plugin. Steps 6–12 are what make it Landmarks.
   the last few. A block with parts that can't be read is left alone. Grids: flat or
   pointy hexes are a choice; lining up with a printed grid by dragging two handles;
   snapping is a toggle in the editor.
-- **Default grid rule**: straight-line distance, or whatever the scene's preset
-  suggests?
+- *Answered:* the default grid rule is straight; a preset carries its own rule.
 - **Spaced repetition for study mode**: record results on note landmarks (last right,
   next due) so Bases can list what's due, or work with existing spaced repetition
   plugins? Either way, later.

@@ -12,7 +12,7 @@ const mine: Definitions = {
 		{ name: "On foot", icon: "🚶", speed: "3 mph", hoursPerDay: 8 },
 		{ name: "Horse", icon: "🐎", speed: "30 mi per day", hoursPerDay: 8 },
 	],
-	grids: [{ name: "Wilderness", grid: "hex 6 mi flat", color: "", weight: 1, opacity: 0.4, major: null, labels: true }],
+	grids: [{ name: "Wilderness", grid: "hex 6 mi flat", color: "", weight: 1, opacity: 0.4, major: null, labels: true, rule: "straight" }],
 };
 
 const read = (text: string): Definitions => {

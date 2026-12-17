@@ -72,9 +72,19 @@ export interface GridStyle {
 	major: number | null;
 	/** Coordinates in each cell: A1 for squares, 0101 (column, row) for hexes. */
 	labels: boolean;
+	/** How a distance is counted on it when measuring. */
+	rule: GridRule;
 }
 
-export const DEFAULT_GRID_STYLE: GridStyle = { color: "", weight: 1, major: null, labels: false };
+/**
+ * How distance is counted on a grid: straight, as the crow flies; in steps, a
+ * diagonal (or, on hexes, each hex) counting as one; or alternating, diagonals counting
+ * one, then two, then one (as many tabletop games count them).
+ */
+export type GridRule = "straight" | "steps" | "alternate";
+export const GRID_RULES: GridRule[] = ["straight", "steps", "alternate"];
+
+export const DEFAULT_GRID_STYLE: GridStyle = { color: "", weight: 1, major: null, labels: false, rule: "straight" };
 
 /**
  * What a landmark is drawn with:

@@ -6,7 +6,7 @@
 
 import { App, Notice, Setting } from "obsidian";
 import { addColorSwatch } from "./color-field";
-import { Grid, GridStyle } from "./scene/types";
+import { Grid, GridRule, GridStyle } from "./scene/types";
 import { normalAngle, readGrid, readPoint } from "./scene/values";
 import { num } from "./scene/write";
 
@@ -203,6 +203,24 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 						return;
 					}
 					style.major = value ? n : null;
+					changed(false);
+				});
+			});
+	}
+
+	if (grid.kind !== "triangle") {
+		const hex = grid.kind === "hex";
+		new Setting(el)
+			.setName("Measuring on it")
+			.setDesc(
+				"How measured lines and paths count distance on this grid, and so travel times. Straight is as the crow flies; the others count cells, shown beside the length."
+			)
+			.addDropdown((d) => {
+				d.addOption("straight", "Straight");
+				d.addOption("steps", hex ? "Hex by hex" : "In steps, a diagonal counting one");
+				if (!hex) d.addOption("alternate", "Diagonals alternate one and two");
+				d.setValue(hex && style.rule === "alternate" ? "steps" : style.rule).onChange((value) => {
+					style.rule = value as GridRule;
 					changed(false);
 				});
 			});

@@ -161,7 +161,7 @@ describe("grid layers in the block", () => {
 		expect(first.layers[0].content).toEqual({
 			kind: "grid",
 			grid: { kind: "square", size: 5, unit: "ft", orientation: "flat", offset: { x: 3, y: 4 }, angle: 0 },
-			style: { color: "#336699", weight: 2, major: 5, labels: true },
+			style: { color: "#336699", weight: 2, major: 5, labels: true, rule: "straight" },
 		});
 		expect(first.layers[1].content).toMatchObject({ grid: { kind: "hex", size: 70, unit: "", orientation: "pointy" } });
 		expect(first.defaultLayers?.map((l) => l.name)).toEqual(["Squares"]);

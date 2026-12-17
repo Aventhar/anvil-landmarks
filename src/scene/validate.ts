@@ -8,6 +8,7 @@
 import {
 	BlockLandmark,
 	DEFAULT_GRID_STYLE,
+	GridRule,
 	GridStyle,
 	Layer,
 	Overlay,
@@ -71,6 +72,7 @@ const LAYER_KEYS = new Set([
 	"weight",
 	"major",
 	"labels",
+	"rule",
 	"at",
 	"size",
 	"scale",
@@ -287,6 +289,12 @@ function readGridStyle(item: Record_, where: string, check: Checker): GridStyle 
 		const on = yesNo(item.labels);
 		if (on === null) check.warn(`${where}, labels`, "should be true or false. It's ignored for now.");
 		style.labels = on ?? false;
+	}
+	const rule = text(item.rule);
+	if (rule) {
+		const read = readGridRule(rule);
+		if (read) style.rule = read;
+		else check.warn(`${where}, rule`, "should be straight, steps or alternate. Distances are measured straight for now.");
 	}
 	return style;
 }
@@ -524,4 +532,13 @@ function readOverlays(value: unknown, check: Checker): Overlay[] {
 		overlays.push({ name, content, corner, offset, width: check.number(item, "width", `${where}, width`), hidden, locked });
 	});
 	return overlays;
+}
+
+/** "steps", "alternate", "straight", and the ways people say them. */
+export function readGridRule(value: string): GridRule | null {
+	const word = value.trim().toLowerCase();
+	if (["straight", "euclidean", "crow"].includes(word)) return "straight";
+	if (["steps", "step", "diagonal steps", "hex steps", "chebyshev"].includes(word)) return "steps";
+	if (["alternate", "alternating", "alternating diagonals", "5-10-5", "1-2-1"].includes(word)) return "alternate";
+	return null;
 }

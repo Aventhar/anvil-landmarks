@@ -97,6 +97,7 @@ function layerLines(layer: Layer): string[] {
 		if (style.weight !== DEFAULT_GRID_STYLE.weight) lines.push(`    weight: ${num(style.weight)}`);
 		if (style.major) lines.push(`    major: ${num(style.major)}`);
 		if (style.labels) lines.push("    labels: true");
+		if (style.rule !== "straight") lines.push(`    rule: ${style.rule}`);
 	}
 	if (layer.at.x || layer.at.y) lines.push(`    at: ${point(layer.at)}`);
 	if (layer.size) lines.push(`    size: ${size(layer.size)}`);

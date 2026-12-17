@@ -81,7 +81,9 @@ from `Aventhar/anvil-landmarks`. Built so far:
   length that follows the scale (`5 ft`, `6 mi`), with its color, line width,
   heavier lines (or bigger dots) every few cells, and coordinates (A1, or 0101 for hexes). In the
   editor, drag two handles to line a grid up with one printed in the picture, and
-  turn on the magnet to snap points to it. Grids come from presets: seven built in, and
+  turn on the magnet to snap points to it. A grid can set how distance is measured on
+  it (straight, in steps with diagonals counting one, alternating diagonals one and
+  two, or hex by hex), and measurements then count its cells. Grids come from presets: seven built in, and
   your own in Settings, shared with Export and Import.
 - **Frames and overlays**: a frame is a picture with see-through parts (an old map's
   border, a photo mount) stretched over the whole picture, under the pins, and shown

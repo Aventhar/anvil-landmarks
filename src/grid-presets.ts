@@ -4,7 +4,8 @@
  * files as units and travel modes. Plain code, no Obsidian.
  */
 
-import { DEFAULT_GRID_STYLE, Layer } from "./scene/types";
+import { DEFAULT_GRID_STYLE, GridRule, Layer } from "./scene/types";
+import { readGridRule } from "./scene/validate";
 import { readGrid } from "./scene/values";
 import { isColor } from "./scene/values";
 import { gridText } from "./scene/write";
@@ -20,6 +21,8 @@ export interface GridPreset {
 	opacity: number;
 	major: number | null;
 	labels: boolean;
+	/** How distance is counted on it. */
+	rule: GridRule;
 }
 
 const preset = (name: string, grid: string, more: Partial<GridPreset> = {}): GridPreset => ({
@@ -30,6 +33,7 @@ const preset = (name: string, grid: string, more: Partial<GridPreset> = {}): Gri
 	opacity: 0.4,
 	major: null,
 	labels: false,
+	rule: "straight",
 	...more,
 });
 
@@ -67,12 +71,13 @@ export function readGridPreset(saved: unknown): GridPreset | null {
 		typeof value === "number" && ok(value) ? value : fallback;
 	return {
 		name,
-		grid: gridText({ ...grid.value, offset: { x: 0, y: 0 } }),
+		grid: gridText({ ...grid.value, offset: { x: 0, y: 0 }, angle: 0 }),
 		color,
 		weight: number(record.weight, (n) => n > 0 && n <= 20, 1),
 		opacity: number(record.opacity, (n) => n >= 0 && n <= 1, 0.4),
 		major: typeof record.major === "number" && Number.isInteger(record.major) && record.major >= 2 ? record.major : null,
 		labels: record.labels === true,
+		rule: (typeof record.rule === "string" ? readGridRule(record.rule) : null) ?? "straight",
 	};
 }
 
@@ -84,7 +89,7 @@ export function presetLayer(p: GridPreset, name: string): Layer {
 		content: {
 			kind: "grid",
 			grid: "problem" in grid ? { kind: "square", size: 70, unit: "", orientation: "flat", offset: { x: 0, y: 0 }, angle: 0 } : grid.value,
-			style: { ...DEFAULT_GRID_STYLE, color: p.color, weight: p.weight, major: p.major, labels: p.labels },
+			style: { ...DEFAULT_GRID_STYLE, color: p.color, weight: p.weight, major: p.major, labels: p.labels, rule: p.rule },
 		},
 		at: { x: 0, y: 0 },
 		size: null,
@@ -100,7 +105,16 @@ export function presetLayer(p: GridPreset, name: string): Layer {
 export function presetFrom(layer: Layer, name: string): GridPreset | null {
 	if (layer.content.kind !== "grid") return null;
 	const { grid, style } = layer.content;
-	return { name, grid: gridText({ ...grid, offset: { x: 0, y: 0 } }), color: style.color, weight: style.weight, opacity: layer.opacity, major: style.major, labels: style.labels };
+	return {
+		name,
+		grid: gridText({ ...grid, offset: { x: 0, y: 0 }, angle: 0 }),
+		color: style.color,
+		weight: style.weight,
+		opacity: layer.opacity,
+		major: style.major,
+		labels: style.labels,
+		rule: style.rule,
+	};
 }
 
 /** A layer name not taken in the scene: "Grid", "Grid 2". */
@@ -115,5 +129,6 @@ export function describePreset(p: GridPreset): string {
 	const parts = [p.grid];
 	if (p.major) parts.push(`${p.grid.startsWith("dots") ? "bigger" : "heavier"} every ${p.major}`);
 	if (p.labels) parts.push("coordinates");
+	if (p.rule !== "straight") parts.push(p.rule === "steps" ? "measured in steps" : "alternating diagonals");
 	return parts.join(", ");
 }
