@@ -10,6 +10,7 @@
  */
 
 import type { Look } from "../look";
+import type { LandmarkIcon } from "../scene/types";
 import { App, ItemView, Modal, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
 import { EditorState, SceneEditor } from "./editor";
 import { SceneTarget } from "./save";
@@ -31,6 +32,8 @@ export interface EditorPlugin {
 	fontFamilies(): string[];
 	/** Where new drawings go: the Anvil folder's Drawings. */
 	drawingsFolder(): string;
+	/** Opens the glyph picker on an icon; `done` gets what was picked. */
+	pickIcon(current: LandmarkIcon | null, done: (icon: LandmarkIcon) => void): void;
 	/** A tab or window closed with unsaved changes: ask what to do with them. */
 	unsavedEditorClosed(state: EditorState): void;
 	/** The changes an editor tab opened to keep editing should start with, once. */

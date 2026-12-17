@@ -4,12 +4,14 @@
  * settings".
  */
 
-import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, normalizePath } from "obsidian";
+import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, TextComponent, normalizePath } from "obsidian";
 import { TravelModeDef, readSpeed, timeUnitsFor } from "./measure/travel";
 import { UnitDef, Units } from "./measure/units";
 import { describePreset, readGridPreset } from "./grid-presets";
 import { Choice, Definition, Definitions, Incoming, SECTIONS, Section, applyImport, exportText, planImport, readExchange } from "./measure/exchange";
 import { readIcon } from "./scene/values";
+import { iconText } from "./scene/write";
+import type { LandmarkIcon } from "./scene/types";
 import { readTravelMode, readUnitDef } from "./settings";
 import { freePath } from "./anvil-folder";
 
@@ -21,7 +23,9 @@ export class TravelModeModal extends Modal {
 		private others: TravelModeDef[],
 		private units: Units,
 		private timeUnits: UnitDef[],
-		private done: (mode: TravelModeDef) => void
+		private done: (mode: TravelModeDef) => void,
+		/** Opens the glyph picker on an icon. */
+		private pickIcon: (current: LandmarkIcon | null, done: (icon: LandmarkIcon) => void) => void
 	) {
 		super(app);
 	}
@@ -44,6 +48,7 @@ export class TravelModeModal extends Modal {
 			return "";
 		};
 		let save: ((enabled: boolean) => void) | null = null;
+		let iconInput: TextComponent | null = null;
 		const check = (): void => {
 			const text = problem();
 			problemEl.setText(text);
@@ -64,11 +69,25 @@ export class TravelModeModal extends Modal {
 		new Setting(this.contentEl)
 			.setName("Icon")
 			.setDesc("Shown beside its time: an emoji, or lucide:footprints. Empty for none.")
-			.addText((t) =>
+			.addText((t) => {
 				t.setValue(draft.icon).onChange((v) => {
 					draft.icon = v.trim();
 					check();
-				})
+				});
+				iconInput = t;
+			})
+			.addExtraButton((b) =>
+				b
+					.setIcon("smile-plus")
+					.setTooltip("Choose an icon")
+					.onClick(() => {
+						const read = draft.icon ? readIcon(draft.icon) : null;
+						this.pickIcon(read && "value" in read ? read.value : null, (picked) => {
+							draft.icon = iconText(picked);
+							iconInput?.setValue(draft.icon);
+							check();
+						});
+					})
 			);
 		new Setting(this.contentEl)
 			.setName("Speed")

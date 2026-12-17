@@ -20,8 +20,12 @@ from `Aventhar/anvil-landmarks`. Built so far:
   scene in a note without Ctrl or ⌘, and what the middle and right buttons do (pan,
   fit the picture, or nothing).
 - **Landmarks** marked on the picture with an icon and a label, the same size at any
-  zoom. Icons can be one of Obsidian's (`lucide:anchor`), an emoji, or your own
-  picture (`image:Icons/tower.png`: SVG, PNG, JPEG, GIF, WebP, AVIF or BMP). Click or
+  zoom. Icons can be one of Obsidian's (`lucide:anchor`), an emoji, a character from
+  a font you've imported with Anvil-Tools, or your own picture
+  (`image:Icons/tower.png`: SVG, PNG, JPEG, GIF, WebP, AVIF or BMP). Type one, or
+  choose it in the glyph picker: the smiley button beside the editor's Icon field, a
+  travel mode's Icon, or the command **Choose this note's landmark icon** on a note
+  landmark. Click or
   tap one, or press Enter on it, for its popup: its name, other names, and its link
   to a note or a web page.
 - **Areas and paths**: an area is any outline (a room, a country, a face), a path a
@@ -197,8 +201,6 @@ What they share:
 
 With Anvil-Landmarks in particular (planned; see [DESIGN.md](DESIGN.md)):
 
-- **Landmark icons from the shared glyph picker**: a character from any font you've
-  imported with Anvil-Tools, an emoji, an icon, or your own pictures: SVG, PNG, JPEG, GIF, WebP, AVIF or BMP.
 - **Scenes in the Anvil folder**: pictures in `Images`, drawings in `Drawings`, icon
   art from `Vectors` and `Raster`, and scene exports in `Exports`.
 - **Landmark notes drawn with Anvil-Layouts**: a landmark's popup can show its note

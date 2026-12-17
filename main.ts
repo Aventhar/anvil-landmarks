@@ -42,6 +42,13 @@ import { writeNotes } from "./src/editor/save-notes";
 import { sameNotes, sameScene } from "./src/editor/draft";
 import { LandmarksSettingTab } from "./src/settings-tab";
 import { drawProblems } from "./src/problems-view";
+import { GlyphPickerHost, GlyphPickerModal } from "./src/kit/ui/glyph-picker";
+import { iconOfPick, pickOf } from "./src/icon-pick";
+import { lucideId } from "./src/view/marks";
+import { LandmarkIcon } from "./src/scene/types";
+import { NOTE_PROPERTIES } from "./src/scene/note-landmark";
+import { readIcon } from "./src/scene/values";
+import { iconText } from "./src/scene/write";
 
 /**
  * Every sample file this build was made with, as [path from examples/, SHA-256],
@@ -186,6 +193,25 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			},
 		});
 		this.addCommand({
+			id: "choose-landmark-icon",
+			name: "Choose this note's landmark icon",
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				const frontmatter = file ? this.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
+				if (!file || !frontmatter || frontmatter[NOTE_PROPERTIES.on] === undefined) return false;
+				if (!checking) {
+					const value: unknown = frontmatter[NOTE_PROPERTIES.icon];
+					const read = typeof value === "string" && value.trim() ? readIcon(value) : null;
+					this.pickIcon(read && "value" in read ? read.value : null, (icon) => {
+						void this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+							fm[NOTE_PROPERTIES.icon] = iconText(icon);
+						});
+					});
+				}
+				return true;
+			},
+		});
+		this.addCommand({
 			id: "import-scene",
 			name: "Import scene",
 			callback: () => {
@@ -212,6 +238,35 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	/** The Import fonts tool's families, offered first for label fonts. Empty without Anvil-Tools. */
 	fontFamilies(): string[] {
 		return this.tools?.fonts().map((f) => f.family) ?? [];
+	}
+
+	/** The last font an icon was picked from, so the picker opens on it again. */
+	private iconFont = "";
+
+	/** What the glyph picker needs: fonts and their characters come from Anvil-Tools. */
+	private glyphPickerHost(): GlyphPickerHost {
+		return {
+			app: this.app,
+			anvilFamilies: () => this.fontFamilies(),
+			vectorsFolder: () => normalizePath(anvilSubfolderOf(this.data.folder, "vectors")),
+			rasterFolder: () => normalizePath(anvilSubfolderOf(this.data.folder, "raster")),
+			glyphsOf: async (font, doc) => {
+				if (!this.tools) return { problem: "A font's characters are listed by Anvil-Tools, which isn't installed or is turned off." };
+				if (!this.tools.glyphsOf) return { problem: "Listing a font's characters needs a newer Anvil-Tools." };
+				return this.tools.glyphsOf(font, doc);
+			},
+		};
+	}
+
+	/** Opens the glyph picker on an icon; `done` gets what was picked. */
+	pickIcon(current: LandmarkIcon | null, done: (icon: LandmarkIcon) => void): void {
+		const start = pickOf(current, (name) => lucideId(name) ?? `lucide-${name}`, this.iconFont);
+		new GlyphPickerModal(this.glyphPickerHost(), start, (pick) => {
+			const icon = iconOfPick(pick);
+			if (!icon) return;
+			if (icon.kind === "glyph") this.iconFont = icon.font;
+			done(icon);
+		}).open();
 	}
 
 	/** Opens the scene sidebar in the right sidebar, or brings it forward; on a scene, when given one. */

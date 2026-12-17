@@ -10,10 +10,10 @@
  * Changes wait for Save. See DESIGN.md, The scene editor.
  */
 
-import { App, ButtonComponent, Component, Menu, Notice, Platform, Setting, TFile, setIcon } from "obsidian";
+import { App, ButtonComponent, Component, Menu, Notice, Platform, Setting, TFile, TextComponent, setIcon } from "obsidian";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
-import { BlockLandmark, Corner, Layer, LandmarkShape, Overlay, Point, Problem, Scene, VIEWER_ALIGNS, ViewerAlign } from "../scene/types";
+import { BlockLandmark, Corner, Layer, LandmarkIcon, LandmarkShape, Overlay, Point, Problem, Scene, VIEWER_ALIGNS, ViewerAlign } from "../scene/types";
 import { measuring } from "../measure/current";
 import { figures, figuresText, sceneRuler } from "../measure/measure";
 import { readSpeed, readTravelItem, timeUnitsFor, travelText, travelTimes } from "../measure/travel";
@@ -114,6 +114,8 @@ export interface EditorHost {
 	fontFamilies(): string[];
 	/** Where new drawings go: the Anvil folder's Drawings. */
 	drawingsFolder(): string;
+	/** Opens the glyph picker on an icon; `done` gets what was picked. */
+	pickIcon(current: LandmarkIcon | null, done: (icon: LandmarkIcon) => void): void;
 }
 
 const TOOLS: Array<{ tool: CanvasTool; icon: string; label: string; hint: string }> = [
@@ -2069,7 +2071,9 @@ export class SceneEditor extends Component {
 	private placeFields(el: HTMLElement, landmark: BlockLandmark): void {
 		const { draft } = this.state as EditorState;
 		const icon = new Setting(el).setName("Icon").setDesc("Such as lucide:anchor, or an emoji.");
+		let iconInput: TextComponent | null = null;
 		icon.addText((t) => {
+			iconInput = t;
 			t.setPlaceholder("lucide:map-pin").setValue(landmark.icon ? iconText(landmark.icon) : "");
 			t.onChange((value) => {
 				const text = value.trim();
@@ -2082,6 +2086,20 @@ export class SceneEditor extends Component {
 				this.changed(false, false);
 			});
 		});
+		icon.addExtraButton((b) =>
+			b
+				.setIcon("smile-plus")
+				.setTooltip("Choose an icon")
+				.onClick(() =>
+					this.host.pickIcon(landmark.icon, (picked) => {
+						iconInput?.setValue(iconText(picked));
+						iconInput?.inputEl.removeClass("lm-invalid");
+						icon.setDesc("Such as lucide:anchor, or an emoji.");
+						landmark.icon = picked;
+						this.changed(false, false);
+					})
+				)
+		);
 
 		const locked = layerLocked(draft, landmark.layer);
 		if (locked) el.createDiv({ cls: "lm-editor-hint", text: `On ${landmark.layer}, which is locked: it can't be moved, reshaped or taken off until the layer is unlocked.` });

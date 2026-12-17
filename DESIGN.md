@@ -621,12 +621,12 @@ export. An exported file can be shared on its own: everything the scene needs is
    as a dialog, a window or a tab (a setting). The tree lists the picture, layers
    (show / hide, lock, move, delete) and landmarks by layer (delete); Selected edits the
    scene's picture, size and height, a layer's name, file, opacity, hidden and locked,
-   and a landmark's label, aliases, link, icon (as text until step 13) and layer. The
+   and a landmark's label, aliases, link, icon (typed, or chosen in the glyph picker since step 13) and layer. The
    canvas shows the picture; landmarks and tools arrive with step 4.*
 4. **Block landmarks**: points with label, link and Lucide icon; add, drag, delete;
    popups. *Built: `src/view/marks.ts` and `landmarks.ts`. Points are drawn as pins
    at a constant screen size, with Lucide, emoji and picture icons (font glyphs show
-   their character; the glyph picker comes with step 13); a missing icon is a faded
+   their character, chosen in the glyph picker since step 13); a missing icon is a faded
    pin. Landmarks on hidden layers aren't drawn. Viewing, a click, tap or Enter opens
    the popup (label, other names, link). In the editor: Select and Add a point tools,
    drag to move (not on a locked layer), arrows nudge, Delete deletes, all undoable.*
@@ -801,6 +801,13 @@ export. An exported file can be shared on its own: everything the scene needs is
     property other than `landmark-at` isn't planned: one name keeps notes readable
     everywhere.*
 13. **Every icon kind**, through the glyph picker, which moved to anvil-kit in 1.2.0.
+    *Built: `src/icon-pick.ts` maps an icon to the picker's tabs and back (lucide ↔
+    Icon, emoji ↔ Emoji, glyph ↔ Font character, image ↔ Picture), tested on its own.
+    `main.pickIcon` opens the picker on the icon's tab with it highlighted, and
+    remembers the last font. A font's characters come from Anvil-Tools' `glyphsOf`;
+    without it, the tab says why. The picker opens from a button beside the editor's
+    Icon field (block and note landmarks alike), beside a travel mode's Icon, and from
+    the command "Choose this note's landmark icon", which writes `landmark-icon`.*
 14. **Drawing layers**, saved as SVG. Colors from a simple picker with the
     user's recent ones, line weight, fill and stroke; straight lines, freehand, and
     paths that close by snapping to their first point; circles, ellipses, squares,

@@ -16,6 +16,7 @@ import { ExportModal, ImportFileModal, TravelModeModal, importFile } from "./tra
 import { BUILT_IN_PRESETS, GridPreset, describePreset } from "./grid-presets";
 import { GridPresetModal } from "./grid-modals";
 import { lookRows } from "./look-fields";
+import type { LandmarkIcon } from "./scene/types";
 
 export type SettingsHost = Plugin &
 	SampleInstaller & {
@@ -27,6 +28,7 @@ export type SettingsHost = Plugin &
 		setUseToolsFolder(on: boolean): Promise<void>;
 		exportsFolder(): string;
 		fontFamilies(): string[];
+		pickIcon(current: LandmarkIcon | null, done: (icon: LandmarkIcon) => void): void;
 	/** The suite's palette, shared with every Anvil plugin. */
 	palette: PaletteStore;
 	};
@@ -508,7 +510,8 @@ export class LandmarksSettingTab extends PluginSettingTab {
 				if (index >= 0) data.travel[index] = changed;
 				else data.travel.push(changed);
 				void this.plugin.save().then(() => this.update());
-			}
+			},
+			(current, done) => this.plugin.pickIcon(current, done)
 		).open();
 	}
 
