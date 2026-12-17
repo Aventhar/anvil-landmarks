@@ -95,7 +95,7 @@ export function presetMenu(own: GridPreset[], at: HTMLElement, pick: (preset: Gr
 		menu.addItem((item) =>
 			item
 				.setTitle(preset.name)
-				.setIcon(preset.grid.startsWith("hex") ? "hexagon" : preset.grid.startsWith("dots") ? "grip" : "grid")
+				.setIcon(preset.grid.startsWith("hex") ? "hexagon" : preset.grid.startsWith("dots") ? "grip" : preset.grid.startsWith("triangle") ? "triangle" : "grid")
 				.onClick(() => pick(preset))
 		);
 	}

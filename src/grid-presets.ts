@@ -83,7 +83,7 @@ export function presetLayer(p: GridPreset, name: string): Layer {
 		name,
 		content: {
 			kind: "grid",
-			grid: "problem" in grid ? { kind: "square", size: 70, unit: "", orientation: "flat", offset: { x: 0, y: 0 } } : grid.value,
+			grid: "problem" in grid ? { kind: "square", size: 70, unit: "", orientation: "flat", offset: { x: 0, y: 0 }, angle: 0 } : grid.value,
 			style: { ...DEFAULT_GRID_STYLE, color: p.color, weight: p.weight, major: p.major, labels: p.labels },
 		},
 		at: { x: 0, y: 0 },

@@ -139,12 +139,20 @@ export function readCalibration(value: unknown): Read<Calibration> {
  */
 export function readGrid(value: unknown): Read<Grid> {
 	let rest = typeof value === "string" ? value.trim() : "";
-	const head = new RegExp(String.raw`^(square|hex|dots?)\s+(${NUMBER})\s*`, "i").exec(rest);
+	const head = new RegExp(String.raw`^(square|hex|dots?|triangles?)\s+(${NUMBER})\s*`, "i").exec(rest);
 	const size = positive(head?.[2]);
 	if (!head || size === null) {
-		return bad("should be square, hex or dots and a cell size, such as square 70, square 5 ft, dots 5 mm or hex 1 mi offset 10,5.");
+		return bad(
+			"should be square, hex, triangle or dots and a cell size, such as square 70, square 5 ft, dots 5 mm, triangle 1 in or hex 1 mi offset 10,5 angle 12."
+		);
 	}
 	rest = rest.slice(head[0].length);
+	let angle = 0;
+	const turned = new RegExp(String.raw`\s*\b(?:angle|turned|rotated)\s+(${NUMBER})\s*(?:°|deg(?:rees)?)?$`, "i").exec(rest);
+	if (turned) {
+		angle = normalAngle(Number(turned[1]));
+		rest = rest.slice(0, turned.index);
+	}
 	let offset: Point = { x: 0, y: 0 };
 	const at = /\s*\boffset\s+(.+)$/i.exec(rest);
 	if (at) {
@@ -160,8 +168,17 @@ export function readGrid(value: unknown): Read<Grid> {
 		rest = rest.slice(0, turn.index);
 	}
 	const unit = rest.trim();
-	const kind = head[1].toLowerCase().replace(/^dot$/, "dots") as Grid["kind"];
-	return ok({ kind, size, unit: unit.toLowerCase() === "px" ? "" : unit, orientation, offset });
+	const kind = head[1].toLowerCase().replace(/^dot$/, "dots").replace(/^triangles$/, "triangle") as Grid["kind"];
+	return ok({ kind, size, unit: unit.toLowerCase() === "px" ? "" : unit, orientation, offset, angle });
+}
+
+/** An angle in degrees, from -180 (left out) to 180, rounded to a hundredth. */
+export function normalAngle(degrees: number): number {
+	if (!Number.isFinite(degrees)) return 0;
+	let a = degrees % 360;
+	if (a > 180) a -= 360;
+	if (a <= -180) a += 360;
+	return Math.round(a * 100) / 100 || 0;
 }
 
 /**

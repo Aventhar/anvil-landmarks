@@ -778,8 +778,11 @@ export. An exported file can be shared on its own: everything the scene needs is
       layers, `landmark-zoom` on note landmarks, read by `readZoomRange` in
       `src/scene/values.ts`; set in the editor, and for layers in the sidebar.*
     - **More grids**: dot grids. *Built: `dots 5 mm`, a dot at each corner, bigger
-      every N, snapping to the dots.* Later: triangle grids, and grids turned to any
-      angle to match a printed one.
+      every N, snapping to the dots. Triangle grids (`triangle 1 in`: rows and two
+      slants, snapping to corners and centers, no coordinates) and turned grids
+      (`angle 12`, also read as `turned` or `rotated`): worked out unturned in the
+      grid's own frame about its offset and drawn turned as a whole; snapping and the
+      line-up handles work in that frame. The editor and sidebar have a Turned field.*
     - **Mouse buttons**: see Viewing. *Built: three settings under Viewing.*
 11. **Presets and the sample vault**, one sample per use. *Samples started early:
     `examples/Anvil-Landmarks Examples/` holds five scenes (map, floor plan, garden,

@@ -1,13 +1,13 @@
 /**
  * A grid's settings as fields: its cells, size, which way hexes point, where it's lined
- * up, and how it's drawn. Shared by the scene editor, the scene sidebar and the grid
+ * up and turned, and how it's drawn. Shared by the scene editor, the scene sidebar and the grid
  * preset dialog, so a grid is set up the same way wherever it is.
  */
 
 import { App, Notice, Setting } from "obsidian";
 import { addColorSwatch } from "./color-field";
 import { Grid, GridStyle } from "./scene/types";
-import { readGrid, readPoint } from "./scene/values";
+import { normalAngle, readGrid, readPoint } from "./scene/values";
 import { num } from "./scene/write";
 
 /** What the fields change, in place. */
@@ -38,7 +38,7 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		.setName("Cells")
 		.addDropdown((d) =>
 			d
-				.addOptions({ square: "Squares", hex: "Hexes", dots: "Dots" })
+				.addOptions({ square: "Squares", hex: "Hexes", triangle: "Triangles", dots: "Dots" })
 				.setValue(grid.kind)
 				.onChange((value) => {
 					grid.kind = value as Grid["kind"];
@@ -51,7 +51,9 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		.setDesc(
 			grid.kind === "square"
 				? "Across a square: 70 for picture pixels, or a length such as 5 ft, measured by the scene's scale."
-				: grid.kind === "dots"
+				: grid.kind === "triangle"
+					? "Along a triangle's side: 70 for picture pixels, or a length such as 1 in, measured by the scene's scale."
+					: grid.kind === "dots"
 					? "From one dot to the next: 70 for picture pixels, or a length such as 5 mm, measured by the scene's scale."
 					: "Across a hex, from one flat side to the other: 70 for picture pixels, or a length such as 6 mi, measured by the scene's scale."
 		)
@@ -89,7 +91,7 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		new Setting(el)
 			.setName("Lined up at")
 			.setDesc(
-				`Where a ${grid.kind === "square" ? "square's corner" : grid.kind === "dots" ? "dot" : "hex's center"} sits on the picture, in pixels: to line ` +
+				`Where a ${grid.kind === "square" ? "square's corner" : grid.kind === "dots" ? "dot" : grid.kind === "triangle" ? "triangle's corner" : "hex's center"} sits on the picture, in pixels: to line ` +
 					"the grid up with one printed on it. Or drag the handles on the picture."
 			)
 			.addText((t) => {
@@ -102,6 +104,29 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 						return;
 					}
 					grid.offset = read.value;
+					changed(false);
+				});
+			});
+	}
+
+	// Like the offset, an angle lines a layer up with its picture: presets have none.
+	if (options.offset) {
+		new Setting(el)
+			.setName("Turned")
+			.setDesc("Degrees clockwise, to match a grid printed at an angle: 12, or -30. Empty or 0 for straight.")
+			.addText((t) => {
+				const text = (): string => (grid.angle ? num(grid.angle) : "");
+				t.setValue(text()).setPlaceholder("0");
+				t.inputEl.addEventListener("change", () => {
+					const value = t.getValue().trim().replace(/°$/, "");
+					const n = Number(value || "0");
+					if (!Number.isFinite(n)) {
+						new Notice("Turned is a number of degrees, such as 12 or -30.");
+						t.setValue(text());
+						return;
+					}
+					grid.angle = normalAngle(n);
+					t.setValue(text());
 					changed(false);
 				});
 			});
@@ -162,14 +187,18 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		const dots = grid.kind === "dots";
 		new Setting(el)
 			.setName(dots ? "Bigger dots every" : "Heavier lines every")
-			.setDesc(dots ? "How many dots between bigger ones, across and down. Empty for none." : "How many squares between heavier lines, as on graph paper. Empty for none.")
+			.setDesc(
+				dots
+					? "How many dots between bigger ones, across and down. Empty for none."
+					: `How many ${grid.kind === "triangle" ? "triangles" : "squares"} between heavier lines, as on graph paper. Empty for none.`
+			)
 			.addText((t) => {
 				t.setValue(style.major ? String(style.major) : "").setPlaceholder("5");
 				t.inputEl.addEventListener("change", () => {
 					const value = t.getValue().trim();
 					const n = Number(value);
 					if (value && (!Number.isInteger(n) || n < 2)) {
-						new Notice(dots ? "Bigger dots come every 2 or more dots." : "Heavier lines come every 2 or more squares.");
+						new Notice(dots ? "Bigger dots come every 2 or more dots." : "Heavier lines come every 2 or more cells.");
 						t.setValue(style.major ? String(style.major) : "");
 						return;
 					}
@@ -179,6 +208,8 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 			});
 	}
 
+	// Triangles aren't counted one agreed way, so they have no coordinates.
+	if (grid.kind === "triangle") return;
 	new Setting(el)
 		.setName("Coordinates")
 		.setDesc(grid.kind === "hex" ? "0101, 0201… in each hex, column then row." : "A1, B1… in each square.")

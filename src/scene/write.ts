@@ -69,7 +69,8 @@ export function gridText(g: Grid): string {
 	const unit = g.unit ? ` ${g.unit}` : "";
 	const turn = g.kind === "hex" ? ` ${g.orientation}` : "";
 	const offset = g.offset.x || g.offset.y ? ` offset ${num(g.offset.x)},${num(g.offset.y)}` : "";
-	return `${g.kind} ${num(g.size)}${unit}${turn}${offset}`;
+	const angle = g.angle ? ` angle ${num(g.angle)}` : "";
+	return `${g.kind} ${num(g.size)}${unit}${turn}${offset}${angle}`;
 }
 
 export function iconText(icon: LandmarkIcon): string {

@@ -103,12 +103,16 @@ export function drawLayers(el: HTMLElement, framesEl: HTMLElement, scene: Scene,
 			"--lm-grid-weight": String(style.weight),
 			...(style.color ? { "--lm-grid-color": style.color } : {}),
 		});
+		// Everything in one group, turned to the grid's angle when it has one.
+		const turnedEl = doc.createElementNS(SVG, "g");
+		if (drawing.transform) turnedEl.setAttribute("transform", drawing.transform);
+		svg.appendChild(turnedEl);
 		const path = (d: string, cls: string): void => {
 			if (!d) return;
 			const p = doc.createElementNS(SVG, "path");
 			p.setAttribute("class", cls);
 			p.setAttribute("d", d);
-			svg.appendChild(p);
+			turnedEl.appendChild(p);
 		};
 		path(drawing.lines, "lm-grid-line");
 		path(drawing.major, "lm-grid-line is-major");
@@ -124,7 +128,7 @@ export function drawLayers(el: HTMLElement, framesEl: HTMLElement, scene: Scene,
 				text.textContent = label.text;
 				g.appendChild(text);
 			}
-			svg.appendChild(g);
+			turnedEl.appendChild(g);
 		}
 		el.appendChild(svg);
 		if (drawing.labelNote) problems.push(`The grid "${layer.name}": ${drawing.labelNote}`);

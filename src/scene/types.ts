@@ -33,7 +33,7 @@ export interface Calibration {
 }
 
 /** Squares, hexes, or dots where squares' corners would be, as on dot paper. */
-export type GridKind = "square" | "hex" | "dots";
+export type GridKind = "square" | "hex" | "dots" | "triangle";
 
 /**
  * The zooms something shows at, as fractions of 100% (1 is the picture's own size):
@@ -58,6 +58,8 @@ export interface Grid {
 	orientation: HexOrientation;
 	/** Where a cell's corner (a hex's center) sits, in picture pixels, to line up with a grid in the picture. */
 	offset: Point;
+	/** Degrees turned clockwise about the offset, to match a grid printed at an angle; 0 for none. */
+	angle: number;
 }
 
 /** How a grid layer is drawn. Its opacity is the layer's. */

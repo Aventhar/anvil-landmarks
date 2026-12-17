@@ -4,9 +4,11 @@ import { Grid, Scene } from "../src/scene/types";
 import { writeScene } from "../src/scene/write";
 import { Units } from "../src/measure/units";
 import { BUILT_IN_PRESETS, freeLayerName, presetFrom, presetLayer, presetNameTaken } from "../src/grid-presets";
-import { MAX_CELLS, columnLetters, drawGrid, gridPixels, lineUpHandles, snapToGrid } from "../src/view/grid";
+import { MAX_CELLS, columnLetters, drawGrid, gridPixels, handleSize, lineUpHandles, snapToGrid, toGridFrame } from "../src/view/grid";
+import { readGrid } from "../src/scene/values";
+import { gridText } from "../src/scene/write";
 
-const grid = (g: Partial<Grid>): Grid => ({ kind: "square", size: 10, unit: "", orientation: "flat", offset: { x: 0, y: 0 }, ...g });
+const grid = (g: Partial<Grid>): Grid => ({ kind: "square", size: 10, unit: "", orientation: "flat", offset: { x: 0, y: 0 }, angle: 0, ...g });
 const units = new Units();
 
 const scene = (source: string): Scene => {
@@ -158,7 +160,7 @@ describe("grid layers in the block", () => {
 		const first = scene(source);
 		expect(first.layers[0].content).toEqual({
 			kind: "grid",
-			grid: { kind: "square", size: 5, unit: "ft", orientation: "flat", offset: { x: 3, y: 4 } },
+			grid: { kind: "square", size: 5, unit: "ft", orientation: "flat", offset: { x: 3, y: 4 }, angle: 0 },
 			style: { color: "#336699", weight: 2, major: 5, labels: true },
 		});
 		expect(first.layers[1].content).toMatchObject({ grid: { kind: "hex", size: 70, unit: "", orientation: "pointy" } });
@@ -202,5 +204,67 @@ describe("dot grids", () => {
 		if ("problem" in d) throw new Error(d.problem);
 		expect(d.labels[0].text).toBe("A1");
 		expect(lineUpHandles(g, 10).next).toEqual({ x: 15, y: 5 });
+	});
+});
+
+describe("triangle grids", () => {
+	const t = grid({ kind: "triangle", size: 10 });
+	const h = (10 * Math.sqrt(3)) / 2;
+
+	it("read and write as triangle, with or without an s", () => {
+		const read = readGrid("triangles 1 in offset 5,5");
+		expect("value" in read && read.value.kind).toBe("triangle");
+		expect("value" in read && gridText(read.value)).toBe("triangle 1 in offset 5,5");
+	});
+
+	it("draw rows across and two slants, and write no coordinates", () => {
+		const d = drawGrid(t, 10, { width: 40, height: 40 }, { major: null, labels: true });
+		if ("problem" in d) throw new Error(d.problem);
+		expect(d.lines).toContain(`M0 ${Math.round(h * 100) / 100}H40`);
+		expect(d.lines).toMatch(/L/);
+		expect(d.labels).toEqual([]);
+		expect(d.labelNote).toBe("");
+	});
+
+	it("snap to corners and to the triangles' centers", () => {
+		expect(snapToGrid(t, 10, { x: 4.9, y: h + 0.4 })).toEqual({ x: 5, y: Math.round(h * 100) / 100 });
+		expect(snapToGrid(t, 10, { x: 5.2, y: h / 3 })).toEqual({ x: 5, y: Math.round((h / 3) * 100) / 100 });
+	});
+});
+
+describe("turned grids", () => {
+	const g = grid({ size: 10, angle: 90, offset: { x: 50, y: 50 } });
+
+	it("read and write their angle, kept between -180 and 180", () => {
+		const read = readGrid("square 5 ft offset 10,5 angle 370");
+		expect("value" in read && read.value.angle).toBe(10);
+		expect("value" in read && read.value.offset).toEqual({ x: 10, y: 5 });
+		expect("value" in read && gridText(read.value)).toBe("square 5 ft offset 10,5 angle 10");
+		const alias = readGrid("hex 70 pointy turned -15°");
+		expect("value" in alias && [alias.value.angle, alias.value.orientation]).toEqual([-15, "pointy"]);
+	});
+
+	it("draw unturned and turn the whole drawing about the offset", () => {
+		const d = drawGrid(g, 10, { width: 100, height: 100 }, { major: null, labels: false });
+		if ("problem" in d) throw new Error(d.problem);
+		expect(d.transform).toBe("rotate(90 50 50)");
+		const flat = drawGrid(grid({ size: 10 }), 10, { width: 100, height: 100 }, { major: null, labels: false });
+		expect("transform" in flat && flat.transform).toBe("");
+	});
+
+	it("snap in their own frame", () => {
+		const turned = grid({ size: 10, angle: 45 });
+		const snapped = snapToGrid(turned, 10, { x: 7.3, y: 6.9 });
+		// (10, 0) turned 45° clockwise about the origin.
+		expect(snapped.x).toBeCloseTo(7.07, 1);
+		expect(snapped.y).toBeCloseTo(7.07, 1);
+	});
+
+	it("put the next-cell handle along the turned axis, and size from it", () => {
+		const { next } = lineUpHandles(g, 10);
+		expect(next.x).toBeCloseTo(50);
+		expect(next.y).toBeCloseTo(60);
+		expect(handleSize(g, { x: 50, y: 72 })).toBeCloseTo(22);
+		expect(toGridFrame(g, { x: 50, y: 60 }).x).toBeCloseTo(60);
 	});
 });

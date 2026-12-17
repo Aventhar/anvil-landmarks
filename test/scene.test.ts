@@ -85,8 +85,8 @@ describe("values", () => {
 	});
 
 	it("reads square and hex grids, with an offset", () => {
-		expect(value(readGrid("square 70"))).toEqual({ kind: "square", size: 70, unit: "", orientation: "flat", offset: { x: 0, y: 0 } });
-		expect(value(readGrid("Hex 52.5 offset 10,5"))).toEqual({ kind: "hex", size: 52.5, unit: "", orientation: "flat", offset: { x: 10, y: 5 } });
+		expect(value(readGrid("square 70"))).toEqual({ kind: "square", size: 70, unit: "", orientation: "flat", offset: { x: 0, y: 0 }, angle: 0 });
+		expect(value(readGrid("Hex 52.5 offset 10,5"))).toEqual({ kind: "hex", size: 52.5, unit: "", orientation: "flat", offset: { x: 10, y: 5 }, angle: 0 });
 		expect(value(readGrid("square 70 px"))).toMatchObject({ size: 70, unit: "" });
 		expect(value(readGrid("square 5 ft"))).toMatchObject({ size: 5, unit: "ft" });
 		expect(value(readGrid("hex 1 nautical mile pointy offset 3,4"))).toEqual({
@@ -95,9 +95,10 @@ describe("values", () => {
 			unit: "nautical mile",
 			orientation: "pointy",
 			offset: { x: 3, y: 4 },
+			angle: 0,
 		});
-		expect(problem(readGrid("triangle 70"))).toMatch(/square, hex or dots/);
-		expect(readGrid("dot 5 mm")).toEqual({ value: { kind: "dots", size: 5, unit: "mm", orientation: "flat", offset: { x: 0, y: 0 } } });
+		expect(problem(readGrid("circle 70"))).toMatch(/square, hex, triangle or dots/);
+		expect(readGrid("dot 5 mm")).toEqual({ value: { kind: "dots", size: 5, unit: "mm", orientation: "flat", offset: { x: 0, y: 0 }, angle: 0 } });
 		expect(problem(readGrid("hex 70 offset here"))).toMatch(/offset/);
 	});
 

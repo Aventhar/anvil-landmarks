@@ -23,7 +23,7 @@ import { gridText, iconText, scaleText } from "../scene/write";
 import { viewSizeText, readViewSize, readIcon, readScale } from "../scene/values";
 import { findPicture } from "../view/picture";
 import { CanvasTool, GridHandle, SceneViewer } from "../view/viewer";
-import { gridPixels, lineUpHandles, snapToGrid } from "../view/grid";
+import { gridPixels, handleSize, lineUpHandles, snapToGrid } from "../view/grid";
 import { GridPreset, freeLayerName, presetFrom, presetLayer } from "../grid-presets";
 import { GridPresetModal, presetMenu } from "../grid-modals";
 import { GridTarget, gridFields } from "../grid-fields";
@@ -549,8 +549,7 @@ export class SceneEditor extends Component {
 		if (which === "origin") {
 			grid.offset = at;
 		} else {
-			const down = grid.kind === "hex" && grid.orientation === "flat";
-			const pixels = Math.max(4, Math.round(Math.abs(down ? at.y - grid.offset.y : at.x - grid.offset.x) * 100) / 100);
+			const pixels = Math.max(4, Math.round(handleSize(grid, at) * 100) / 100);
 			if (grid.unit) {
 				state.draft.scale = { pixels, amount: grid.size, unit: grid.unit };
 				state.draft.calibrated = null;

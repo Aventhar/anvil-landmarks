@@ -3,9 +3,13 @@
  * coordinates for the cells, and points to snap to. Plain code, no Obsidian, so it's
  * tested on its own; the viewer draws what this works out.
  *
- * A square grid's offset is a cell's corner; a hex grid's is a cell's center. A hex's
- * size is across its flat sides: from a cell's center to its neighbor's, so a "1 mile
- * hex" is a mile across.
+ * A square grid's offset is a cell's corner; a hex grid's is a cell's center; a
+ * triangle grid's is a corner. A hex's size is across its flat sides: from a cell's
+ * center to its neighbor's, so a "1 mile hex" is a mile across. A triangle's is its side.
+ *
+ * A grid turned to an angle is worked out unturned, in its own frame about its offset,
+ * over the picture's corners turned back; the drawing is then turned as a whole, and
+ * points snap in that frame.
  */
 
 import { Grid, Point, Scene, Size } from "../scene/types";
@@ -36,6 +40,51 @@ export function gridPixels(grid: Grid, scene: Pick<Scene, "scale">, units: Units
 
 const SQRT3 = Math.sqrt(3);
 
+/** A rectangle in the grid's own frame: what the grid must cover. */
+interface Region {
+	x0: number;
+	y0: number;
+	x1: number;
+	y1: number;
+}
+
+/** A point turned `degrees` clockwise (on screen, y down) about another. */
+export function turned(p: Point, about: Point, degrees: number): Point {
+	if (!degrees) return p;
+	const a = (degrees * Math.PI) / 180;
+	const [c, sn] = [Math.cos(a), Math.sin(a)];
+	const dx = p.x - about.x;
+	const dy = p.y - about.y;
+	return { x: about.x + dx * c - dy * sn, y: about.y + dx * sn + dy * c };
+}
+
+/** A picture point in the grid's own, unturned frame. */
+export function toGridFrame(grid: Grid, p: Point): Point {
+	return turned(p, grid.offset, -grid.angle);
+}
+
+/** A point in the grid's own frame, back on the picture. */
+function fromGridFrame(grid: Grid, p: Point): Point {
+	return turned(p, grid.offset, grid.angle);
+}
+
+/** The picture, in the grid's own frame: its corners turned back, and the box round them. */
+function localRegion(grid: Grid, picture: Size): Region {
+	if (!grid.angle) return { x0: 0, y0: 0, x1: picture.width, y1: picture.height };
+	const corners = [
+		{ x: 0, y: 0 },
+		{ x: picture.width, y: 0 },
+		{ x: 0, y: picture.height },
+		{ x: picture.width, y: picture.height },
+	].map((p) => toGridFrame(grid, p));
+	const xs = corners.map((p) => p.x);
+	const ys = corners.map((p) => p.y);
+	return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+/** A triangle grid's rows: how far apart, for triangles `s` along a side. */
+const triangleRow = (s: number): number => (s * SQRT3) / 2;
+
 /** Where a hex grid's cells are: how far apart columns and rows are, and how odd ones shift. */
 function hexLayout(grid: Grid, s: number): { dx: number; dy: number; shift: "column" | "row"; radius: number } {
 	const radius = s / SQRT3;
@@ -63,12 +112,12 @@ function hexCorners(grid: Grid, s: number, center: Point): Point[] {
 	});
 }
 
-/** The range of cell indexes that cover the picture, with a cell to spare each side. */
-function cellRange(grid: Grid, s: number, picture: Size): { cols: [number, number]; rows: [number, number] } {
-	const { dx, dy } = grid.kind !== "hex" ? { dx: s, dy: s } : hexLayout(grid, s);
+/** The range of cell indexes that cover the region, with a cell to spare each side. */
+function cellRange(grid: Grid, s: number, region: Region): { cols: [number, number]; rows: [number, number] } {
+	const { dx, dy } = grid.kind === "hex" ? hexLayout(grid, s) : grid.kind === "triangle" ? { dx: s, dy: triangleRow(s) } : { dx: s, dy: s };
 	return {
-		cols: [Math.floor(-grid.offset.x / dx) - 1, Math.ceil((picture.width - grid.offset.x) / dx) + 1],
-		rows: [Math.floor(-grid.offset.y / dy) - 1, Math.ceil((picture.height - grid.offset.y) / dy) + 1],
+		cols: [Math.floor((region.x0 - grid.offset.x) / dx) - 1, Math.ceil((region.x1 - grid.offset.x) / dx) + 1],
+		rows: [Math.floor((region.y0 - grid.offset.y) / dy) - 1, Math.ceil((region.y1 - grid.offset.y) / dy) + 1],
 	};
 }
 
@@ -81,6 +130,8 @@ export interface GridDrawing {
 	fontSize: number;
 	/** Why coordinates aren't written, or "". */
 	labelNote: string;
+	/** An SVG transform turning the whole drawing to the grid's angle, or "". */
+	transform: string;
 }
 
 const r = (n: number): string => String(Math.round(n * 100) / 100);
@@ -106,37 +157,58 @@ const digits = (n: number, width: number): string => String(n).padStart(width, "
  */
 export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: number | null; labels: boolean }): GridDrawing | { problem: string } {
 	if (!(s > 0)) return { problem: "has no size." };
-	const { cols, rows } = cellRange(grid, s, picture);
-	const cells = (cols[1] - cols[0]) * (rows[1] - rows[0]);
+	const region = localRegion(grid, picture);
+	const { x0, y0, x1, y1 } = region;
+	const { cols, rows } = cellRange(grid, s, region);
+	const cells = (cols[1] - cols[0]) * (rows[1] - rows[0]) * (grid.kind === "triangle" ? 2 : 1);
 	if (cells > MAX_CELLS) return { problem: `has cells too small to draw: ${Math.round(s * 10) / 10} pixels across, over ${MAX_CELLS.toLocaleString("en-US")} of them.` };
-	const { width: w, height: h } = picture;
 	const lines: string[] = [];
 	const major: string[] = [];
 	const labels: Array<{ at: Point; text: string }> = [];
-	const inside = (p: Point): boolean => p.x >= 0 && p.y >= 0 && p.x <= w && p.y <= h;
+	// On the picture once turned back, for coordinates: the grid's own frame may reach past it.
+	const inside = (p: Point): boolean => {
+		const q = fromGridFrame(grid, p);
+		return q.x >= 0 && q.y >= 0 && q.x <= picture.width && q.y <= picture.height;
+	};
 
 	const heavy = (k: number): boolean => style.major !== null && ((k % style.major) + style.major) % style.major === 0;
 	if (grid.kind === "dots") {
 		// A dot where squares' corners would be: each a line of no length, drawn round.
 		for (let col = cols[0]; col <= cols[1]; col++) {
 			const x = grid.offset.x + col * s;
-			if (x < 0 || x > w) continue;
+			if (x < x0 || x > x1) continue;
 			for (let row = rows[0]; row <= rows[1]; row++) {
 				const y = grid.offset.y + row * s;
-				if (y < 0 || y > h) continue;
+				if (y < y0 || y > y1 || !inside({ x, y })) continue;
 				(heavy(col) && heavy(row) ? major : lines).push(`M${r(x)} ${r(y)}h0`);
 			}
 		}
 	} else if (grid.kind === "square") {
 		for (let k = cols[0]; k <= cols[1]; k++) {
 			const x = grid.offset.x + k * s;
-			if (x < 0 || x > w) continue;
-			(heavy(k) ? major : lines).push(`M${r(x)} 0V${r(h)}`);
+			if (x < x0 || x > x1) continue;
+			(heavy(k) ? major : lines).push(`M${r(x)} ${r(y0)}V${r(y1)}`);
 		}
 		for (let k = rows[0]; k <= rows[1]; k++) {
 			const y = grid.offset.y + k * s;
-			if (y < 0 || y > h) continue;
-			(heavy(k) ? major : lines).push(`M0 ${r(y)}H${r(w)}`);
+			if (y < y0 || y > y1) continue;
+			(heavy(k) ? major : lines).push(`M${r(x0)} ${r(y)}H${r(x1)}`);
+		}
+	} else if (grid.kind === "triangle") {
+		// Rows across, and two slants through the same corners: x ∓ (y - oy)/√3 = ox + j·s.
+		const h = triangleRow(s);
+		for (let k = rows[0]; k <= rows[1]; k++) {
+			const y = grid.offset.y + k * h;
+			if (y < y0 || y > y1) continue;
+			(heavy(k) ? major : lines).push(`M${r(x0)} ${r(y)}H${r(x1)}`);
+		}
+		const slant = (y: number): number => (y - grid.offset.y) / SQRT3;
+		for (const sign of [1, -1]) {
+			const at = (y: number, j: number): number => grid.offset.x + j * s + sign * slant(y);
+			const ends = [x0 - sign * slant(y0), x1 - sign * slant(y0), x0 - sign * slant(y1), x1 - sign * slant(y1)];
+			const first = Math.floor((Math.min(...ends) - grid.offset.x) / s);
+			const last = Math.ceil((Math.max(...ends) - grid.offset.x) / s);
+			for (let j = first; j <= last; j++) (heavy(j) ? major : lines).push(`M${r(at(y0, j))} ${r(y0)}L${r(at(y1, j))} ${r(y1)}`);
 		}
 	} else {
 		// Each cell draws its three upper edges; the cells below draw the rest, so each edge is drawn once.
@@ -147,14 +219,15 @@ export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: n
 				const [a, b, c] = upper;
 				const d = corners[(c + 1) % 6];
 				const path = [corners[a], corners[b], corners[c], d];
-				if (path.every((p) => p.x < -s || p.y < -s || p.x > w + s || p.y > h + s)) continue;
+				if (path.every((p) => p.x < x0 - s || p.y < y0 - s || p.x > x1 + s || p.y > y1 + s)) continue;
 				lines.push(`M${r(path[0].x)} ${r(path[0].y)}L${path.slice(1).map((p) => `${r(p.x)} ${r(p.y)}`).join("L")}`);
 			}
 		}
 	}
 
 	let labelNote = "";
-	if (style.labels) {
+	// Triangles have no coordinates written: there's no one way they're counted.
+	if (style.labels && grid.kind !== "triangle") {
 		const centers: Array<{ col: number; row: number; at: Point }> = [];
 		for (let col = cols[0]; col <= cols[1]; col++) {
 			for (let row = rows[0]; row <= rows[1]; row++) {
@@ -179,12 +252,22 @@ export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: n
 			}
 		}
 	}
-	return { lines: lines.join(""), major: major.join(""), labels, fontSize: s * (grid.kind !== "hex" ? 0.16 : 0.15), labelNote };
+	const transform = grid.angle ? `rotate(${r(grid.angle)} ${r(grid.offset.x)} ${r(grid.offset.y)})` : "";
+	return { lines: lines.join(""), major: major.join(""), labels, fontSize: s * (grid.kind !== "hex" ? 0.16 : 0.15), labelNote, transform };
 }
 
 /** The grid point nearest a point: a cell's corner or its center. */
 export function snapToGrid(grid: Grid, s: number, point: Point): Point {
 	if (!(s > 0)) return point;
+	if (grid.angle) {
+		const snapped = fromGridFrame(grid, snapUnturned(grid, s, toGridFrame(grid, point)));
+		return { x: Math.round(snapped.x * 100) / 100, y: Math.round(snapped.y * 100) / 100 };
+	}
+	return snapUnturned(grid, s, point);
+}
+
+/** As snapToGrid, in the grid's own frame. */
+function snapUnturned(grid: Grid, s: number, point: Point): Point {
 	const candidates: Point[] = [];
 	if (grid.kind === "dots") {
 		// Dots only: the nearest one.
@@ -200,6 +283,17 @@ export function snapToGrid(grid: Grid, s: number, point: Point): Point {
 		for (const ix of [fx - 1, fx, fx + 1]) {
 			for (const iy of [fy - 1, fy, fy + 1]) {
 				if (((ix + iy) % 2 + 2) % 2 === 0) candidates.push({ x: grid.offset.x + ix * half, y: grid.offset.y + iy * half });
+			}
+		}
+	} else if (grid.kind === "triangle") {
+		// Corners: row k, across by half a side each row. Centers: a third of a row in.
+		const h = triangleRow(s);
+		const row = Math.round((point.y - grid.offset.y) / h);
+		for (let k = row - 1; k <= row + 1; k++) {
+			const col = Math.round((point.x - grid.offset.x - (k * s) / 2) / s);
+			for (let i = col - 1; i <= col + 1; i++) {
+				const corner = { x: grid.offset.x + i * s + (k * s) / 2, y: grid.offset.y + k * h };
+				candidates.push(corner, { x: corner.x + s / 2, y: corner.y + h / 3 }, { x: corner.x + s, y: corner.y + (2 * h) / 3 });
 			}
 		}
 	} else {
@@ -228,10 +322,23 @@ export function snapToGrid(grid: Grid, s: number, point: Point): Point {
 /**
  * The two handles for lining a grid up with one in the picture: its origin (a
  * square's corner, a hex's center), and the next cell along, whose distance from it
- * is the size: across for squares and pointy hexes, down for flat hexes.
+ * is the size: across for squares, triangles and pointy hexes, down for flat hexes;
+ * turned with the grid.
  */
 export function lineUpHandles(grid: Grid, s: number): { origin: Point; next: Point } {
 	const origin = { ...grid.offset };
-	const down = grid.kind === "hex" && grid.orientation === "flat";
-	return { origin, next: down ? { x: origin.x, y: origin.y + s } : { x: origin.x + s, y: origin.y } };
+	const next = handleDown(grid) ? { x: origin.x, y: origin.y + s } : { x: origin.x + s, y: origin.y };
+	return { origin, next: fromGridFrame(grid, next) };
+}
+
+/** Whether the next-cell handle sits below the origin (flat hexes) rather than beside it. */
+export const handleDown = (grid: Grid): boolean => grid.kind === "hex" && grid.orientation === "flat";
+
+/**
+ * The cell size the next-cell handle gives, dragged to `at`: its distance from the
+ * origin along the grid's own (turned) axis.
+ */
+export function handleSize(grid: Grid, at: Point): number {
+	const local = toGridFrame(grid, at);
+	return Math.abs(handleDown(grid) ? local.y - grid.offset.y : local.x - grid.offset.x);
 }

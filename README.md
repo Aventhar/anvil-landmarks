@@ -70,9 +70,10 @@ from `Aventhar/anvil-landmarks`. Built so far:
   another (`zoom: 150% to 400%`, `from 150%`, `up to 80%`), so street names come in
   as you zoom in and region names go away.
 - **Layers**: pictures and drawings laid over the picture, and **grids**, square,
-  hex (flat or pointy) or dots, as many as a scene needs. A grid's size is in pixels or in a
+  hex (flat or pointy), triangle or dots, as many as a scene needs, each turned to any
+  angle to match one printed at a slant (`square 5 ft angle 12`). A grid's size is in pixels or in a
   length that follows the scale (`5 ft`, `6 mi`), with its color, line width,
-  heavier lines (or bigger dots) every few squares, and coordinates (A1, or 0101 for hexes). In the
+  heavier lines (or bigger dots) every few cells, and coordinates (A1, or 0101 for hexes). In the
   editor, drag two handles to line a grid up with one printed in the picture, and
   turn on the magnet to snap points to it. Grids come from presets: seven built in, and
   your own in Settings, shared with Export and Import.
