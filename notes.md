@@ -18,7 +18,10 @@
 18. See the settings for built-In Units of Distance and time in case user wants to tweak them. Allow built-in units to be deleted.
 19. Saved color pallet fot -landmarks same as we have in -layouts (should it be shared, or move to -tools? or part of -kit?)
 20. Export and import full sets of travel modes, time, and units (to accomodate differing rulesets or similar distinctions)
-21. 
+21. ability to lock layers in place?
+22. Want to be clear about the ..\Anvil folder - It should be used for images, vector, etc. that are integral to the plugin - Drawing layers, Icon Sets, Image and Vector Icons. 
+Content Images (User Provided maps and art) will likely be stored elsewhere in the vault however/wherever the user wants to organize them.
+23. 
 
 
 99. Keep this in mind for the end-game - How can what we've put into -Lanndmarks be useful in, and adapted to -Layouts?

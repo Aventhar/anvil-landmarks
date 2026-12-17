@@ -114,6 +114,8 @@ export interface BlockLandmark {
 
 export type LayerContent =
 	| { kind: "image"; file: string }
+	/** A picture with see-through parts over the picture and its shapes, sized to the picture: a border, a mount. */
+	| { kind: "frame"; file: string }
 	| { kind: "drawing"; file: string }
 	| { kind: "grid"; grid: Grid; style: GridStyle }
 	| { kind: "group" };
@@ -160,6 +162,25 @@ export interface Scene {
 	views: Record<string, string[]>;
 	/** How its landmarks look, over the vault's look; null for the vault's. */
 	look: Look | null;
+	/** Small pictures and the scale bar, fixed to the view rather than the picture. */
+	overlays: Overlay[];
+}
+
+/** A corner of the view, which an overlay keeps its place from as the view changes size. */
+export type Corner = "top left" | "top right" | "bottom left" | "bottom right";
+
+export type OverlayContent = { kind: "image"; file: string } | { kind: "scale-bar" };
+
+/** Something fixed to the view: a picture of the user's, or the scale bar. */
+export interface Overlay {
+	name: string;
+	content: OverlayContent;
+	corner: Corner;
+	/** From the corner, in screen pixels: across, then up or down. */
+	offset: Point;
+	/** On screen, in pixels: a picture's width, or the scale bar's longest; null for the default. */
+	width: number | null;
+	hidden: boolean;
 }
 
 /** A window onto another note's scene. */

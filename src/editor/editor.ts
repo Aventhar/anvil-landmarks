@@ -10,10 +10,10 @@
  * Changes wait for Save. See DESIGN.md, The scene editor.
  */
 
-import { App, ButtonComponent, Component, Notice, Platform, Setting, TFile, setIcon } from "obsidian";
+import { App, ButtonComponent, Component, Menu, Notice, Platform, Setting, TFile, setIcon } from "obsidian";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
-import { BlockLandmark, LandmarkShape, Point, Problem, Scene } from "../scene/types";
+import { BlockLandmark, Corner, Layer, LandmarkShape, Overlay, Point, Problem, Scene } from "../scene/types";
 import { measuring } from "../measure/current";
 import { figures, figuresText, sceneRuler } from "../measure/measure";
 import { readSpeed, readTravelItem, timeUnitsFor, travelText, travelTimes } from "../measure/travel";
@@ -30,6 +30,8 @@ import { GridTarget, gridFields } from "../grid-fields";
 import { zoomField } from "../zoom-field";
 import { Look, blankLook, isBlankLook } from "../look";
 import { drawLookRows, lookRows } from "../look-fields";
+import { PictureFileModal } from "../picture-modal";
+import { CORNERS, DEFAULT_OFFSET, DEFAULT_OVERLAY_WIDTH, DEFAULT_SCALE_BAR_WIDTH } from "../overlays";
 import { Camera } from "../view/camera";
 import { LandmarkRef, SceneNoteList } from "../view/landmarks";
 import { NoteLandmarkIndex, NoteProblem } from "../view/note-index";
@@ -504,6 +506,7 @@ export class SceneEditor extends Component {
 	private showCanvasLandmarks(): void {
 		if (!this.state) return;
 		this.viewer?.showLandmarks(this.state.draft, this.selectedLandmark(), this.canvasNotes());
+		this.viewer?.selectOverlay(this.state.selection.kind === "overlay" ? this.state.selection.index : null);
 		this.viewer?.showCalibration(this.state.selection.kind === "scene" ? this.state.draft.calibrated : null);
 		this.showGridHandles();
 	}
@@ -578,6 +581,64 @@ export class SceneEditor extends Component {
 		state.selection = { kind: "layer", index: state.draft.layers.length - 1 };
 		this.changed(true, false);
 		this.renderAll();
+	}
+
+	/** Adds a picture layer or a frame showing a picture from the vault, chosen first. */
+	private addPictureLayer(kind: "image" | "frame"): void {
+		new PictureFileModal(this.app, kind === "frame" ? "A picture to frame the scene with" : "A picture to lay over the scene", (file) => {
+			const state = this.state;
+			if (!state) return;
+			const layer: Layer = {
+				name: freeLayerName(kind === "frame" ? "Frame" : file.basename, state.draft.layers),
+				content: { kind, file: file.path },
+				at: { x: 0, y: 0 },
+				size: null,
+				scale: null,
+				opacity: 1,
+				hidden: false,
+				locked: false,
+				zoom: null,
+			};
+			// A frame goes on top, as it's drawn over everything; a picture layer too, to be seen.
+			state.draft.layers.push(layer);
+			state.selection = { kind: "layer", index: state.draft.layers.length - 1 };
+			this.changed(true, false);
+			this.renderAll();
+		}).open();
+	}
+
+	/** Adds an overlay: a picture from the vault, or the scale bar. */
+	private addOverlay(kind: "image" | "scale-bar"): void {
+		const add = (overlay: Overlay): void => {
+			const state = this.state;
+			if (!state) return;
+			let name = overlay.name;
+			for (let n = 2; state.draft.overlays.some((o) => o.name === name); n++) name = `${overlay.name} ${n}`;
+			state.draft.overlays.push({ ...overlay, name });
+			state.selection = { kind: "overlay", index: state.draft.overlays.length - 1 };
+			this.changed(true, false);
+			this.renderAll();
+		};
+		if (kind === "scale-bar") {
+			add({ name: "Scale bar", content: { kind: "scale-bar" }, corner: "bottom left", offset: { ...DEFAULT_OFFSET }, width: null, hidden: false });
+			return;
+		}
+		new PictureFileModal(this.app, "A picture to keep over the view: a compass rose, a legend", (file) =>
+			add({ name: file.basename, content: { kind: "image", file: file.path }, corner: "top right", offset: { ...DEFAULT_OFFSET }, width: null, hidden: false })
+		).open();
+	}
+
+	/** An overlay dragged on the canvas to a new place, or pressed to select it. */
+	private overlayMoved(index: number, place: { corner: Corner; offset: Point } | null): void {
+		const state = this.state;
+		const overlay = state?.draft.overlays[index];
+		if (!state || !overlay) return;
+		if (place) {
+			overlay.corner = place.corner;
+			overlay.offset = place.offset;
+			this.changed(true, false);
+		}
+		this.select({ kind: "overlay", index });
 	}
 
 	private selectRef(ref: LandmarkRef | null): void {
@@ -831,6 +892,15 @@ export class SceneEditor extends Component {
 		const addGrid = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a grid" } });
 		setIcon(addGrid, "grid");
 		addGrid.addEventListener("click", () => presetMenu(this.host.data.gridPresets, addGrid, (preset) => this.addGrid(preset)));
+		const addPicture = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a picture layer or a frame" } });
+		setIcon(addPicture, "image-plus");
+		addPicture.addEventListener("click", () => {
+			const menu = new Menu();
+			menu.addItem((i) => i.setTitle("A picture layer…").setIcon("image").onClick(() => this.addPictureLayer("image")));
+			menu.addItem((i) => i.setTitle("A frame, over everything…").setIcon("frame").onClick(() => this.addPictureLayer("frame")));
+			const box = addPicture.getBoundingClientRect();
+			menu.showAtPosition({ x: box.left, y: box.bottom }, addPicture.doc);
+		});
 		{
 			draft.layers.forEach((layer, index) => {
 				const r = row(el, {
@@ -866,6 +936,45 @@ export class SceneEditor extends Component {
 				});
 			});
 		}
+
+		const overlaysHead = el.createDiv({ cls: "lm-tree-heading lm-tree-heading-actions", text: "Overlays" });
+		const addOverlay = overlaysHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add an overlay" } });
+		setIcon(addOverlay, "plus");
+		addOverlay.addEventListener("click", () => {
+			const menu = new Menu();
+			menu.addItem((i) => i.setTitle("A picture…").setIcon("image").onClick(() => this.addOverlay("image")));
+			menu.addItem((i) =>
+				i
+					.setTitle("The scale bar")
+					.setIcon("ruler")
+					.setDisabled(draft.overlays.some((o) => o.content.kind === "scale-bar"))
+					.onClick(() => this.addOverlay("scale-bar"))
+			);
+			const box = addOverlay.getBoundingClientRect();
+			menu.showAtPosition({ x: box.left, y: box.bottom }, addOverlay.doc);
+		});
+		draft.overlays.forEach((overlay, index) => {
+			const r = row(el, {
+				icon: overlay.content.kind === "scale-bar" ? "ruler" : "image",
+				name: overlay.name,
+				label: overlay.corner,
+				selection: { kind: "overlay", index },
+				muted: overlay.hidden,
+			});
+			const actions = r.createDiv({ cls: "lm-tree-actions" });
+			this.toggleButton(actions, overlay.hidden ? "eye-off" : "eye", overlay.hidden ? "Show it" : "Hide it", !overlay.hidden, () => {
+				overlay.hidden = !overlay.hidden;
+				this.changed(true);
+				this.renderSelected();
+			});
+			this.actionButton(actions, "trash-2", "Delete the overlay", false, () => {
+				draft.overlays.splice(index, 1);
+				state.selection = validSelection(draft, { kind: "scene" });
+				this.changed(true, false);
+				this.renderAll();
+			});
+		});
+		if (!draft.overlays.length) el.createDiv({ cls: "lm-editor-hint", text: "Pictures and the scale bar, fixed to the view." });
 
 		const groups = landmarkGroups(draft, state.notes);
 		if (groups.length) {
@@ -960,6 +1069,7 @@ export class SceneEditor extends Component {
 		if (selection.kind === "layer") this.layerFields(el, selection.index);
 		else if (selection.kind === "landmark") this.landmarkFields(el, selection.index);
 		else if (selection.kind === "note") this.noteFields(el, selection.index);
+		else if (selection.kind === "overlay") this.overlayFields(el, selection.index);
 		else this.sceneFields(el);
 	}
 
@@ -1021,6 +1131,121 @@ export class SceneEditor extends Component {
 					this.changed(false, false);
 				});
 			});
+	}
+
+	/** An overlay's settings: its picture, its corner and place, its size, and whether it shows. */
+	private overlayFields(el: HTMLElement, index: number): void {
+		const state = this.state as EditorState;
+		const { draft } = state;
+		const overlay = draft.overlays[index];
+		const bar = overlay.content.kind === "scale-bar";
+		el.createDiv({ cls: "lm-editor-pane-title", text: bar ? "Scale bar" : "Overlay" });
+		new Setting(el)
+			.setName("Name")
+			.setDesc("How the tree and the scene sidebar list it.")
+			.addText((t) => {
+				t.setValue(overlay.name);
+				t.inputEl.addEventListener("change", () => {
+					const name = t.getValue().trim();
+					if (name === overlay.name) return;
+					if (!name || draft.overlays.some((o, i) => i !== index && o.name === name)) {
+						new Notice("An overlay needs a name no other overlay has.");
+						t.setValue(overlay.name);
+						return;
+					}
+					overlay.name = name;
+					this.changed(true);
+				});
+			});
+		const content = overlay.content;
+		if (content.kind === "image") {
+			new Setting(el)
+				.setName("Picture")
+				.setDesc("Any picture in the vault, raster or SVG: a compass rose, a legend, a logo.")
+				.addText((t) => {
+					t.setValue(content.file);
+					t.inputEl.addEventListener("change", () => {
+						const value = t.getValue().trim();
+						if (!value || value === content.file) return;
+						content.file = value;
+						this.changed(true, false);
+					});
+				})
+				.addExtraButton((b) =>
+					b
+						.setIcon("folder-open")
+						.setTooltip("Choose a picture")
+						.onClick(() =>
+							new PictureFileModal(this.app, "A picture to keep over the view", (file) => {
+								content.file = file.path;
+								this.changed(true, false);
+								this.renderSelected();
+							}).open()
+						)
+				);
+		} else if (!draft.scale) {
+			el.createDiv({ cls: "lm-editor-hint", text: "The scale bar shows once the scene has a scale: set one in the scene's settings." });
+		}
+		new Setting(el)
+			.setName("Corner")
+			.setDesc("The corner of the view it keeps its place from, as the view changes size. Or drag it on the canvas.")
+			.addDropdown((d) => {
+				for (const corner of CORNERS) d.addOption(corner, corner[0].toUpperCase() + corner.slice(1));
+				d.setValue(overlay.corner).onChange((value) => {
+					overlay.corner = value as Corner;
+					this.changed(true);
+				});
+			});
+		new Setting(el)
+			.setName("In from the corner")
+			.setDesc("Across, then up or down, in pixels on screen.")
+			.addText((t) => {
+				t.inputEl.type = "number";
+				t.inputEl.setAttribute("aria-label", "Across");
+				t.setValue(String(overlay.offset.x)).onChange((value) => {
+					const n = Number(value);
+					if (value.trim() === "" || !Number.isFinite(n) || n < 0) return;
+					overlay.offset = { ...overlay.offset, x: Math.round(n) };
+					this.changed(false, false);
+				});
+			})
+			.addText((t) => {
+				t.inputEl.type = "number";
+				t.inputEl.setAttribute("aria-label", "Up or down");
+				t.setValue(String(overlay.offset.y)).onChange((value) => {
+					const n = Number(value);
+					if (value.trim() === "" || !Number.isFinite(n) || n < 0) return;
+					overlay.offset = { ...overlay.offset, y: Math.round(n) };
+					this.changed(false, false);
+				});
+			});
+		new Setting(el)
+			.setName(bar ? "Longest" : "Width")
+			.setDesc(
+				bar
+					? `How long the bar can grow, in pixels on screen: it shows the longest round length that fits. Empty for ${DEFAULT_SCALE_BAR_WIDTH}.`
+					: `In pixels on screen, the same at any zoom; its height follows. Empty for ${DEFAULT_OVERLAY_WIDTH}.`
+			)
+			.addText((t) => {
+				t.inputEl.type = "number";
+				t.inputEl.min = "8";
+				t.setPlaceholder(String(bar ? DEFAULT_SCALE_BAR_WIDTH : DEFAULT_OVERLAY_WIDTH))
+					.setValue(overlay.width ? String(overlay.width) : "")
+					.onChange((value) => {
+						const n = Number(value);
+						overlay.width = value.trim() && Number.isFinite(n) && n >= 8 ? Math.round(n) : null;
+						this.changed(false, false);
+					});
+			});
+		new Setting(el)
+			.setName("Hidden")
+			.setDesc("Kept in the scene, but not shown. The scene sidebar shows and hides it too.")
+			.addToggle((t) =>
+				t.setValue(overlay.hidden).onChange((on) => {
+					overlay.hidden = on;
+					this.changed(true);
+				})
+			);
 	}
 
 	/** The scene's own look, over the vault's from Settings. */
@@ -1235,11 +1460,15 @@ export class SceneEditor extends Component {
 				});
 			});
 
-		if (layer.content.kind === "image" || layer.content.kind === "drawing") {
+		if (layer.content.kind === "image" || layer.content.kind === "frame" || layer.content.kind === "drawing") {
 			const content = layer.content;
 			new Setting(el)
-				.setName(content.kind === "image" ? "Picture" : "Drawing")
-				.setDesc("A file in the vault, by name or path.")
+				.setName(content.kind === "drawing" ? "Drawing" : "Picture")
+				.setDesc(
+					content.kind === "frame"
+						? "A picture with see-through parts, such as a PNG or SVG border. It's stretched over the whole picture and drawn over areas and paths, under the pins."
+						: "A file in the vault, by name or path."
+				)
 				.addText((t) => {
 					t.setValue(content.file);
 					t.inputEl.addEventListener("change", () => {
@@ -1532,6 +1761,8 @@ export class SceneEditor extends Component {
 				camera,
 				selected: this.selectedLandmark(),
 				notes: this.canvasNotes(),
+				selectedOverlay: state.selection.kind === "overlay" ? state.selection.index : null,
+				overlayMoved: (index, place) => this.overlayMoved(index, place),
 				editing: {
 					tool: () => this.tool,
 					select: (ref) => this.selectRef(ref),

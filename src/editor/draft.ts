@@ -15,7 +15,8 @@ export type Selection =
 	| { kind: "scene" }
 	| { kind: "layer"; index: number }
 	| { kind: "landmark"; index: number }
-	| { kind: "note"; index: number };
+	| { kind: "note"; index: number }
+	| { kind: "overlay"; index: number };
 
 /**
  * A note landmark as the editor holds it until Save: its properties as they'll be
@@ -80,6 +81,7 @@ export function validSelection(scene: Scene, selection: Selection, notes: NoteDr
 	if (selection.kind === "layer" && !scene.layers[selection.index]) return { kind: "scene" };
 	if (selection.kind === "landmark" && !scene.landmarks[selection.index]) return { kind: "scene" };
 	if (selection.kind === "note" && (!notes[selection.index] || notes[selection.index].removed)) return { kind: "scene" };
+	if (selection.kind === "overlay" && !scene.overlays[selection.index]) return { kind: "scene" };
 	return selection;
 }
 
@@ -99,7 +101,7 @@ export function shapeIcon(landmark: BlockLandmark): string {
 export function layerIcon(layer: Layer): string {
 	const { content } = layer;
 	if (content.kind === "grid") return content.grid.kind === "hex" ? "hexagon" : content.grid.kind === "dots" ? "grip" : "grid";
-	return content.kind === "image" ? "image" : content.kind === "drawing" ? "pen-tool" : "folder";
+	return content.kind === "image" ? "image" : content.kind === "frame" ? "frame" : content.kind === "drawing" ? "pen-tool" : "folder";
 }
 
 /**

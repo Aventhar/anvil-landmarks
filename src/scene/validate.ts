@@ -10,6 +10,8 @@ import {
 	DEFAULT_GRID_STYLE,
 	GridStyle,
 	Layer,
+	Overlay,
+	OverlayContent,
 	LayerContent,
 	Problem,
 	ReadResult,
@@ -31,6 +33,7 @@ import {
 	isColor,
 } from "./values";
 import { readLook } from "../look";
+import { DEFAULT_OFFSET, readOverlayPlace } from "../overlays";
 
 /** The newest block format this version reads. An absent `format:` means 1. */
 export const SCENE_FORMAT = 1;
@@ -50,12 +53,14 @@ const SCENE_KEYS = new Set([
 	"landmarks",
 	"views",
 	"look",
+	"overlays",
 ]);
 const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "height"]);
 const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id", "zoom", "color"]);
 const LAYER_KEYS = new Set([
 	"name",
 	"image",
+	"frame",
 	"drawing",
 	"grid",
 	"color",
@@ -215,6 +220,7 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 		landmarks: [],
 		views: {},
 		look: record.look === undefined || record.look === null ? null : readLook(record.look, (where, message) => check.warn(where, message)),
+		overlays: [],
 	};
 
 	scene.layers = readLayers(record.layers, check, "layers");
@@ -230,6 +236,7 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 	}
 	if (record.default !== undefined && record.default !== null) scene.defaultLayers = readLayers(record.default, check, "default");
 	scene.landmarks = readLandmarks(record.landmarks, check);
+	scene.overlays = readOverlays(record.overlays, check);
 	crossCheck(scene, check);
 	return scene;
 }
@@ -289,13 +296,20 @@ function readLayers(value: unknown, check: Checker, key: string): Layer[] {
 			return;
 		}
 		const image = text(item.image);
+		const frame = text(item.frame);
 		const drawing = text(item.drawing);
 		const hasGrid = item.grid !== undefined && item.grid !== null;
-		if ([image, drawing, hasGrid].filter(Boolean).length > 1) {
-			check.warn(where, "names more than one of an image, a drawing and a grid. A layer holds one: it's skipped.");
+		if ([image, frame, drawing, hasGrid].filter(Boolean).length > 1) {
+			check.warn(where, "names more than one of an image, a frame, a drawing and a grid. A layer holds one: it's skipped.");
 			return;
 		}
-		let content: LayerContent = image ? { kind: "image", file: image } : drawing ? { kind: "drawing", file: drawing } : { kind: "group" };
+		let content: LayerContent = image
+			? { kind: "image", file: image }
+			: frame
+				? { kind: "frame", file: frame }
+				: drawing
+					? { kind: "drawing", file: drawing }
+					: { kind: "group" };
 		if (hasGrid) {
 			const grid = readGrid(item.grid);
 			if ("problem" in grid) {
@@ -424,4 +438,47 @@ function colorOf(value: unknown, where: string, check: Checker): string {
 	if (isColor(color)) return color;
 	check.warn(where, "should be a colour, such as #c0392b or teal. It's ignored for now.");
 	return "";
+}
+
+const OVERLAY_KEYS = new Set(["name", "image", "scale-bar", "at", "width", "hidden"]);
+
+function readOverlays(value: unknown, check: Checker): Overlay[] {
+	const overlays: Overlay[] = [];
+	listOf(value, "overlays", check).forEach((item, index) => {
+		const where = `overlays, item ${index + 1}`;
+		if (!isRecord(item)) {
+			check.warn(where, "should be an overlay's settings: a picture (image:) or the scale bar (scale-bar: true). It's skipped.");
+			return;
+		}
+		check.unknownKeys(item, OVERLAY_KEYS, where);
+		const image = text(item.image);
+		const bar = yesNo(item["scale-bar"]) === true;
+		if (image && bar) {
+			check.warn(where, "is both a picture and the scale bar. An overlay is one: it's skipped.");
+			return;
+		}
+		if (!image && !bar) {
+			check.warn(where, "shows nothing: give it a picture (image:) or make it the scale bar (scale-bar: true). It's skipped.");
+			return;
+		}
+		const content: OverlayContent = image ? { kind: "image", file: image } : { kind: "scale-bar" };
+		const fallback = image ? (image.split("/").pop() ?? image).replace(/\.[^.]+$/, "") : "Scale bar";
+		const name = text(item.name) || fallback;
+		if (overlays.some((o) => o.name === name)) {
+			check.warn(where, `has the same name as an earlier overlay, "${name}". It's skipped.`);
+			return;
+		}
+		const { corner, offset } = check.optional(item, "at", readOverlayPlace, `${where}, at`) ?? {
+			corner: image ? "top right" : "bottom left",
+			offset: { ...DEFAULT_OFFSET },
+		};
+		let hidden = false;
+		if (item.hidden !== undefined && item.hidden !== null) {
+			const on = yesNo(item.hidden);
+			if (on === null) check.warn(`${where}, hidden`, "should be true or false. It's ignored for now.");
+			hidden = on ?? false;
+		}
+		overlays.push({ name, content, corner, offset, width: check.number(item, "width", `${where}, width`), hidden });
+	});
+	return overlays;
 }

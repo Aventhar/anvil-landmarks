@@ -16,9 +16,9 @@
  */
 
 import { App, Component, Keymap, MarkdownRenderer, Menu, TFile, setIcon } from "obsidian";
-import { Calibration, LandmarkShape, Point, Scene, Size } from "../scene/types";
+import { Calibration, Corner, LandmarkShape, Point, Scene, Size } from "../scene/types";
 import { measuring, onMeasuringChange } from "../measure/current";
-import { MeasureKind, figures, figuresText, lengthText, sceneRuler } from "../measure/measure";
+import { MeasureKind, figures, figuresText, formatNumber, lengthText, sceneRuler } from "../measure/measure";
 import { TravelTime, travelText, travelTimes } from "../measure/travel";
 import { inZoomRange, readIcon } from "../scene/values";
 import { MouseButtons, ToolbarPlace } from "../settings";
@@ -53,6 +53,7 @@ import { drawCircle, drawFigure, drawIcon, drawMark, drawShape, placeMark, resha
 import { MIN_POINTS, anchorOf, bounds, midpoints, midway, pathLength, translated, withPoint, withPointAdded, withPointRemoved } from "./shapes";
 import { findPicture } from "./picture";
 import { drawLayers } from "./layers";
+import { DEFAULT_OVERLAY_WIDTH, DEFAULT_SCALE_BAR_WIDTH, placeFromBox, scaleBar } from "../overlays";
 import { StudyLook, StudyPanel } from "../study/study-panel";
 import { StudyMode } from "../scene/types";
 
@@ -188,10 +189,16 @@ export interface ViewerOptions {
 	selected?: LandmarkRef | null;
 	/** The notes on this scene: note landmarks, drawn with the block's own. */
 	notes?: SceneNoteList;
+	/** In the editor: an overlay was dragged to a new place, or pressed to select it. */
+	overlayMoved?: (index: number, place: { corner: Corner; offset: Point } | null) => void;
+	/** In the editor: the overlay selected, by index, drawn as selected. */
+	selectedOverlay?: number | null;
 }
 
 /** What the layers are drawn from, to tell when they need drawing again. */
 const layersKey = (scene: Scene): string => JSON.stringify([scene.layers, scene.scale]);
+/** What the overlays are drawn from. */
+const overlaysKey = (scene: Scene, selected: number | null | undefined): string => JSON.stringify([scene.overlays, scene.scale, scene.units, selected]);
 
 export class SceneViewer extends Component {
 	/** Study mode's panel, made when first opened; outside the editor only. */
@@ -218,6 +225,14 @@ export class SceneViewer extends Component {
 	private shapesEl!: SVGSVGElement;
 	/** Image, drawing and grid layers, between the picture and the shapes. */
 	private layersEl!: HTMLElement;
+	/** Frame layers, over the shapes and under the marks. */
+	private framesEl!: HTMLElement;
+	/** Overlays, over the view and fixed to it. */
+	private overlaysEl!: HTMLElement;
+	/** The overlays last drawn, to draw them again only when they change. */
+	private drawnOverlays = "";
+	/** The scale bar, drawn again as the zoom changes. */
+	private scaleBarEl: HTMLElement | null = null;
 	/** A selected grid layer's line-up handles, and who's told when they're dragged. */
 	private gridHandlesEl: HTMLElement | null = null;
 	private gridHandleMoved: ((which: GridHandle, at: Point, done: boolean) => void) | null = null;
@@ -288,6 +303,7 @@ export class SceneViewer extends Component {
 			attr: { tabindex: "0", role: "img", "aria-label": `Scene: ${scene.picture}` },
 		});
 		this.stageEl = this.viewportEl.createDiv({ cls: "lm-stage" });
+		this.overlaysEl = this.areaEl.createDiv({ cls: "lm-overlays" });
 		this.drawToolbar(this.areaEl);
 		root.toggleClass("lm-viewer-editing", this.options.editing !== undefined);
 		this.applyLook();
@@ -310,11 +326,13 @@ export class SceneViewer extends Component {
 		});
 		this.layersEl = this.stageEl.createDiv({ cls: "lm-layers" });
 		this.shapesEl = shapesSvg(this.stageEl);
+		this.framesEl = this.stageEl.createDiv({ cls: "lm-layers lm-frames" });
 		this.marksEl = this.stageEl.createDiv({ cls: "lm-marks" });
 		this.traceSvg = shapesSvg(this.stageEl);
 		this.traceSvg.addClass("lm-trace");
 		this.traceEl = this.stageEl.createDiv({ cls: "lm-marks lm-trace-points" });
 		this.drawMarks();
+		this.drawOverlays();
 		this.register(onMeasuringChange(() => this.measuringChanged()));
 		img.addEventListener("load", () => this.pictureLoaded(img));
 		img.addEventListener("error", () => {
@@ -323,6 +341,7 @@ export class SceneViewer extends Component {
 		});
 
 		this.listen();
+		this.listenToOverlays();
 	}
 
 	/**
@@ -450,13 +469,114 @@ export class SceneViewer extends Component {
 		const { scene } = this.options;
 		const cls = this.options.editing ? "is-zoom-out" : "is-zoom-hidden";
 		const layerOut = new Set(scene.layers.filter((l) => !inZoomRange(l.zoom, zoom)).map((l) => l.name));
-		this.layersEl?.querySelectorAll<HTMLElement | SVGElement>("[data-layer]").forEach((el) => {
-			el.classList.toggle(cls, layerOut.has(el.getAttribute("data-layer") ?? ""));
-		});
+		for (const parent of [this.layersEl, this.framesEl]) {
+			parent?.querySelectorAll<HTMLElement | SVGElement>("[data-layer]").forEach((el) => {
+				el.classList.toggle(cls, layerOut.has(el.getAttribute("data-layer") ?? ""));
+			});
+		}
 		for (const { ref, landmark } of shownLandmarks(scene, this.notes())) {
 			const out = layerOut.has(landmark.layer) || !inZoomRange(landmark.zoom, zoom);
 			this.stageEl.querySelectorAll(`.lm-mark[data-key="${refKey(ref)}"], .lm-shape[data-key="${refKey(ref)}"]`).forEach((el) => el.classList.toggle(cls, out));
 		}
+	}
+
+	/**
+	 * Draws the overlays again when they've changed: each picture and the scale bar at
+	 * its corner. In the editor they can be dragged to a new place.
+	 */
+	private drawOverlays(force = false): void {
+		if (!this.overlaysEl) return;
+		const { scene, app, sourcePath, editing, selectedOverlay } = this.options;
+		const key = overlaysKey(scene, selectedOverlay);
+		if (!force && key === this.drawnOverlays) return;
+		this.drawnOverlays = key;
+		this.overlaysEl.empty();
+		this.scaleBarEl = null;
+		this.overlaysEl.toggleClass("is-editing", editing !== undefined);
+		scene.overlays.forEach((overlay, index) => {
+			if (overlay.hidden) return;
+			const [vertical, horizontal] = overlay.corner.split(" ");
+			const el = this.overlaysEl.createDiv({ cls: `lm-overlay is-${vertical} is-${horizontal}`, attr: { "data-overlay": String(index) } });
+			el.setCssProps({ "--lm-overlay-x": `${overlay.offset.x}px`, "--lm-overlay-y": `${overlay.offset.y}px` });
+			el.toggleClass("is-selected", editing !== undefined && selectedOverlay === index);
+			if (editing) el.setAttribute("aria-label", `${overlay.name}: drag to move it`);
+			if (overlay.content.kind === "image") {
+				const file = findPicture(app, overlay.content.file, sourcePath);
+				if (!file) {
+					el.addClass("is-missing");
+					el.setText(editing ? `${overlay.content.file} isn't in the vault` : "");
+					return;
+				}
+				el.setCssProps({ "--lm-overlay-width": `${overlay.width ?? DEFAULT_OVERLAY_WIDTH}px` });
+				el.createEl("img", { cls: "lm-overlay-image", attr: { src: app.vault.getResourcePath(file), alt: overlay.name, draggable: "false" } });
+				return;
+			}
+			el.addClass("lm-scale-bar");
+			el.dataset.width = String(overlay.width ?? DEFAULT_SCALE_BAR_WIDTH);
+			this.scaleBarEl = el;
+		});
+		this.drawScaleBar();
+	}
+
+	/** The scale bar at this zoom: a round length that fits, in the scene's unit. */
+	private drawScaleBar(): void {
+		const el = this.scaleBarEl;
+		if (!el) return;
+		el.empty();
+		const ruler = sceneRuler(this.options.scene, measuring().units);
+		const bar = ruler.scaled && this.picture ? scaleBar(ruler.perPixel, this.camera.zoom, Number(el.dataset.width)) : null;
+		el.toggleClass("is-empty", !bar);
+		if (!bar) {
+			if (this.options.editing) el.setText(ruler.scaled ? "" : "Scale bar: the scene needs a scale");
+			return;
+		}
+		el.createDiv({ cls: "lm-scale-bar-line" }).setCssProps({ "--lm-scale-bar-width": `${bar.width}px` });
+		el.createDiv({ cls: "lm-scale-bar-text", text: `${formatNumber(bar.amount, "auto")} ${ruler.written}` });
+	}
+
+	/** In the editor: dragging an overlay to a new place, kept from the nearest corner. */
+	private listenToOverlays(): void {
+		let drag: { el: HTMLElement; index: number; pointer: number; from: Point; box: DOMRect; moved: boolean } | null = null;
+		this.registerDomEvent(this.overlaysEl, "pointerdown", (event: PointerEvent) => {
+			if (!this.options.overlayMoved || event.button !== 0) return;
+			const el = (event.target as HTMLElement | null)?.closest<HTMLElement>(".lm-overlay");
+			if (!el) return;
+			event.preventDefault();
+			event.stopPropagation();
+			drag = { el, index: Number(el.dataset.overlay), pointer: event.pointerId, from: { x: event.clientX, y: event.clientY }, box: el.getBoundingClientRect(), moved: false };
+			try {
+				el.setPointerCapture(event.pointerId);
+			} catch {
+				// Nothing to do.
+			}
+		});
+		this.registerDomEvent(this.overlaysEl, "pointermove", (event: PointerEvent) => {
+			if (!drag || event.pointerId !== drag.pointer) return;
+			const dx = event.clientX - drag.from.x;
+			const dy = event.clientY - drag.from.y;
+			if (!drag.moved && Math.hypot(dx, dy) < DRAG_START) return;
+			drag.moved = true;
+			drag.el.addClass("is-dragging");
+			drag.el.setCssProps({ "--lm-overlay-drag-x": `${dx}px`, "--lm-overlay-drag-y": `${dy}px` });
+		});
+		const release = (event: PointerEvent): void => {
+			if (!drag || event.pointerId !== drag.pointer) return;
+			const { el, index, moved, box, from } = drag;
+			drag = null;
+			el.removeClass("is-dragging");
+			el.setCssProps({ "--lm-overlay-drag-x": "0px", "--lm-overlay-drag-y": "0px" });
+			if (event.type !== "pointerup") return;
+			if (!moved) {
+				this.options.overlayMoved?.(index, null);
+				return;
+			}
+			const area = this.overlaysEl.getBoundingClientRect();
+			const x = box.left - area.left + (event.clientX - from.x);
+			const y = box.top - area.top + (event.clientY - from.y);
+			this.options.overlayMoved?.(index, placeFromBox({ x, y, width: box.width, height: box.height }, { width: area.width, height: area.height }));
+		};
+		this.registerDomEvent(this.overlaysEl, "pointerup", release);
+		this.registerDomEvent(this.overlaysEl, "pointercancel", release);
 	}
 
 	/** Whether this viewer shows that scene, outside the editor. */
@@ -518,7 +638,7 @@ export class SceneViewer extends Component {
 		if (!this.picture || !this.layersEl) return;
 		const { scene, app, sourcePath } = this.options;
 		this.drawnLayers = layersKey(scene);
-		const problems = drawLayers(this.layersEl, scene, this.picture, app, sourcePath, measuring().units);
+		const problems = drawLayers(this.layersEl, this.framesEl, scene, this.picture, app, sourcePath, measuring().units);
 		this.applyZoomRanges(true);
 		const notes = [this.sizeWarning, ...problems].filter((n) => n);
 		this.showNotice(notes.join(" "), false);
@@ -532,6 +652,12 @@ export class SceneViewer extends Component {
 		for (const [cls, on] of Object.entries(classes)) this.rootEl.toggleClass(cls, on);
 	}
 
+	/** In the editor: draws an overlay as selected, or none. */
+	selectOverlay(index: number | null): void {
+		this.options.selectedOverlay = index;
+		this.drawOverlays();
+	}
+
 	/** Draws the scene's landmarks again: after an edit, or with another selected. */
 	showLandmarks(scene: Scene, selected: LandmarkRef | null = null, notes?: SceneNoteList): void {
 		this.options.scene = scene;
@@ -540,6 +666,7 @@ export class SceneViewer extends Component {
 		if (notes) this.options.notes = notes;
 		if (!this.marksEl) return;
 		if (layersKey(scene) !== this.drawnLayers) this.drawLayers();
+		this.drawOverlays();
 		// A drag under way is the editor's to finish: drawing now would drop the mark from under it.
 		if (this.press?.drag && this.press.moved) return;
 		this.drawMarks();
@@ -617,6 +744,7 @@ export class SceneViewer extends Component {
 	private measuringChanged(): void {
 		this.drawTracing();
 		this.drawLayers();
+		this.drawOverlays(true);
 		const popup = this.popupRef;
 		if (popup && !this.options.editing) {
 			this.closePopup();
@@ -1129,6 +1257,7 @@ export class SceneViewer extends Component {
 		});
 		this.zoomEl.setText(zoomLabel(this.camera.zoom));
 		this.applyZoomRanges();
+		this.drawScaleBar();
 		this.placePopup();
 	}
 

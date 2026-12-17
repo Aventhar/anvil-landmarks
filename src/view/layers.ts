@@ -37,16 +37,31 @@ export function layerRatio(layer: Layer, scene: Scene, units: Units): number {
 }
 
 /**
- * Draws every layer into `el`, emptying it first. Returns what couldn't be drawn, as
- * sentences naming the layer.
+ * Draws every layer into `el`, emptying it first, and frames into `framesEl`, over the
+ * shapes. Returns what couldn't be drawn, as sentences naming the layer.
  */
-export function drawLayers(el: HTMLElement, scene: Scene, picture: Size, app: App, sourcePath: string, units: Units): string[] {
+export function drawLayers(el: HTMLElement, framesEl: HTMLElement, scene: Scene, picture: Size, app: App, sourcePath: string, units: Units): string[] {
 	el.empty();
+	framesEl.empty();
 	const problems: string[] = [];
 	for (const layer of scene.layers) {
 		if (layer.hidden) continue;
 		const { content } = layer;
 		if (content.kind === "group") continue;
+		if (content.kind === "frame") {
+			const file = findPicture(app, content.file, sourcePath);
+			if (!file) {
+				problems.push(`The frame "${layer.name}" shows "${content.file}", which isn't in the vault.`);
+				continue;
+			}
+			// Stretched over the whole picture, whatever its own size.
+			const img = framesEl.createEl("img", {
+				cls: "lm-layer lm-frame",
+				attr: { src: app.vault.getResourcePath(file), alt: "", draggable: "false", "data-layer": layer.name },
+			});
+			img.setCssProps({ "--lm-layer-width": `${picture.width}px`, "--lm-layer-height": `${picture.height}px`, "--lm-layer-opacity": String(layer.opacity) });
+			continue;
+		}
 		if (content.kind === "image" || content.kind === "drawing") {
 			const file = findPicture(app, content.file, sourcePath);
 			if (!file) {

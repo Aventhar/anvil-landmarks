@@ -326,6 +326,15 @@ body {
 	max-width: none;
 }
 
+/* A frame: a picture with see-through parts, stretched over the whole picture, over its shapes. */
+.anvil-landmarks .lm-frame {
+	left: 0;
+	top: 0;
+	width: var(--lm-layer-width, 100%);
+	height: var(--lm-layer-height, 100%);
+	max-width: none;
+}
+
 .anvil-landmarks .lm-grid {
 	inset: 0;
 	width: 100%;
@@ -1572,6 +1581,13 @@ body {
 	color: var(--anvil-faint);
 }
 
+.anvil-landmarks .lm-sidebar-subheading {
+	margin-top: var(--anvil-space-3);
+	color: var(--text-muted);
+	font-size: var(--anvil-text-small);
+	font-weight: var(--font-semibold);
+}
+
 /* One setting per row, name above control, as in the editor's settings pane. */
 .anvil-landmarks.lm-sidebar .setting-item {
 	display: block;
@@ -1653,4 +1669,99 @@ body {
 	.anvil-landmarks .lm-editor-canvas-pane {
 		min-height: 420px;
 	}
+}
+
+/*
+ * Overlays: pictures and the scale bar fixed to the view, each kept from a corner.
+ * Under the toolbar and popups, and let clicks through to the picture, except in the
+ * editor, where they're dragged into place.
+ */
+.anvil-landmarks .lm-overlays {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.anvil-landmarks .lm-overlay {
+	position: absolute;
+	translate: var(--lm-overlay-drag-x, 0) var(--lm-overlay-drag-y, 0);
+}
+
+.anvil-landmarks .lm-overlay.is-top {
+	top: var(--lm-overlay-y, 16px);
+}
+
+.anvil-landmarks .lm-overlay.is-bottom {
+	bottom: var(--lm-overlay-y, 16px);
+}
+
+.anvil-landmarks .lm-overlay.is-left {
+	left: var(--lm-overlay-x, 16px);
+}
+
+.anvil-landmarks .lm-overlay.is-right {
+	right: var(--lm-overlay-x, 16px);
+}
+
+.anvil-landmarks .lm-overlay-image {
+	display: block;
+	width: var(--lm-overlay-width, 96px);
+	height: auto;
+	max-width: none;
+}
+
+.anvil-landmarks .lm-overlays.is-editing .lm-overlay {
+	pointer-events: auto;
+	cursor: grab;
+	border-radius: var(--anvil-radius-s);
+}
+
+.anvil-landmarks .lm-overlays.is-editing .lm-overlay:hover,
+.anvil-landmarks .lm-overlays.is-editing .lm-overlay.is-selected {
+	outline: 2px dashed var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+.anvil-landmarks .lm-overlay.is-dragging {
+	cursor: grabbing;
+	opacity: 0.8;
+}
+
+.anvil-landmarks .lm-overlay.is-missing {
+	padding: var(--anvil-space-1) var(--anvil-space-2);
+	color: var(--text-muted);
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-landmarks .lm-overlay.is-missing:empty,
+.anvil-landmarks .lm-scale-bar.is-empty:empty {
+	display: none;
+}
+
+/* The scale bar: a round length, with ends marked, and what it is under it. */
+.anvil-landmarks .lm-scale-bar {
+	padding: var(--anvil-space-1) var(--anvil-space-2);
+	border-radius: var(--anvil-radius-s);
+	background-color: rgba(var(--mono-rgb-0), 0.75);
+	color: var(--text-normal);
+	font-size: var(--anvil-text-small);
+	line-height: 1.3;
+	box-shadow: var(--shadow-s);
+}
+
+.anvil-landmarks .lm-scale-bar.is-empty {
+	color: var(--text-muted);
+}
+
+.anvil-landmarks .lm-scale-bar-line {
+	width: var(--lm-scale-bar-width, 100px);
+	height: 6px;
+	border: 2px solid currentcolor;
+	border-top: none;
+}
+
+.anvil-landmarks .lm-scale-bar-text {
+	text-align: center;
+	font-variant-numeric: tabular-nums;
 }

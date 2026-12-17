@@ -9,8 +9,9 @@
  */
 
 import { lookLines } from "../look";
+import { overlayPlaceText } from "../overlays";
 import { SceneFence } from "./fences";
-import { BlockLandmark, Calibration, DEFAULT_GRID_STYLE, Grid, LandmarkIcon, Layer, Point, Scale, Scene, Size, ZoomRange } from "./types";
+import { BlockLandmark, Calibration, DEFAULT_GRID_STYLE, Grid, LandmarkIcon, Layer, Overlay, Point, Scale, Scene, Size, ZoomRange } from "./types";
 
 const RESERVED = /^(true|false|yes|no|on|off|null|~|y|n)$/i;
 const NUMBERISH = /^[-+]?(\.\d+|\d+(\.\d*)?)([eE][-+]?\d+)?$|^0x[0-9a-f]+$|^[-+]?\.?(inf|nan)$/i;
@@ -85,7 +86,7 @@ export function iconText(icon: LandmarkIcon): string {
 function layerLines(layer: Layer): string[] {
 	const lines = [`  - name: ${yamlString(layer.name)}`];
 	const { content } = layer;
-	if (content.kind === "image" || content.kind === "drawing") lines.push(`    ${content.kind}: ${yamlString(content.file)}`);
+	if (content.kind === "image" || content.kind === "frame" || content.kind === "drawing") lines.push(`    ${content.kind}: ${yamlString(content.file)}`);
 	if (content.kind === "grid") {
 		lines.push(`    grid: ${yamlString(gridText(content.grid))}`);
 		const { style } = content;
@@ -118,6 +119,15 @@ function landmarkLines(landmark: BlockLandmark): string[] {
 	return lines;
 }
 
+function overlayLines(overlay: Overlay): string[] {
+	const lines = [`  - name: ${yamlString(overlay.name)}`];
+	lines.push(overlay.content.kind === "image" ? `    image: ${yamlString(overlay.content.file)}` : "    scale-bar: true");
+	lines.push(`    at: ${overlayPlaceText(overlay)}`);
+	if (overlay.width) lines.push(`    width: ${num(overlay.width)}`);
+	if (overlay.hidden) lines.push("    hidden: true");
+	return lines;
+}
+
 /** The block's text, without the fence markers. Ends with a line break. */
 export function writeScene(scene: Scene): string {
 	const lines: string[] = [];
@@ -142,6 +152,10 @@ export function writeScene(scene: Scene): string {
 	if (scene.landmarks.length) {
 		lines.push("landmarks:");
 		for (const landmark of scene.landmarks) lines.push(...landmarkLines(landmark));
+	}
+	if (scene.overlays.length) {
+		lines.push("overlays:");
+		for (const overlay of scene.overlays) lines.push(...overlayLines(overlay));
 	}
 	const views = Object.entries(scene.views);
 	if (views.length) {

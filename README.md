@@ -64,10 +64,15 @@ from `Aventhar/anvil-landmarks`. Built so far:
   editor, drag two handles to line a grid up with one printed in the picture, and
   turn on the magnet to snap points to it. Grids come from presets: seven built in, and
   your own in Settings, shared with Export and Import.
+- **Frames and overlays**: a frame is a picture with see-through parts (an old map's
+  border, a photo mount) stretched over the whole picture, under the pins. Overlays
+  stay put over the view as you zoom and pan: pictures of your own (a compass rose,
+  a legend) and a scale bar that picks a round length for the zoom. Drag them into
+  place in the editor; each keeps its place from a corner.
 - **The scene sidebar** (command: **Show scene sidebar**): the scene in the note
-  you're reading, beside it. Switch views, show and hide layers, change a grid, set a
-  **default view** to go back to, start measuring, and find a landmark by name to
-  centre the scene on it. Changes go straight into the note, and the last few can be
+  you're reading, beside it. Switch views, show and hide layers and overlays, change
+  a grid, set a **default view** to go back to, start measuring, and find a landmark
+  by name to centre the scene on it. Changes go straight into the note, and the last few can be
   undone from the sidebar.
 - **Study mode**: test yourself on a scene's landmarks, from the toolbar's
   graduation cap or the scene sidebar. **Reveal** covers everything to check one at a

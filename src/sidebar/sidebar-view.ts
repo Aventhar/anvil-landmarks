@@ -418,6 +418,27 @@ const layersSection: SidebarSection = {
 				})
 			)
 		);
+		if (scene.overlays.length) {
+			el.createDiv({ cls: "lm-sidebar-subheading", text: "Overlays" });
+			for (const overlay of scene.overlays) {
+				const line = el.createDiv({ cls: "lm-tree-row" });
+				line.toggleClass("is-muted", overlay.hidden);
+				setIcon(line.createSpan({ cls: "lm-tree-icon" }), overlay.content.kind === "scale-bar" ? "ruler" : "image");
+				line.createSpan({ cls: "lm-tree-name", text: overlay.name });
+				line.createSpan({ cls: "lm-tree-label", text: overlay.corner });
+				const b = line.createDiv({ cls: "lm-tree-actions" }).createEl("button", {
+					cls: "lm-tree-action clickable-icon",
+					attr: { "aria-label": overlay.hidden ? "Show it" : "Hide it" },
+				});
+				setIcon(b, overlay.hidden ? "eye-off" : "eye");
+				b.addEventListener("click", () =>
+					void context.change(`${overlay.hidden ? "Show" : "Hide"} ${overlay.name}`, (s) => {
+						const found = s.overlays.find((o) => o.name === overlay.name);
+						if (found) found.hidden = !found.hidden;
+					})
+				);
+			}
+		}
 	},
 };
 

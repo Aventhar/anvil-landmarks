@@ -108,8 +108,10 @@ views:
 ````
 
 - **Files resolve like links**: by name, or by path when names repeat. A file can be
-  anywhere in the vault. The Anvil folder is where new files go and where pickers open
-  (see Working with the suite).
+  anywhere in the vault. A scene's own pictures (its picture, picture layers, frames
+  and overlays) are the user's content, kept wherever they organise them; pickers for
+  them search the whole vault. The Anvil folder holds only what's part of the plugin:
+  drawings, icon sets, and picture and vector icons (see Working with the suite).
 - **People never have to type the block.** Every change (dragging a landmark, adding a
   layer, drawing) rewrites it through the editor with anvil-kit's `processNote`, so
   unsaved typing survives and Obsidian's undo works. The block stays readable and
@@ -413,9 +415,10 @@ All through the registry and published contracts, as SUITE.md requires.
 - **The Anvil folder.** Landmarks follows Anvil-Tools' folder setting, with the
   standard checkbox (Settings → Files; built). When the folder changes, Landmarks
   moves its own folders: `Drawings`, and its samples, which install into a folder of
-  their own in `Samples` (`Samples/Anvil-Landmarks Examples`). Shared folders such as
-  `Images` are moved by the plugin that made them. Pictures it imports go in `Images`, icon art is read from
-  `Vectors` and `Raster`, drawings go in the new `Drawings`, and Canvas exports go in `Exports`.
+  their own in `Samples` (`Samples/Anvil-Landmarks Examples`). Icon art is read from
+  `Vectors` and `Raster`, drawings go in the new `Drawings`, and Canvas exports go in
+  `Exports`. A scene's own pictures never go in the Anvil folder: they're the user's
+  content, kept wherever the user puts them.
 - **Anvil-Layouts.** Popups draw a note landmark's note with its layout
   (`AnvilLayoutsApi.render`). Later, Layouts could gain a block that shows a Landmarks
   window, through Landmarks' own contract.
@@ -532,8 +535,10 @@ the vault doesn't have.
 **Importing:**
 - Everything is decoded and checked before anything is written, so a damaged file
   changes nothing.
-- The scene's note is created in a folder the user picks. Files go into the Anvil
-  folder: pictures to `Images`, drawings to `Drawings`, icon art to `Vectors` (SVG) or `Raster` (the rest).
+- The scene's note is created in a folder the user picks, and the scene's own
+  pictures (its picture, picture layers, frames and overlays) go beside it, as they're
+  the user's content. Only what's part of the plugin goes into the Anvil folder:
+  drawings to `Drawings`, icon art to `Vectors` (SVG) or `Raster` (the rest).
 - **Nothing is overwritten.** A file already in the vault with identical bytes is
   reused. One with the same name but different bytes is saved under a new name, and
   the block's references are rewritten to match.
@@ -641,6 +646,10 @@ export. An exported file can be shared on its own: everything the scene needs is
 10. **Layers and views**: image layers, show and hide, opacity, named views; windows
     onto another scene. A **frame** layer: a picture with see-through parts (an old
     map's border, a photo mount) drawn over everything, sized to the picture.
+    *Frames built: `frame:` in a layer, stretched over the whole picture and drawn
+    over areas, paths and other layers but under the pins, so landmarks stay
+    clickable. The editor's Layers heading adds a picture layer or a frame, picked
+    from the vault's pictures.*
     Then, before step 11:
     - **Grid layers**: see Layers. *Built: `src/view/grid.ts` works the lines,
       coordinates, snapping and line-up handles out; `src/view/layers.ts` draws image,
@@ -665,7 +674,15 @@ export. An exported file can be shared on its own: everything the scene needs is
     - **Overlays**: small pictures of the user's own (raster or vector: a compass
       rose, a legend, a logo, anything), fixed to the view rather than the picture,
       dragged into place, and shown or hidden. Plus one built in: a scale bar from
-      the scene's scale or calibration (step 7), shown or hidden.
+      the scene's scale or calibration (step 7), shown or hidden. *Built:
+      `overlays:` in the block, each a picture (`image:`) or the scale bar
+      (`scale-bar: true`), kept from a corner (`at: top right`, or `bottom left 12,
+      40` for how far in), with a `width` on screen and `hidden`. `src/overlays.ts`
+      reads places, works out the corner a dropped overlay keeps its place from,
+      and picks the scale bar's round length (1, 2 or 5 of a power of ten) for the
+      zoom. In the editor they're listed under Overlays, set in their own fields,
+      and dragged on the canvas; elsewhere clicks go through them to the picture.
+      The scene sidebar shows and hides them. Not yet: views choosing overlays.*
     - **Look settings**, as in Anvil-Layouts' editor: pin size and colour, when
       labels show (always, when pointed at or selected, never), and the hover lift
       on or off. Labels' colour, background, font and size, with the fonts imported
