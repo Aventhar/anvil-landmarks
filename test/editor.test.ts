@@ -15,6 +15,7 @@ import { findTargetFence, unchangedSince } from "../src/editor/save";
 import { readSceneBlock } from "../src/scene/read";
 import { Scene } from "../src/scene/types";
 import { migrateData } from "../src/settings";
+import { blankLook } from "../src/look";
 import { defaultTravelModes } from "../src/measure/travel";
 
 const SOURCE = `picture: map.png
@@ -183,6 +184,8 @@ describe("settings", () => {
 			timeUnits: [],
 			travel: defaultTravelModes(),
 			gridPresets: [],
+			look: blankLook(),
+			builtInUnits: {},
 		});
 		expect(migrateData({ travel: [] }).travel).toEqual([]);
 		expect(migrateData({ gridPresets: [{ name: "Wilds", grid: "HEX 6 mi offset 3,4", opacity: 2, major: 5 }, { name: "Bad", grid: "circle 5" }] }).gridPresets).toEqual([

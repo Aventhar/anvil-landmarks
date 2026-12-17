@@ -23,6 +23,7 @@ describe("reading a note's landmark properties", () => {
 				layer: "Beds",
 				id: "",
 				zoom: null,
+				color: "",
 				note: "Garden/Tomatoes.md",
 			},
 		});
@@ -103,6 +104,7 @@ landmarks:
 				layer: "Beds",
 				id: "",
 				zoom: null,
+				color: "",
 				note: "Places/Well.md",
 			},
 			removed: false,

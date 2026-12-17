@@ -1,0 +1,108 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { blankLook, fontCss, isBlankLook, lookCss, mergeLooks, readLook, readSavedLook } from "../src/look";
+import { readSceneBlock } from "../src/scene/read";
+import { writeScene } from "../src/scene/write";
+import { noteProperties, readNoteLandmark } from "../src/scene/note-landmark";
+import { Units, setUnitTweaks, timeBase } from "../src/measure/units";
+import { durationText, timeUnitsFor } from "../src/measure/travel";
+import { readUnitTweaks } from "../src/settings";
+
+describe("the look", () => {
+	it("reads a scene's look, warning about what it can't", () => {
+		const warnings: string[] = [];
+		const look = readLook(
+			{ pin: "Large", color: "#c0392b", labels: "hover", lift: "no", "label-background": "none", "label-font": "Cinzel", "label-size": "14px", glow: true, "label-color": "#zz" },
+			(where, message) => warnings.push(`${where}: ${message}`)
+		);
+		expect(look).toEqual({ pin: "large", color: "#c0392b", labels: "pointed", lift: false, labelColor: "", labelBackground: "none", labelFont: "Cinzel", labelSize: 14 });
+		expect(warnings).toHaveLength(2);
+		expect(warnings[0]).toMatch(/^look, glow/);
+		expect(warnings[1]).toMatch(/^look, label-color: should be a colour/);
+		expect(readLook("big", () => undefined)).toBeNull();
+	});
+
+	it("puts a scene's look over the vault's", () => {
+		const vault = { ...blankLook(), pin: "small" as const, color: "teal", labelSize: 12 };
+		const scene = { ...blankLook(), color: "#ff0000", lift: false };
+		expect(mergeLooks(vault, scene)).toEqual({ ...blankLook(), pin: "small", color: "#ff0000", lift: false, labelSize: 12 });
+		expect(mergeLooks(vault, null)).toEqual(vault);
+	});
+
+	it("becomes CSS properties and classes", () => {
+		const { props, classes } = lookCss({ ...blankLook(), pin: "large", labels: "never", labelBackground: "none", labelFont: "var(--font-text)" });
+		expect(props["--lm-look-pin"]).toBe("36px");
+		expect(props["--lm-look-color"]).toBe("");
+		expect(props["--lm-look-label-background"]).toBe("transparent");
+		expect(props["--lm-look-label-font"]).toBe("var(--font-text)");
+		expect(classes).toEqual({ "is-labels-pointed": false, "is-labels-never": true, "is-no-lift": false, "is-labels-bare": true });
+		expect(fontCss('Old "Map"')).toBe('"Old Map", var(--font-interface)');
+	});
+
+	it("goes round the block with landmarks' colours, and onto notes", () => {
+		const source = ["picture: p.png", "look:", "  pin: small", "  labels: pointed", "  label-color: \"#222\"", "landmarks:", "  - at: 1, 2", "    label: Inn", "    color: crimson"].join("\n");
+		const { block, problems } = readSceneBlock(source);
+		expect(problems).toEqual([]);
+		if (block?.kind !== "scene") throw new Error("not a scene");
+		expect(block.look).toMatchObject({ pin: "small", labels: "pointed", labelColor: "#222" });
+		expect(block.landmarks[0].color).toBe("crimson");
+		const text = writeScene(block);
+		expect(text).toContain("look:\n  pin: small\n  labels: pointed\n  label-color: \"#222\"\n");
+		expect(readSceneBlock(text).block).toEqual(block);
+		expect(noteProperties(block.landmarks[0], "[[Map]]", "Inn")["landmark-color"]).toBe("crimson");
+		const note = readNoteLandmark({ "landmark-on": "[[Map]]", "landmark-at": [1, 2], "landmark-color": "#0a0" }, { path: "Inn.md", basename: "Inn" });
+		expect("landmark" in note && note.landmark.color).toBe("#0a0");
+	});
+
+	it("writes nothing for a look that sets nothing", () => {
+		const { block } = readSceneBlock("picture: p.png\nlook:\n  pin: medium\n");
+		if (block?.kind !== "scene" || !block.look) throw new Error("not a scene");
+		block.look.pin = null;
+		expect(isBlankLook(block.look)).toBe(true);
+		expect(writeScene(block)).not.toContain("look");
+	});
+
+	it("reads saved settings, dropping what's wrong", () => {
+		expect(readSavedLook({ pin: "huge", color: "#123456", labelSize: 99, lift: false })).toEqual({ ...blankLook(), color: "#123456", lift: false });
+		expect(readSavedLook(null)).toEqual(blankLook());
+	});
+});
+
+describe("built-in units, your way", () => {
+	afterEach(() => setUnitTweaks({}));
+
+	it("rename a unit and keep its old spellings", () => {
+		setUnitTweaks({ metre: { name: "meter", plural: "", hidden: false } });
+		const units = new Units();
+		expect(units.find("m")?.def.name).toBe("meter");
+		expect(units.find("meters")?.def.name).toBe("meter");
+		expect(units.find("metres")?.def.name).toBe("meter");
+		expect(units.find("Metre")?.def.name).toBe("meter");
+	});
+
+	it("leave a hidden unit out of the menus, but still read it", () => {
+		setUnitTweaks({ "nautical mile": { name: "", plural: "", hidden: true } });
+		const units = new Units();
+		const mile = units.find("mi");
+		const nmi = units.find("nmi");
+		if (!mile || !nmi) throw new Error("missing");
+		expect(units.family(mile).map((u) => u.def.symbol)).not.toContain("nmi");
+		expect(units.family(nmi).map((u) => u.def.symbol)).toContain("nmi");
+	});
+
+	it("rename a unit of time, and times use it", () => {
+		setUnitTweaks({ day: { name: "march", plural: "marches", hidden: false } });
+		const times = timeUnitsFor([], 8);
+		expect(durationText(8 * 3600 * 2 + 3600, times)).toBe("2 marches 1 h");
+		expect(times.find("day")?.def.name).toBe("march");
+		expect(times.find("d")?.def.name).toBe("march");
+		expect(times.find("week")?.factor).toBe(7 * 8 * 3600);
+		expect(new Units([{ name: "tenday", plural: "", symbol: "", equals: { amount: 10, unit: "day" } }], timeBase(8)).problems).toEqual([]);
+	});
+
+	it("are read from settings only for built-in units", () => {
+		expect(readUnitTweaks({ metre: { name: "meter", hidden: "yes" }, day: { hidden: true, name: "sol" }, league: { name: "x" }, mile: {} })).toEqual({
+			metre: { name: "meter", plural: "", hidden: false },
+			day: { name: "sol", plural: "", hidden: false },
+		});
+	});
+});

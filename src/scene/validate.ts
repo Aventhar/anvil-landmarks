@@ -28,7 +28,9 @@ import {
 	readPoints,
 	readScale,
 	readSize,
+	isColor,
 } from "./values";
+import { readLook } from "../look";
 
 /** The newest block format this version reads. An absent `format:` means 1. */
 export const SCENE_FORMAT = 1;
@@ -47,9 +49,10 @@ const SCENE_KEYS = new Set([
 	"default",
 	"landmarks",
 	"views",
+	"look",
 ]);
 const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "height"]);
-const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id", "zoom"]);
+const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id", "zoom", "color"]);
 const LAYER_KEYS = new Set([
 	"name",
 	"image",
@@ -211,6 +214,7 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 		defaultLayers: null,
 		landmarks: [],
 		views: {},
+		look: record.look === undefined || record.look === null ? null : readLook(record.look, (where, message) => check.warn(where, message)),
 	};
 
 	scene.layers = readLayers(record.layers, check, "layers");
@@ -239,10 +243,6 @@ function listOf(value: unknown, key: string, check: Checker): unknown[] {
 
 const BLANK_LAYER: Omit<Layer, "name" | "content"> = { at: { x: 0, y: 0 }, size: null, scale: null, opacity: 1, hidden: false, locked: false, zoom: null };
 
-/** Whether text reads as a CSS colour: #3a5a8a, a name such as black, or rgb(…) and hsl(…). */
-export function isColor(text: string): boolean {
-	return /^#[0-9a-f]{3,8}$/i.test(text) || /^[a-z]+$/i.test(text) || /^(rgb|hsl)a?\(.*\)$/i.test(text);
-}
 
 /** A grid layer's style: its colour, line weight, heavier lines and coordinates. What can't be read is the default. */
 function readGridStyle(item: Record_, where: string, check: Checker): GridStyle {
@@ -374,6 +374,7 @@ function readLandmarks(value: unknown, check: Checker): BlockLandmark[] {
 			layer: text(item.layer),
 			id: id && !landmarks.some((l) => l.id === id) ? id : "",
 			zoom: check.optional(item, "zoom", readZoomRange, `${where}, zoom`),
+			color: colorOf(item.color, `${where}, color`, check),
 		});
 	});
 	return landmarks;
@@ -414,4 +415,13 @@ function crossCheck(scene: Scene, check: Checker): void {
 			}
 		});
 	}
+}
+
+/** A landmark's colour, or "" when it has none or it isn't one. */
+function colorOf(value: unknown, where: string, check: Checker): string {
+	const color = text(value);
+	if (!color) return "";
+	if (isColor(color)) return color;
+	check.warn(where, "should be a colour, such as #c0392b or teal. It's ignored for now.");
+	return "";
 }

@@ -169,7 +169,10 @@ A scene's scale says how many picture pixels make one unit: `70 px = 5 ft`.
 ### Units
 
 - **Built in**: mm, cm, m, km, in, ft, yd, mi and nautical miles, all converting to one
-  another. Pixels are always available.
+  another. Pixels are always available. Settings list them, and each can be written
+  your way (meter for metre) or left out of the units offered; their symbols and
+  sizes are fixed, as scenes are written with them, and the built-in names still
+  read. The built-in units of time can be renamed the same way.
 - **Custom units**, defined in settings: a name, a plural, a symbol, and what it equals:
   `league = 3 mi`, `hex = 6 mi`, `square = 5 ft`, `chain = 66 ft`, `µm = 0.001 mm`.
 - **Units of their own**: a made-up unit for an invented world (`span`, `stride`)
@@ -596,7 +599,7 @@ export. An exported file can be shared on its own: everything the scene needs is
    add one, Alt-click a point to take it out, and drag the shape itself to move it
    (before it's selected, a press on it pans, so big areas don't get in the way).
    Arrow keys nudge the whole shape. Note landmarks' areas and paths edit the same way.
-   Colours per landmark wait for the Look settings.*
+   Colours per landmark came with the look settings in step 10.*
 7. **Calibrating, units and measuring**: ruler, path, area and radius; custom units.
    *Built: `src/measure/units.ts` (built-in units through the metre, the user's own
    from settings, families that convert within themselves) and `measure.ts` (a scene's
@@ -659,13 +662,23 @@ export. An exported file can be shared on its own: everything the scene needs is
       settings, add a grid), Measure, and Landmarks. Its changes are written to the
       note (see Open questions); the section contract stays in the plugin until a
       second plugin needs it.*
-    - **Overlays**: items fixed to the view rather than the picture, dragged into
-      place: a scale bar (from the calibration), a compass rose, a legend of the
-      icons and areas used. They draw on steps 7 and 10.
+    - **Overlays**: small pictures of the user's own (raster or vector: a compass
+      rose, a legend, a logo, anything), fixed to the view rather than the picture,
+      dragged into place, and shown or hidden. Plus one built in: a scale bar from
+      the scene's scale or calibration (step 7), shown or hidden.
     - **Look settings**, as in Anvil-Layouts' editor: pin size and colour, when
       labels show (always, when pointed at or selected, never), and the hover lift
       on or off. Labels' colour, background, font and size, with the fonts imported
-      by Anvil-Tools offered.
+      by Anvil-Tools offered. *Built: `src/look.ts` reads and writes a look and
+      turns it into `--lm-look-*` properties and classes on each viewer;
+      `src/look-fields.ts` draws its fields for Settings (the vault's look, a Look
+      card) and the editor (a scene's, under Look in its settings). A scene's
+      `look:` sets any of `pin` (small, medium, large), `color`, `labels` (always,
+      pointed, never), `lift`, `label-color`, `label-background` (a colour or none),
+      `label-font` and `label-size`; what it leaves out follows the vault's, and
+      what that leaves out, the theme. A landmark's own `color:` (`landmark-color`
+      on a note) colours its pin and outline. Study mode's answers show their
+      labels whatever the look says.*
     - **Shown at some zooms only**: see Landmarks. *Built: `zoom:` on landmarks and
       layers, `landmark-zoom` on note landmarks, read by `readZoomRange` in
       `src/scene/values.ts`; set in the editor, and for layers in the sidebar.*

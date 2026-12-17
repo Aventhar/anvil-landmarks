@@ -376,8 +376,13 @@ body {
 	pointer-events: none;
 }
 
+/*
+ * The look: the vault's, with the scene's over it, set on the viewer as --lm-look-*
+ * properties (empty for the theme's). A landmark's own colour is --lm-mark-color.
+ */
 .anvil-landmarks .lm-mark {
-	--lm-pin: 28px;
+	--lm-pin: var(--lm-look-pin, 28px);
+	--lm-mark-accent: var(--lm-mark-color, var(--lm-look-color, var(--interactive-accent)));
 	position: absolute;
 	left: var(--lm-mark-x, 0);
 	top: var(--lm-mark-y, 0);
@@ -402,7 +407,7 @@ body {
 	justify-content: center;
 	width: var(--lm-pin);
 	height: var(--lm-pin);
-	border: 2px solid var(--interactive-accent);
+	border: 2px solid var(--lm-mark-accent);
 	border-radius: 50%;
 	background-color: var(--background-primary);
 	color: var(--text-normal);
@@ -419,9 +424,16 @@ body {
 
 .anvil-landmarks .lm-mark:hover .lm-mark-pin,
 .anvil-landmarks .lm-mark.is-lit .lm-mark-pin {
-	border-color: var(--interactive-accent-hover);
+	border-color: var(--lm-mark-color, var(--lm-look-color, var(--interactive-accent-hover)));
 	box-shadow: var(--shadow-l);
 	transform: scale(1.15);
+}
+
+/* The look's lift turned off: pointed at, a pin stays as it is. */
+.anvil-landmarks .lm-viewer.is-no-lift .lm-mark:hover .lm-mark-pin,
+.anvil-landmarks .lm-viewer.is-no-lift .lm-mark.is-lit .lm-mark-pin {
+	box-shadow: var(--shadow-s);
+	transform: none;
 }
 
 .anvil-landmarks .lm-mark:hover .lm-mark-label,
@@ -439,27 +451,27 @@ body {
 
 .anvil-landmarks .lm-mark:focus-visible .lm-mark-pin,
 .anvil-landmarks .lm-mark.is-selected .lm-mark-pin {
-	box-shadow: 0 0 0 3px var(--background-primary), 0 0 0 5px var(--interactive-accent);
+	box-shadow: 0 0 0 3px var(--background-primary), 0 0 0 5px var(--lm-mark-accent);
 }
 
 .anvil-landmarks .lm-mark-icon {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 16px;
-	height: 16px;
+	width: var(--lm-look-icon, 16px);
+	height: var(--lm-look-icon, 16px);
 	line-height: 1;
 }
 
 .anvil-landmarks .lm-mark-icon svg {
-	width: 16px;
-	height: 16px;
+	width: var(--lm-look-icon, 16px);
+	height: var(--lm-look-icon, 16px);
 }
 
 /* An emoji or a font's character, drawn as text. */
 .anvil-landmarks .lm-icon-text {
 	font-family: var(--lm-icon-font, inherit);
-	font-size: 15px;
+	font-size: calc(var(--lm-look-icon, 16px) - 1px);
 }
 
 .anvil-landmarks .lm-icon-image {
@@ -482,14 +494,30 @@ body {
 	overflow: hidden;
 	padding: 0 var(--anvil-space-2);
 	border-radius: var(--anvil-radius-s);
-	background-color: var(--background-primary);
-	color: var(--text-normal);
-	font-size: var(--anvil-text-small);
+	background-color: var(--lm-look-label-background, var(--background-primary));
+	color: var(--lm-look-label-color, var(--text-normal));
+	font-family: var(--lm-look-label-font, inherit);
+	font-size: var(--lm-look-label-size, var(--anvil-text-small));
 	line-height: 1.5;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 	transform: translateX(-50%);
 	box-shadow: var(--shadow-s);
+}
+
+/* Labels with no background: no shadow either, but a halo so they read on the picture. */
+.anvil-landmarks .lm-viewer.is-labels-bare .lm-mark .lm-mark-label {
+	box-shadow: none;
+	text-shadow: 0 0 3px var(--background-primary), 0 0 2px var(--background-primary);
+}
+
+/*
+ * Labels shown only when pointed at, or never. Pointed at, focused, selected or open
+ * shows one in "pointed"; study mode's answers show theirs either way.
+ */
+.anvil-landmarks .lm-viewer.is-labels-never .lm-mark:not(.is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
+.anvil-landmarks .lm-viewer.is-labels-pointed .lm-mark:not(:hover, :focus-visible, .is-lit, .is-open, .is-selected, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label {
+	display: none;
 }
 
 /* An area or path with a label and no icon: just the label, in its middle. */
@@ -507,7 +535,7 @@ body {
 	height: 12px;
 	border: 2px solid var(--background-primary);
 	border-radius: 50%;
-	background-color: var(--interactive-accent);
+	background-color: var(--lm-mark-color, var(--lm-look-color, var(--interactive-accent)));
 	box-shadow: var(--shadow-s);
 }
 
@@ -525,7 +553,7 @@ body {
 }
 
 .anvil-landmarks .lm-shape {
-	--lm-shape-color: var(--interactive-accent);
+	--lm-shape-color: var(--lm-mark-color, var(--lm-look-color, var(--interactive-accent)));
 	cursor: pointer;
 }
 

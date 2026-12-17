@@ -6,13 +6,14 @@ import { DECIMALS } from "./measure/measure";
 
 /** The decimal places as the dropdown names them: words, as numbers would be put first. */
 const DECIMAL_KEYS = ["auto", "none", "one", "two", "three"];
-import { LENGTHS, UnitDef, Units, describeUnit, timeBase } from "./measure/units";
-import { UnitModal } from "./unit-modal";
+import { UnitDef, Units, describeUnit, lengths, timeBase } from "./measure/units";
+import { BuiltInUnitsModal, UnitModal } from "./unit-modal";
 import { TravelModeDef } from "./measure/travel";
 import { Definitions } from "./measure/exchange";
 import { ExportModal, ImportFileModal, TravelModeModal, importFile } from "./travel-modals";
 import { BUILT_IN_PRESETS, GridPreset, describePreset } from "./grid-presets";
 import { GridPresetModal } from "./grid-modals";
+import { lookRows } from "./look-fields";
 
 export type SettingsHost = Plugin &
 	SampleInstaller & {
@@ -23,6 +24,7 @@ export type SettingsHost = Plugin &
 		setAnvilFolder(value: unknown): Promise<void>;
 		setUseToolsFolder(on: boolean): Promise<void>;
 		exportsFolder(): string;
+		fontFamilies(): string[];
 	};
 
 /**
@@ -118,6 +120,28 @@ export class LandmarksSettingTab extends PluginSettingTab {
 			},
 			{
 				type: "group",
+				heading: "Look",
+				cls: "lm-settings-card",
+				items: [
+					{
+						name: "Landmarks in every scene",
+						desc: "Left as the theme's, each follows your theme. A scene can change any of these for itself, under Look in the scene editor's scene settings, and a landmark can have a colour of its own.",
+					},
+					...lookRows({
+						app: this.app,
+						look: this.plugin.data.look,
+						under: null,
+						fonts: () => this.plugin.fontFamilies(),
+						changed: (redraw) => {
+							void this.plugin.save().then(() => {
+								if (redraw) this.update();
+							});
+						},
+					}),
+				],
+			},
+			{
+				type: "group",
 				heading: "Measuring",
 				cls: "lm-settings-card",
 				items: [
@@ -130,12 +154,12 @@ export class LandmarksSettingTab extends PluginSettingTab {
 							options: { auto: "Automatic", none: "None", one: "One", two: "Two", three: "Three" },
 						},
 					},
+					this.builtInItem("length"),
 					...this.unitItems("length"),
 					{
 						name: "Add a unit",
 						desc:
-							"Built in: mm, cm, m, km, in, ft, yd, mi and nautical miles, all converting to " +
-							"one another. Add your own: a league of 3 mi, a hex of 6 mi, or a unit of its " +
+							"The built-in units all convert to one another. Add your own: a league of 3 mi, a hex of 6 mi, or a unit of its " +
 							"own for an invented world.",
 						render: (setting) => {
 							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editUnit(null, "length")));
@@ -177,10 +201,11 @@ export class LandmarksSettingTab extends PluginSettingTab {
 							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editMode(null)));
 						},
 					},
+					this.builtInItem("time"),
 					...this.timeUnitItems(),
 					{
 						name: "Add a unit of time",
-						desc: "Built in: seconds, minutes, hours, days and weeks. Add your own: a watch of 4 h, a turn of 10 min, a tenday.",
+						desc: "Add your own: a watch of 4 h, a turn of 10 min, a tenday.",
 						render: (setting) => {
 							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editUnit(null, "time")));
 						},
@@ -298,7 +323,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 	private unitItems(kind: "length" | "time"): SettingGroupItem[] {
 		const key = kind === "time" ? "timeUnits" : "units";
 		const defs = this.plugin.data[key];
-		const problems = new Units(defs, kind === "time" ? timeBase() : LENGTHS).problems;
+		const problems = new Units(defs, kind === "time" ? timeBase() : lengths()).problems;
 		return defs.map((def) => {
 			const problem = problems.find((p) => p.name === def.name);
 			const symbol = def.symbol ? ` (${def.symbol})` : "";
@@ -321,6 +346,27 @@ export class LandmarksSettingTab extends PluginSettingTab {
 				},
 			};
 		});
+	}
+
+	/** The built-in units, as you have them, and the button to change how they're written. */
+	private builtInItem(kind: "length" | "time"): SettingGroupItem {
+		const base = kind === "time" ? timeBase() : lengths();
+		const shown = base.defs.map((d) => `${d.symbol ? `${d.name} (${d.symbol})` : d.name}${base.hidden?.has(d.name) ? ", not offered" : ""}`);
+		return {
+			name: kind === "time" ? "Built-in units of time" : "Built-in units",
+			desc: `${shown.join("; ")}.`,
+			render: (setting) => {
+				setting.addButton((btn) =>
+					btn.setButtonText("Change…").onClick(() => {
+						const own = kind === "time" ? this.plugin.data.timeUnits : this.plugin.data.units;
+						new BuiltInUnitsModal(this.app, kind, this.plugin.data.builtInUnits, own, (tweaks) => {
+							this.plugin.data.builtInUnits = tweaks;
+							void this.plugin.save().then(() => this.update());
+						}).open();
+					})
+				);
+			},
+		};
 	}
 
 	private timeUnitItems(): SettingGroupItem[] {

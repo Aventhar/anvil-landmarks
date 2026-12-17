@@ -25,7 +25,8 @@ from `Aventhar/anvil-landmarks`. Built so far:
 - **Note landmarks**: any note can place itself on a scene with properties,
   `landmark-on: "[[My map]]"` and `landmark-at: [1240, 860]` (or `landmark-area`,
   `landmark-path`; and optionally
-  `landmark-icon`, `landmark-layer`, `landmark-label`, `landmark-zoom`). It shows like any landmark,
+  `landmark-icon`, `landmark-layer`, `landmark-label`, `landmark-zoom`,
+  `landmark-color`). It shows like any landmark,
   and its popup shows the note. Bases, search and the graph see them as ordinary
   properties.
 - **The scene editor** (desktop): the scene's picture, layers and landmarks, their
@@ -41,12 +42,18 @@ from `Aventhar/anvil-landmarks`. Built so far:
   their length, area and perimeter. A scene gets its scale by **calibrating**: in the
   editor, draw a line along something you know and type its length (`25 m`). Units:
   mm to nautical miles built in, and your own in Settings (a league of 3 mi, or a
-  unit of its own for an invented world).
+  unit of its own for an invented world). Settings list the built-in units, to write
+  them your way (meter for metre) or leave some out of the menus.
 - **Travel time**: travel modes in Settings (On foot at 3 mph, 8 hours a day; a horse
   at 30 mi a day; a riverboat at 5 knots; your own, in any units), and your own units
   of time (a watch of 4 h). A scene picks its modes, and measured lines and paths say
   how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units and modes with
   Export and Import in Settings.
+- **Look**: pin size and colour, when labels show (always, when pointed at, or
+  never), the lift when pointed at, and labels' colour, background, font and size,
+  with the fonts from Anvil-Tools' Import fonts tool offered. Set for every scene in
+  Settings, changed for one scene in the editor (`look:` in its block), and a colour
+  of its own for any landmark (`color:`, or `landmark-color` on a note).
 - **Shown at some zooms only**: a landmark or a layer can show only from one zoom to
   another (`zoom: 150% to 400%`, `from 150%`, `up to 80%`), so street names come in
   as you zoom in and region names go away.

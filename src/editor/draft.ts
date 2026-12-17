@@ -169,6 +169,7 @@ export function addShape(scene: Scene, shape: LandmarkShape, layer = ""): number
 		layer: scene.layers.some((l) => l.name === layer) ? layer : "",
 		id: "",
 		zoom: null,
+		color: "",
 	});
 	return scene.landmarks.length - 1;
 }

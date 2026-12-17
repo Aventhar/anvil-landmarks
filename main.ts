@@ -26,7 +26,7 @@ import { findSceneFences } from "./src/scene/fences";
 import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
 import { Problem } from "./src/scene/types";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
-import { SceneViewer, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
+import { SceneViewer, setLook, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
 import { setMeasuring } from "./src/measure/current";
 import { GridPreset } from "./src/grid-presets";
 import { SIDEBAR_SECTIONS, SIDEBAR_VIEW_TYPE, SceneSidebarView } from "./src/sidebar/sidebar-view";
@@ -62,6 +62,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		this.data = migrateData(await this.loadData());
 		setToolbarPlace(this.data.toolbar);
 		setMouseButtons(this.data);
+		setLook(this.data.look);
 		setMeasuring(this.data);
 		// Editing is desktop first: on mobile, scenes are for viewing.
 		const canEdit = !Platform.isMobile;
@@ -161,8 +162,14 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		this.data = migrateData(await this.loadData());
 		setToolbarPlace(this.data.toolbar);
 		setMouseButtons(this.data);
+		setLook(this.data.look);
 		setMeasuring(this.data);
 		if (this.settingTab?.containerEl.isShown()) this.settingTab.update();
+	}
+
+	/** The Import fonts tool's families, offered first for label fonts. Empty without Anvil-Tools. */
+	fontFamilies(): string[] {
+		return this.tools?.fonts().map((f) => f.family) ?? [];
 	}
 
 	/** Opens the scene sidebar in the right sidebar, or brings it forward. */
@@ -179,6 +186,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	async save(): Promise<void> {
 		setToolbarPlace(this.data.toolbar);
 		setMouseButtons(this.data);
+		setLook(this.data.look);
 		setMeasuring(this.data);
 		await this.saveData(this.data);
 	}

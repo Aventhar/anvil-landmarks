@@ -22,6 +22,7 @@ import { MeasureKind, figures, figuresText, lengthText, sceneRuler } from "../me
 import { TravelTime, travelText, travelTimes } from "../measure/travel";
 import { inZoomRange, readIcon } from "../scene/values";
 import { MouseButtons, ToolbarPlace } from "../settings";
+import { Look, blankLook, lookCss, mergeLooks } from "../look";
 import { landmarkName } from "../editor/draft";
 import {
 	Camera,
@@ -83,6 +84,15 @@ let mouse: MouseButtons = { wheel: "modifier", middleButton: "pan", rightButton:
 
 export function setMouseButtons(buttons: MouseButtons): void {
 	mouse = { wheel: buttons.wheel, middleButton: buttons.middleButton, rightButton: buttons.rightButton };
+}
+
+/** How landmarks look in every scene: the setting, which a scene's own look changes. */
+let vaultLook: Look = blankLook();
+
+/** Sets the vault's look, and redraws the look of the viewers already showing. */
+export function setLook(look: Look): void {
+	vaultLook = { ...look };
+	for (const viewer of liveViewers) viewer.applyLook();
 }
 
 /** One step of the zoom buttons and keys. */
@@ -280,6 +290,7 @@ export class SceneViewer extends Component {
 		this.stageEl = this.viewportEl.createDiv({ cls: "lm-stage" });
 		this.drawToolbar(this.areaEl);
 		root.toggleClass("lm-viewer-editing", this.options.editing !== undefined);
+		this.applyLook();
 		this.readoutEl = this.areaEl.createDiv({ cls: "lm-readout", attr: { "aria-hidden": "true" } });
 		this.placeToolbar();
 		liveViewers.add(this);
@@ -513,9 +524,18 @@ export class SceneViewer extends Component {
 		this.showNotice(notes.join(" "), false);
 	}
 
+	/** The vault's look with the scene's over it, as custom properties and classes on the viewer. */
+	applyLook(): void {
+		if (!this.rootEl) return;
+		const { props, classes } = lookCss(mergeLooks(vaultLook, this.options.scene.look));
+		this.rootEl.setCssProps(props);
+		for (const [cls, on] of Object.entries(classes)) this.rootEl.toggleClass(cls, on);
+	}
+
 	/** Draws the scene's landmarks again: after an edit, or with another selected. */
 	showLandmarks(scene: Scene, selected: LandmarkRef | null = null, notes?: SceneNoteList): void {
 		this.options.scene = scene;
+		this.applyLook();
 		this.options.selected = selected;
 		if (notes) this.options.notes = notes;
 		if (!this.marksEl) return;
@@ -623,6 +643,7 @@ export class SceneViewer extends Component {
 		};
 		for (const { ref, landmark } of [...shown].sort((a, b) => size(b.landmark.shape) - size(a.landmark.shape))) {
 			const group = drawShape(this.shapesEl, landmark.shape, refKey(ref));
+			if (group && landmark.color) group.setCssProps({ "--lm-mark-color": landmark.color });
 			group?.classList.toggle("is-note", ref.kind === "note");
 			group?.classList.toggle("is-selected", editing !== undefined && sameRef(ref, selected));
 		}

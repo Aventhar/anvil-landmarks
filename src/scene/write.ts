@@ -8,6 +8,7 @@
  * Plain code, no Obsidian.
  */
 
+import { lookLines } from "../look";
 import { SceneFence } from "./fences";
 import { BlockLandmark, Calibration, DEFAULT_GRID_STYLE, Grid, LandmarkIcon, Layer, Point, Scale, Scene, Size, ZoomRange } from "./types";
 
@@ -113,6 +114,7 @@ function landmarkLines(landmark: BlockLandmark): string[] {
 	if (landmark.layer) lines.push(`    layer: ${yamlString(landmark.layer)}`);
 	if (landmark.id) lines.push(`    id: ${yamlString(landmark.id)}`);
 	if (landmark.zoom) lines.push(`    zoom: ${yamlString(zoomRangeText(landmark.zoom))}`);
+	if (landmark.color) lines.push(`    color: ${yamlString(landmark.color)}`);
 	return lines;
 }
 
@@ -127,6 +129,7 @@ export function writeScene(scene: Scene): string {
 	if (scene.units) lines.push(`units: ${yamlString(scene.units)}`);
 	if (scene.travel.length) lines.push(`travel: ${list(scene.travel)}`);
 	if (scene.height) lines.push(`height: ${num(scene.height)}`);
+	lines.push(...lookLines(scene.look, yamlString));
 	if (scene.layers.length) {
 		lines.push("layers:");
 		for (const layer of scene.layers) lines.push(...layerLines(layer));

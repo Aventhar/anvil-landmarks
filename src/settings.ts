@@ -7,9 +7,10 @@
 
 import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { DECIMALS, Decimals } from "./measure/measure";
-import { UnitDef } from "./measure/units";
+import { BUILT_IN_UNITS, UnitDef, UnitTweaks, builtInTimes } from "./measure/units";
 import { TravelModeDef, defaultTravelModes } from "./measure/travel";
 import { GridPreset, readGridPreset } from "./grid-presets";
+import { Look, blankLook, readSavedLook } from "./look";
 
 /** Where the scene editor opens, as in Anvil-Layouts: over the workspace, in a window, or in a tab. */
 export type EditorMode = "modal" | "window" | "tab";
@@ -62,10 +63,14 @@ export interface LandmarksData {
 	travel: TravelModeDef[];
 	/** The user's own grid presets, offered after the built-in ones. */
 	gridPresets: GridPreset[];
+	/** How landmarks look in every scene, unless a scene's own look says otherwise. */
+	look: Look;
+	/** The user's changes to built-in units, by the unit's built-in name. */
+	builtInUnits: UnitTweaks;
 }
 
 export function defaultData(): LandmarksData {
-	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), gridPresets: [] };
+	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), gridPresets: [], look: blankLook(), builtInUnits: {} };
 }
 
 /** Saved settings as this version reads them: anything missing or unknown gets its default. */
@@ -84,6 +89,8 @@ export function migrateData(saved: unknown): LandmarksData {
 	if (Array.isArray(record.units)) data.units = record.units.map(readUnitDef).filter((u): u is UnitDef => u !== null);
 	if (Array.isArray(record.timeUnits)) data.timeUnits = record.timeUnits.map(readUnitDef).filter((u): u is UnitDef => u !== null);
 	if (Array.isArray(record.travel)) data.travel = record.travel.map(readTravelMode).filter((m): m is TravelModeDef => m !== null);
+	data.look = readSavedLook(record.look);
+	data.builtInUnits = readUnitTweaks(record.builtInUnits);
 	if (Array.isArray(record.gridPresets)) data.gridPresets = record.gridPresets.map(readGridPreset).filter((p): p is GridPreset => p !== null);
 	return data;
 }
@@ -115,4 +122,19 @@ export function readTravelMode(saved: unknown): TravelModeDef | null {
 		speed: text(record.speed),
 		hoursPerDay: typeof hours === "number" && hours > 0 && hours <= 24 ? hours : null,
 	};
+}
+
+/** Saved changes to built-in units: only for units that are built in, and only what changes something. */
+export function readUnitTweaks(saved: unknown): UnitTweaks {
+	const tweaks: UnitTweaks = {};
+	if (typeof saved !== "object" || saved === null || Array.isArray(saved)) return tweaks;
+	const lengths = new Set(BUILT_IN_UNITS.map((d) => d.name));
+	const known = new Set([...lengths, ...builtInTimes().defs.map((d) => d.name)]);
+	for (const [unit, value] of Object.entries(saved as Record<string, unknown>)) {
+		if (!known.has(unit) || typeof value !== "object" || value === null) continue;
+		const record = value as Record<string, unknown>;
+		const tweak = { name: text(record.name), plural: text(record.plural), hidden: lengths.has(unit) && record.hidden === true };
+		if (tweak.name || tweak.plural || tweak.hidden) tweaks[unit] = tweak;
+	}
+	return tweaks;
 }

@@ -15,4 +15,10 @@
 15. Comfigure mouse buton settings for scenes - Including middle button
 16. Drawing tools - Simple configurable color picker, Line weight. Straight line, free draw, snap to point to close shape, Basic Shapes - Circle, elipse square, rectange,triangles, hexagons - rotatable - Fill and stroke. Snap to grid optionyes 
 17. Configure text lables - Color, background color, font, size, use fonts imported by -Tools
-18. See the settings for built-In Units in case user wants to tweak them
+18. See the settings for built-In Units of Distance and time in case user wants to tweak them. Allow built-in units to be deleted.
+19. Saved color pallet fot -landmarks same as we have in -layouts (should it be shared, or move to -tools? or part of -kit?)
+20. Export and import full sets of travel modes, time, and units (to accomodate differing rulesets or similar distinctions)
+21. 
+
+
+99. Keep this in mind for the end-game - How can what we've put into -Lanndmarks be useful in, and adapted to -Layouts?

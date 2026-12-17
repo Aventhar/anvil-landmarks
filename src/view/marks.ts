@@ -71,6 +71,7 @@ export function drawMark(parent: HTMLElement, landmark: BlockLandmark, key: stri
 		attr: { tabindex: "0", role: "button", "aria-label": name, "data-key": key },
 	});
 	placeMark(mark, anchorOf(shape));
+	if (landmark.color) mark.setCssProps({ "--lm-mark-color": landmark.color });
 	const point = shape.kind === "point";
 	if (point || landmark.icon) {
 		const pin = mark.createDiv({ cls: "lm-mark-pin", attr: { "aria-hidden": "true" } });

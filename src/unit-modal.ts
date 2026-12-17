@@ -4,7 +4,7 @@
  */
 
 import { App, Modal, Setting } from "obsidian";
-import { LENGTHS, UnitDef, Units, readEquals, timeBase } from "./measure/units";
+import { BUILT_IN_UNITS, UnitDef, UnitTweak, UnitTweaks, Units, builtInTimes, describeUnit, lengths, pluralOf, readEquals, timeBase } from "./measure/units";
 
 /** What the dialog says for a unit of length and one of time. */
 const WORDS = {
@@ -52,7 +52,7 @@ export class UnitModal extends Modal {
 			if (equalsText.trim() && !readEquals(equalsText)) return `What it equals should be a number and a unit, such as ${words.equals[1]}.`;
 			draft.equals = equalsText.trim() ? readEquals(equalsText) : null;
 			if (this.kind === "time" && !draft.equals) return `Say what it equals, such as ${words.equals[1]}.`;
-			const units = new Units([...this.others, draft], this.kind === "time" ? timeBase() : LENGTHS);
+			const units = new Units([...this.others, draft], this.kind === "time" ? timeBase() : lengths());
 			const found = units.problems.find((p) => p.name === draft.name.trim());
 			return found ? `${draft.name.trim()} ${found.problem}` : "";
 		};
@@ -116,6 +116,123 @@ export class UnitModal extends Modal {
 					.onClick(() => {
 						if (problem()) return check();
 						this.done({ ...draft, equals: equalsText.trim() ? readEquals(equalsText) : null });
+						this.close();
+					});
+				save = (enabled) => b.setDisabled(!enabled);
+			});
+		check();
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+	}
+}
+
+/**
+ * The built-in units, to see, and to write your way: "meter" for "metre", or a unit
+ * left out of the menus. Their symbols and sizes are fixed, as scenes are written with
+ * them; the built-in name and plural still read.
+ */
+export class BuiltInUnitsModal extends Modal {
+	constructor(
+		app: App,
+		private kind: "length" | "time",
+		private tweaks: UnitTweaks,
+		/** The user's own units of this kind, whose names a new name mustn't take. */
+		private own: UnitDef[],
+		private done: (tweaks: UnitTweaks) => void
+	) {
+		super(app);
+	}
+
+	onOpen(): void {
+		const time = this.kind === "time";
+		this.titleEl.setText(time ? "Built-in units of time" : "Built-in units");
+		this.modalEl.addClass("lm-builtin-units");
+		const draft: UnitTweaks = JSON.parse(JSON.stringify(this.tweaks)) as UnitTweaks;
+		const defs = time ? builtInTimes().defs : BUILT_IN_UNITS;
+		this.contentEl.createEl("p", {
+			cls: "setting-item-description",
+			text: time
+				? "Name a unit your way: a day of travel as a march, say. The built-in names still read, and a day is a travel mode's hours of travel."
+				: "Write a unit your way, such as meter for metre, or leave it out of the units measurements can be shown in. Symbols and sizes are fixed, as scenes are written with them; the built-in names still read.",
+		});
+		const problemEl = this.contentEl.createDiv({ cls: "lm-unit-problem" });
+		let save: ((enabled: boolean) => void) | null = null;
+		const problem = (): string => {
+			const taken = new Map<string, string>();
+			const claim = (text: string, unit: string): string => {
+				const key = text.trim().toLowerCase();
+				if (!key) return "";
+				const other = taken.get(key);
+				if (other && other !== unit) return `${text.trim()} is already a name of ${other}.`;
+				taken.set(key, unit);
+				return "";
+			};
+			for (const def of defs) {
+				const tweak = draft[def.name];
+				const name = tweak?.name.trim() || def.name;
+				for (const text of [name, tweak?.plural || (tweak?.name.trim() ? `${name}s` : pluralOf(def)), def.symbol]) {
+					const found = claim(text, def.name);
+					if (found) return found;
+				}
+			}
+			for (const def of this.own) {
+				const found = claim(def.name, def.name) || claim(pluralOf(def), def.name) || claim(def.symbol, def.name);
+				if (found) return `${found} Rename one of them.`;
+			}
+			return "";
+		};
+		const check = (): void => {
+			const text = problem();
+			problemEl.setText(text);
+			save?.(text === "");
+		};
+		const tweakOf = (name: string): UnitTweak => (draft[name] ??= { name: "", plural: "", hidden: false });
+
+		for (const def of defs) {
+			const setting = new Setting(this.contentEl)
+				.setName(`${def.name}${def.symbol ? ` (${def.symbol})` : ""}`)
+				.setDesc(def.equals ? describeUnit(def) : time ? "The unit the others come to." : "The unit the others come to: 1 m.");
+			setting.addText((t) => {
+				t.setPlaceholder(def.name)
+					.setValue(draft[def.name]?.name ?? "")
+					.onChange((v) => {
+						tweakOf(def.name).name = v.trim();
+						check();
+					});
+				t.inputEl.setAttribute("aria-label", `${def.name}, written as`);
+			});
+			setting.addText((t) => {
+				t.setPlaceholder(pluralOf(def))
+					.setValue(draft[def.name]?.plural ?? "")
+					.onChange((v) => {
+						tweakOf(def.name).plural = v.trim();
+						check();
+					});
+				t.inputEl.setAttribute("aria-label", `${def.name}, plural`);
+			});
+			if (!time) {
+				setting.addToggle((t) => {
+					t.setTooltip("Offered for showing measurements in")
+						.setValue(!draft[def.name]?.hidden)
+						.onChange((on) => {
+							tweakOf(def.name).hidden = !on;
+						});
+				});
+			}
+		}
+
+		new Setting(this.contentEl)
+			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
+			.addButton((b) => {
+				b.setButtonText("Save")
+					.setCta()
+					.onClick(() => {
+						if (problem()) return check();
+						const kept: UnitTweaks = {};
+						for (const [name, tweak] of Object.entries(draft)) if (tweak.name || tweak.plural || tweak.hidden) kept[name] = tweak;
+						this.done(kept);
 						this.close();
 					});
 				save = (enabled) => b.setDisabled(!enabled);

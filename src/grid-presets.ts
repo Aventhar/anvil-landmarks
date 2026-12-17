@@ -6,7 +6,7 @@
 
 import { DEFAULT_GRID_STYLE, Layer } from "./scene/types";
 import { readGrid } from "./scene/values";
-import { isColor } from "./scene/validate";
+import { isColor } from "./scene/values";
 import { gridText } from "./scene/write";
 
 export interface GridPreset {

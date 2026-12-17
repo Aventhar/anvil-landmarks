@@ -4,6 +4,8 @@
  * its top-left corner: x to the right, y down.
  */
 
+import type { Look } from "../look";
+
 export interface Point {
 	x: number;
 	y: number;
@@ -106,6 +108,8 @@ export interface BlockLandmark {
 	id: string;
 	/** The zooms it shows at, or null for all. */
 	zoom: ZoomRange | null;
+	/** Its pin's and outline's colour, or "" for the scene's. */
+	color: string;
 }
 
 export type LayerContent =
@@ -154,6 +158,8 @@ export interface Scene {
 	landmarks: BlockLandmark[];
 	/** View name → the layers it shows. */
 	views: Record<string, string[]>;
+	/** How its landmarks look, over the vault's look; null for the vault's. */
+	look: Look | null;
 }
 
 /** A window onto another note's scene. */

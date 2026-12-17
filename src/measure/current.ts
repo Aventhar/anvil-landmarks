@@ -6,7 +6,7 @@
 
 import { Decimals, Measuring } from "./measure";
 import { TravelModeDef, TravelSettings } from "./travel";
-import { UnitDef, Units } from "./units";
+import { UnitDef, UnitTweaks, Units, setUnitTweaks } from "./units";
 
 let current: Measuring & TravelSettings = { units: new Units(), decimals: "auto", timeUnits: [], modes: [] };
 const listeners = new Set<() => void>();
@@ -21,10 +21,12 @@ export interface MeasuringSettings {
 	decimals: Decimals;
 	timeUnits: UnitDef[];
 	travel: TravelModeDef[];
+	builtInUnits: UnitTweaks;
 }
 
 /** Sets the units, decimals and travel modes from settings, and tells the scenes showing. */
 export function setMeasuring(settings: MeasuringSettings): void {
+	setUnitTweaks(settings.builtInUnits);
 	current = { units: new Units(settings.units), decimals: settings.decimals, timeUnits: settings.timeUnits, modes: settings.travel };
 	for (const listener of listeners) listener();
 }

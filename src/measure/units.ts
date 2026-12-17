@@ -67,10 +67,73 @@ export interface UnitBase {
 	defs: UnitDef[];
 	spellings: Record<string, string>;
 	root: string;
+	/** Built-in units, by name, left out of the units offered to show measurements in. */
+	hidden?: Set<string>;
 }
 
-/** Lengths, through the metre. */
+/** Lengths, through the metre, as they're built in. */
 export const LENGTHS: UnitBase = { defs: BUILT_IN_UNITS, spellings: LENGTH_SPELLINGS, root: "m" };
+
+/**
+ * A built-in unit as the user has it: written their way ("meter", "meters"), or left
+ * out of the menus. Its symbol and size stay, as scenes are written with them. Kept
+ * by the unit's built-in name.
+ */
+export interface UnitTweak {
+	/** "" for the built-in name. */
+	name: string;
+	/** "" for the built-in plural. */
+	plural: string;
+	/** Left out of the units offered to show measurements in. Lengths only. */
+	hidden: boolean;
+}
+
+export type UnitTweaks = Record<string, UnitTweak>;
+
+/** The user's changes to built-in units, from settings. */
+let tweaks: UnitTweaks = {};
+
+export function setUnitTweaks(changes: UnitTweaks): void {
+	tweaks = { ...changes };
+}
+
+/**
+ * A base with the user's changes: units renamed, their built-in name and plural kept
+ * as other spellings so scenes written either way still read, and hidden ones noted.
+ */
+function tweaked(base: UnitBase): UnitBase {
+	const spellings = { ...base.spellings };
+	const hidden = new Set<string>();
+	const defs = base.defs.map((def) => {
+		const tweak = tweaks[def.name];
+		if (!tweak) return def;
+		const name = tweak.name.trim() || def.name;
+		const plural = tweak.plural.trim() || (tweak.name.trim() ? "" : def.plural);
+		const changed = { ...def, name, plural };
+		const target = def.symbol || name;
+		for (const old of [def.name, pluralOf(def)]) {
+			if (old.toLowerCase() !== target.toLowerCase()) spellings[old.toLowerCase()] = target;
+		}
+		if (tweak.hidden) hidden.add(name);
+		return changed;
+	});
+	// A unit of time that equals a renamed one names it by its new name.
+	const renamed = new Map(base.defs.map((def, i) => [def.name, defs[i].name]));
+	defs.forEach((def, i) => {
+		const now = def.equals ? renamed.get(def.equals.unit) : undefined;
+		if (def.equals && now && now !== def.equals.unit) defs[i] = { ...def, equals: { ...def.equals, unit: now } };
+	});
+	for (const [spelling, target] of Object.entries(spellings)) {
+		const now = renamed.get(target);
+		if (now && now !== target) spellings[spelling] = now;
+	}
+	return { ...base, defs, spellings, hidden };
+}
+
+/** Lengths, through the metre, with the user's changes. */
+export function lengths(): UnitBase {
+	return tweaked(LENGTHS);
+}
 
 const time = (name: string, symbol: string, amount: number, unit: string): UnitDef => ({
 	name,
@@ -84,6 +147,11 @@ const time = (name: string, symbol: string, amount: number, unit: string): UnitD
  * day: then a day of travel is that many hours, and a week seven of them.
  */
 export function timeBase(hoursPerDay: number | null = null): UnitBase {
+	return tweaked(builtInTimes(hoursPerDay));
+}
+
+/** The built-in units of time, as they're built in. */
+export function builtInTimes(hoursPerDay: number | null = null): UnitBase {
 	return {
 		defs: [
 			time("second", "s", 1, ""),
@@ -109,8 +177,11 @@ export class Units {
 	readonly all: Unit[] = [];
 	/** The user's units that couldn't be worked out, and why. */
 	readonly problems: Array<{ name: string; problem: string }> = [];
+	/** Built-in units left out of the menus. */
+	private hidden: Set<string>;
 
-	constructor(custom: UnitDef[] = [], base: UnitBase = LENGTHS) {
+	constructor(custom: UnitDef[] = [], base: UnitBase = lengths()) {
+		this.hidden = base.hidden ?? new Set();
 		const defs = new Map<string, { def: UnitDef; builtIn: boolean }>();
 		for (const def of base.defs) defs.set(def.symbol || def.name, { def, builtIn: true });
 		const lookup = (text: string): { def: UnitDef; builtIn: boolean } | undefined => {
@@ -185,7 +256,7 @@ export class Units {
 
 	/** The units a measurement in this one can be shown in: its family. */
 	family(unit: Unit): Unit[] {
-		return this.all.filter((u) => u.root === unit.root);
+		return this.all.filter((u) => u.root === unit.root && (u === unit || !(u.builtIn && this.hidden.has(u.def.name))));
 	}
 }
 

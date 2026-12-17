@@ -206,3 +206,8 @@ export function readIcon(value: unknown): Read<LandmarkIcon> {
 	if (/\p{Extended_Pictographic}/u.test(text)) return ok({ kind: "emoji", char: text });
 	return bad("should be lucide:, glyph:, image: or emoji: and what to show, such as lucide:anchor.");
 }
+
+/** Whether text reads as a CSS colour: #3a5a8a, a name such as black, or rgb(…) and hsl(…). */
+export function isColor(text: string): boolean {
+	return /^#[0-9a-f]{3,8}$/i.test(text) || /^[a-z]+$/i.test(text) || /^(rgb|hsl)a?\(.*\)$/i.test(text);
+}

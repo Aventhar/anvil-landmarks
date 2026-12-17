@@ -28,6 +28,8 @@ import { GridPreset, freeLayerName, presetFrom, presetLayer } from "../grid-pres
 import { GridPresetModal, presetMenu } from "../grid-modals";
 import { GridTarget, gridFields } from "../grid-fields";
 import { zoomField } from "../zoom-field";
+import { Look, blankLook, isBlankLook } from "../look";
+import { drawLookRows, lookRows } from "../look-fields";
 import { Camera } from "../view/camera";
 import { LandmarkRef, SceneNoteList } from "../view/landmarks";
 import { NoteLandmarkIndex, NoteProblem } from "../view/note-index";
@@ -80,9 +82,11 @@ export interface EditorHost {
 	openNote(file: TFile): void;
 	/** Which notes are landmarks on which scene. */
 	noteIndex: NoteLandmarkIndex;
-	/** Settings, for grid presets, and saving a new one. */
-	data: { gridPresets: GridPreset[] };
+	/** Settings, for grid presets, and saving a new one, and the vault's look. */
+	data: { gridPresets: GridPreset[]; look: Look };
 	save(): Promise<void>;
+	/** The Import fonts tool's families, for the label font. */
+	fontFamilies(): string[];
 }
 
 const TOOLS: Array<{ tool: CanvasTool; icon: string; label: string; hint: string }> = [
@@ -1002,6 +1006,7 @@ export class SceneEditor extends Component {
 
 		this.measuringFields(el);
 		this.travelFields(el);
+		this.lookFields(el);
 
 		new Setting(el)
 			.setName("Height in notes")
@@ -1016,6 +1021,36 @@ export class SceneEditor extends Component {
 					this.changed(false, false);
 				});
 			});
+	}
+
+	/** The scene's own look, over the vault's from Settings. */
+	private lookFields(el: HTMLElement): void {
+		const state = this.state as EditorState;
+		const { draft } = state;
+		new Setting(el)
+			.setName("Look")
+			.setHeading()
+			.setDesc("How this scene's landmarks look. What's left as the vault's follows Settings, so changing it there changes this scene too.");
+		const look = draft.look ? { ...draft.look } : blankLook();
+		const box = el.createDiv();
+		const draw = (): void => {
+			box.empty();
+			drawLookRows(
+				box,
+				lookRows({
+					app: this.app,
+					look,
+					under: this.host.data.look,
+					fonts: () => this.host.fontFamilies(),
+					changed: (redraw) => {
+						draft.look = isBlankLook(look) ? null : { ...look };
+						this.changed(false, false);
+						if (redraw) draw();
+					},
+				})
+			);
+		};
+		draw();
 	}
 
 	/** The scene's scale, set by calibrating or typed, and the unit it's measured in. */
@@ -1431,6 +1466,30 @@ export class SceneEditor extends Component {
 			landmark.zoom = range;
 			this.changed(true, false);
 		});
+		new Setting(el)
+			.setName("Colour")
+			.setDesc(
+				landmark.color
+					? `Its own: ${landmark.color}, for its pin${landmark.shape.kind === "point" ? "" : " and outline"}.`
+					: `The scene's colour, from its look. Pick one to make this landmark stand out.`
+			)
+			.addColorPicker((c) =>
+				c.setValue(landmark.color.startsWith("#") ? landmark.color : "#888888").onChange((value) => {
+					landmark.color = value;
+					this.changed(false, false);
+				})
+			)
+			.addExtraButton((b) =>
+				b
+					.setIcon("rotate-ccw")
+					.setTooltip("Back to the scene's colour")
+					.setDisabled(!landmark.color)
+					.onClick(() => {
+						landmark.color = "";
+						this.changed(true, false);
+						this.renderSelected();
+					})
+			);
 	}
 
 	/** The picture's real size, read from the file. Null when it can't be found or read. */

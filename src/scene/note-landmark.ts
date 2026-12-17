@@ -15,7 +15,7 @@
  */
 
 import { BlockLandmark, LandmarkShape, Point, ZoomRange } from "./types";
-import { readIcon, readPoint, readPoints, readZoomRange } from "./values";
+import { isColor, readIcon, readPoint, readPoints, readZoomRange } from "./values";
 import { iconText, num, zoomRangeText } from "./write";
 
 /** A note's zoom range, or null when it has none or it can't be read: the note still shows. */
@@ -35,6 +35,7 @@ export const NOTE_PROPERTIES = {
 	layer: "landmark-layer",
 	label: "landmark-label",
 	zoom: "landmark-zoom",
+	color: "landmark-color",
 } as const;
 
 /** Every landmark- property: what taking a note off its scene removes. */
@@ -98,6 +99,7 @@ export function readNoteLandmark(frontmatter: Record<string, unknown>, note: { p
 			layer: text(frontmatter[P.layer]),
 			id: "",
 			zoom: zoomOf(frontmatter[P.zoom]),
+			color: colorProperty(frontmatter[P.color]),
 			note: note.path,
 		},
 	};
@@ -124,6 +126,7 @@ export function noteProperties(landmark: BlockLandmark, onScene: string, basenam
 		[P.layer]: landmark.layer || undefined,
 		[P.label]: landmark.label && landmark.label !== basename ? landmark.label : undefined,
 		[P.zoom]: landmark.zoom ? zoomRangeText(landmark.zoom) : undefined,
+		[P.color]: landmark.color || undefined,
 	};
 }
 
@@ -138,4 +141,10 @@ export function noteNameFor(label: string): string {
 		.replace(/^[.\s-]+|[\s.-]+$/g, "")
 		.trim();
 	return name || "Landmark";
+}
+
+/** A note landmark's colour, or "" when it has none or it isn't one. */
+function colorProperty(value: unknown): string {
+	const color = text(value);
+	return isColor(color) ? color : "";
 }
