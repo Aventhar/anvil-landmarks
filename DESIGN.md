@@ -618,7 +618,15 @@ export. An exported file can be shared on its own: everything the scene needs is
    chosen sections to `<name>.units.json` in Exports and imports one: new is added,
    the same skipped, and each that differs under the same name is the user's choice
    (keep mine, take the file's, keep both).*
-9. **Study mode**: reveal, where is it, what is it.
+9. **Study mode**: reveal, where is it, what is it. *Built: `src/study/study.ts` picks
+   what's asked (labelled landmarks shown, in the whole scene, a view or a layer),
+   checks answers (case, accents and punctuation ignored; other names count), offers
+   four choices and runs a session; `src/study/study-panel.ts` is the panel over the
+   picture, opened from the toolbar's Study button or the scene sidebar. Labels hide
+   and areas become covers; "Leave the others showing" hides only the one asked. Each
+   answer shows right or wrong, then a score and "Go again on the missed". Reveal asks
+   "did you know it?" after each check, and can finish early. Not yet: window blocks
+   opening into study mode (`study: where`), waiting on windows in step 10.*
 10. **Layers and views**: image layers, show and hide, opacity, named views; windows
     onto another scene. A **frame** layer: a picture with see-through parts (an old
     map's border, a photo mount) drawn over everything, sized to the picture.

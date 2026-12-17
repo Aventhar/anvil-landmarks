@@ -578,6 +578,166 @@ body {
 	transition: none;
 }
 
+/*
+ * Study mode: labels hidden and areas covered while they're asked about, the one
+ * asked lit up, and each answer shown right or wrong.
+ */
+.anvil-landmarks .lm-mark.is-study-hidden .lm-mark-label,
+.anvil-landmarks .lm-mark.is-study-asked .lm-mark-label {
+	display: none;
+}
+
+.anvil-landmarks .lm-shape.is-area.is-study-hidden .lm-shape-line {
+	fill: var(--background-secondary);
+	fill-opacity: 1;
+	stroke: var(--background-modifier-border);
+}
+
+.anvil-landmarks .lm-shape.is-study-asked {
+	--lm-shape-color: var(--color-orange);
+}
+
+.anvil-landmarks .lm-shape.is-study-asked .lm-shape-line {
+	stroke-width: 4;
+	fill-opacity: 0.35;
+}
+
+.anvil-landmarks .lm-mark.is-study-asked .lm-mark-pin {
+	border-color: var(--color-orange);
+	box-shadow: 0 0 0 4px rgba(var(--color-orange-rgb), 0.45);
+	transform: scale(1.2);
+}
+
+.anvil-landmarks .lm-shape.is-study-right {
+	--lm-shape-color: var(--color-green);
+}
+
+.anvil-landmarks .lm-shape.is-study-wrong {
+	--lm-shape-color: var(--color-red);
+}
+
+.anvil-landmarks .lm-shape.is-study-right .lm-shape-line,
+.anvil-landmarks .lm-shape.is-study-wrong .lm-shape-line {
+	stroke-width: 3;
+	fill-opacity: 0.3;
+}
+
+.anvil-landmarks .lm-mark.is-study-right .lm-mark-pin {
+	border-color: var(--color-green);
+}
+
+.anvil-landmarks .lm-mark.is-study-wrong .lm-mark-pin {
+	border-color: var(--color-red);
+}
+
+.anvil-landmarks .lm-mark.is-study-right .lm-mark-label,
+.anvil-landmarks .lm-mark.is-study-wrong .lm-mark-label,
+.anvil-landmarks .lm-mark.is-study-revealed .lm-mark-label {
+	font-weight: var(--font-semibold);
+	box-shadow: var(--shadow-l);
+}
+
+/* The study panel, over the picture at its top left. */
+.anvil-landmarks .lm-study {
+	position: absolute;
+	top: var(--anvil-space-4);
+	left: var(--anvil-space-4);
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	gap: var(--anvil-space-3);
+	width: min(19em, calc(100% - 2 * var(--anvil-space-4)));
+	max-height: calc(100% - 2 * var(--anvil-space-4));
+	overflow-y: auto;
+	padding: var(--anvil-space-3) var(--anvil-space-4) var(--anvil-space-4);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--anvil-radius-m);
+	background-color: var(--background-primary);
+	box-shadow: var(--shadow-l);
+}
+
+.anvil-landmarks .lm-study-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.anvil-landmarks .lm-study-title {
+	font-weight: var(--font-semibold);
+}
+
+.anvil-landmarks .lm-study-modes {
+	display: flex;
+	flex-direction: column;
+	gap: var(--anvil-space-1);
+}
+
+.anvil-landmarks .lm-study-mode {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: var(--anvil-space-3);
+	box-shadow: none;
+	background: transparent;
+}
+
+.anvil-landmarks .lm-study-mode.is-active {
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.anvil-landmarks .lm-study-mode span {
+	display: flex;
+}
+
+.anvil-landmarks .lm-study-hint,
+.anvil-landmarks .lm-study-progress {
+	font-size: var(--anvil-text-small);
+	color: var(--anvil-muted);
+}
+
+.anvil-landmarks .lm-study-option {
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-landmarks .lm-study-question {
+	font-size: var(--font-ui-medium);
+}
+
+.anvil-landmarks .lm-study-form {
+	display: flex;
+	gap: var(--anvil-space-2);
+}
+
+.anvil-landmarks .lm-study-form input {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.anvil-landmarks .lm-study-choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--anvil-space-2);
+}
+
+.anvil-landmarks .lm-study-feedback {
+	padding: var(--anvil-space-2) var(--anvil-space-3);
+	border-radius: var(--anvil-radius-s);
+}
+
+.anvil-landmarks .lm-study-feedback.is-right {
+	background-color: rgba(var(--color-green-rgb), 0.15);
+}
+
+.anvil-landmarks .lm-study-feedback.is-wrong {
+	background-color: rgba(var(--color-red-rgb), 0.15);
+}
+
+.anvil-landmarks .lm-study-score {
+	font-size: var(--font-ui-large);
+	font-weight: var(--font-semibold);
+}
+
 /* Handles on a selected area's or path's points, and on the middle of each side. */
 .anvil-landmarks .lm-handle {
 	--lm-handle: 12px;

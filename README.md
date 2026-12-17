@@ -57,6 +57,11 @@ from `Aventhar/anvil-landmarks`. Built so far:
   **default view** to go back to, start measuring, and find a landmark by name to
   centre the scene on it. Changes go straight into the note, and the last few can be
   undone from the sidebar.
+- **Study mode**: test yourself on a scene's landmarks, from the toolbar's
+  graduation cap or the scene sidebar. **Reveal** covers everything to check one at a
+  time; **Where is it?** names a place for you to click; **What is it?** lights one up
+  for you to type or pick its name. Study everything, one view or one layer, then see
+  your score and go again on the ones you missed.
 - **Sample scenes**, from Settings.
 
 The plan, step by step, is in [DESIGN.md](DESIGN.md).

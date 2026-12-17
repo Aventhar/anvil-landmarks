@@ -22,6 +22,7 @@ import { SCENE_VIEW_TYPE, SceneView } from "../view/scene-view";
 import { viewersOf } from "../view/viewer";
 import { LandmarkRef } from "../view/landmarks";
 import { MeasureKind } from "../measure/measure";
+import { STUDY_MODES } from "../study/study";
 import { layerIcon, landmarkName, shapeIcon } from "../editor/draft";
 import { currentText } from "../editor/save";
 import { GridPreset, freeLayerName, presetLayer } from "../grid-presets";
@@ -516,6 +517,26 @@ const measureSection: SidebarSection = {
 	},
 };
 
+const studySection: SidebarSection = {
+	id: "study",
+	heading: "Study",
+	draw(el, context) {
+		const setting = new Setting(el).setDesc("Test yourself on the landmarks, on the scene in the note or its tab.");
+		for (const { mode, name, icon } of STUDY_MODES) {
+			setting.addExtraButton((b) =>
+				b
+					.setIcon(icon)
+					.setTooltip(name)
+					.onClick(() => {
+						const viewers = viewersOf(context.file.path, context.index);
+						if (!viewers.length) new Notice("Show the scene first: in its note, or in its own tab.");
+						viewers[0]?.startStudy(mode);
+					})
+			);
+		}
+	},
+};
+
 const landmarksSection: SidebarSection = {
 	id: "landmarks",
 	heading: "Landmarks",
@@ -573,4 +594,4 @@ const landmarksSection: SidebarSection = {
 };
 
 /** The sections, in order. */
-export const SIDEBAR_SECTIONS: SidebarSection[] = [viewSection, layersSection, measureSection, landmarksSection];
+export const SIDEBAR_SECTIONS: SidebarSection[] = [viewSection, layersSection, measureSection, studySection, landmarksSection];

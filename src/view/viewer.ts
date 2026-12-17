@@ -52,6 +52,8 @@ import { drawCircle, drawFigure, drawIcon, drawMark, drawShape, placeMark, resha
 import { MIN_POINTS, anchorOf, bounds, midpoints, midway, pathLength, translated, withPoint, withPointAdded, withPointRemoved } from "./shapes";
 import { findPicture } from "./picture";
 import { drawLayers } from "./layers";
+import { StudyLook, StudyPanel } from "../study/study-panel";
+import { StudyMode } from "../scene/types";
 
 /** How tall a scene shows in a note unless its block says. */
 export const DEFAULT_HEIGHT = 480;
@@ -173,6 +175,12 @@ export interface ViewerOptions {
 const layersKey = (scene: Scene): string => JSON.stringify([scene.layers, scene.scale]);
 
 export class SceneViewer extends Component {
+	/** Study mode's panel, made when first opened; outside the editor only. */
+	private studyPanel: StudyPanel | null = null;
+	/** How studying wants each landmark drawn, by ref key, or null when not studying. */
+	private studyLooks: Map<string, StudyLook> | null = null;
+	private studyButton: HTMLElement | null = null;
+
 	/** Which scene block in its note this viewer shows, from 0, once that's known. */
 	sceneIndex: number | null = null;
 
@@ -328,6 +336,12 @@ export class SceneViewer extends Component {
 		button("zoom-in", "Zoom in", () => this.zoomBy(STEP));
 		button("maximize", "Fit the whole picture", () => this.fitPicture());
 		this.measureButton = button("ruler", "Measure", () => this.measureMenu());
+		if (!this.options.editing) {
+			this.studyButton = button("graduation-cap", "Study: test yourself on the landmarks", () => {
+				if (this.studyPanel?.open) this.studyPanel.close();
+				else this.startStudy();
+			});
+		}
 		if (this.options.edit) button("pencil", "Edit scene", this.options.edit);
 		if (this.options.openInTab) button("external-link", "Open in its own tab", this.options.openInTab);
 	}
@@ -354,6 +368,51 @@ export class SceneViewer extends Component {
 	private showNotice(text: string, error: boolean): void {
 		this.noticeEl.setText(text);
 		this.noticeEl.toggleClass("lm-viewer-notice-error", error);
+	}
+
+	/** Opens study mode's panel, with a way of studying chosen if one is given. */
+	startStudy(mode?: StudyMode): void {
+		if (this.options.editing || !this.areaEl) return;
+		this.stopMeasuring();
+		this.closePopup();
+		this.studyPanel ??= new StudyPanel({
+			parent: this.areaEl,
+			scene: () => this.options.scene,
+			notes: () => this.notes(),
+			show: (looks) => this.showStudy(looks),
+			near: () => 20 / this.camera.zoom,
+			reveal: (ref) => this.bringIntoView(ref),
+		});
+		this.studyPanel.show(mode);
+	}
+
+	/** Draws landmarks as studying wants them, or as usual again. */
+	private showStudy(looks: Map<string, StudyLook> | null): void {
+		this.studyLooks = looks;
+		this.rootEl.toggleClass("is-studying", looks !== null);
+		this.studyButton?.toggleClass("is-active", looks !== null);
+		this.applyStudyLooks();
+	}
+
+	private applyStudyLooks(): void {
+		if (!this.stageEl) return;
+		const kinds: StudyLook[] = ["hidden", "asked", "revealed", "right", "wrong"];
+		this.stageEl.querySelectorAll<HTMLElement | SVGElement>(".lm-mark, .lm-shape").forEach((el) => {
+			const look = this.studyLooks?.get(el.getAttribute("data-key") ?? "");
+			for (const kind of kinds) el.classList.toggle(`is-study-${kind}`, look === kind);
+		});
+	}
+
+	/** Pans just enough to bring a landmark into view, if it isn't. */
+	private bringIntoView(ref: LandmarkRef): void {
+		const landmark = this.landmark(ref);
+		if (!landmark || !this.picture) return;
+		const at = toScreen(this.camera, anchorOf(landmark.shape));
+		const view = this.view();
+		const margin = 40;
+		if (at.x >= margin && at.y >= margin && at.x <= view.width - margin && at.y <= view.height - margin) return;
+		this.moved = true;
+		this.apply({ ...this.camera, x: this.camera.x + view.width / 2 - at.x, y: this.camera.y + view.height / 2 - at.y });
 	}
 
 	/** Whether this viewer shows that scene, outside the editor. */
@@ -543,6 +602,7 @@ export class SceneViewer extends Component {
 		const chosen = editing && selected ? shown.find((s) => sameRef(s.ref, selected)) : undefined;
 		if (chosen && this.movable(chosen.ref)) this.drawHandles(chosen.ref, chosen.landmark.shape);
 		this.light(this.litKey);
+		this.applyStudyLooks();
 		const popup = this.popupRef;
 		if (popup) {
 			if (shown.some((s) => sameRef(s.ref, popup))) this.placePopup();
@@ -736,6 +796,7 @@ export class SceneViewer extends Component {
 			this.traceAt(measure?.kind ?? this.measureKind ?? "ruler", point, measure?.purpose ?? "measure");
 			return;
 		}
+		if (this.studyPanel?.clicked(ref, toPicture(this.camera, point))) return;
 		if (editing) {
 			const tool = editing.tool();
 			if (tool === "area" || tool === "path") this.traceAt(tool, point, "add");
@@ -1171,6 +1232,11 @@ export class SceneViewer extends Component {
 
 		this.registerDomEvent(viewport, "keydown", (event: KeyboardEvent) => {
 			if (this.tracingKey(event) || this.landmarkKey(event)) return;
+			if (event.key === "Escape" && this.studyPanel?.open && !this.measureKind) {
+				event.preventDefault();
+				this.studyPanel.close();
+				return;
+			}
 			if (event.key === "Escape" && this.popupRef !== null) {
 				event.preventDefault();
 				this.closePopup(true);
@@ -1215,6 +1281,8 @@ export class SceneViewer extends Component {
 		const editing = this.options.editing;
 		if (event.key === "Enter" || event.key === " ") {
 			event.preventDefault();
+			const landmark = this.landmark(ref);
+			if (landmark && this.studyPanel?.clicked(ref, anchorOf(landmark.shape))) return true;
 			if (editing) editing.select(ref);
 			else if (sameRef(ref, this.popupRef)) this.closePopup();
 			else this.openPopup(ref);
