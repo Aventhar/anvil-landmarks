@@ -437,6 +437,7 @@ function readViews(value: unknown, check: Checker): { layers: Record<string, str
 /** Things right on their own but wrong together: a landmark on a layer that isn't there. */
 function crossCheck(scene: Scene, check: Checker): void {
 	const layerNames = new Set(scene.layers.map((l) => l.name));
+	const frameNames = new Set(scene.layers.filter((l) => l.content.kind === "frame").map((l) => l.name));
 	scene.landmarks.forEach((landmark, index) => {
 		if (landmark.layer && !layerNames.has(landmark.layer)) {
 			check.warn(`landmarks, item ${index + 1}, layer`, `names a layer, "${landmark.layer}", that the scene doesn't have. It shows on the picture itself.`);
@@ -446,7 +447,8 @@ function crossCheck(scene: Scene, check: Checker): void {
 	for (const [view, layers] of Object.entries(scene.views)) {
 		const missing = layers.filter((name) => !layerNames.has(name));
 		if (missing.length) check.warn(`views, ${view}`, `names layers the scene doesn't have: ${missing.join(", ")}.`);
-		scene.views[view] = layers.filter((name) => layerNames.has(name));
+		// Frames show in every view, so a view naming one is quietly let off it.
+		scene.views[view] = layers.filter((name) => layerNames.has(name) && !frameNames.has(name));
 	}
 	const overlayNames = new Set(scene.overlays.map((o) => o.name));
 	for (const [view, chosen] of Object.entries(scene.viewOverlays)) {

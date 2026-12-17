@@ -13,7 +13,8 @@ marsh and the old coast road are its landmarks, each a click away from its own n
 - [[Port Halloway]] has a note of its own. The other places are block landmarks: a label
   and an icon, no note until one is needed.
 - **Frame**: an old map's border, a picture with a see-through middle, laid over the
-  map as a frame layer, under the pins.
+  map as a frame layer, under the pins. A frame shows in every view, so the views don't
+  name it.
 - **Overlays**: a compass rose (a picture of its own) and the built-in scale bar stay
   in their corners as you zoom and pan; the scale bar picks a round length for the zoom.
 - **Look**: rust red for the pins' rings, the areas and the road, and dark labels on
@@ -78,12 +79,12 @@ overlays:
     at: bottom left
 views:
   Player:
-    layers: [Frame]
+    layers: []
     overlays: [Compass, Scale bar]
   GM:
-    layers: [Frame, GM notes]
+    layers: [GM notes]
     overlays: [Compass, Scale bar]
   Handout:
-    layers: [Frame]
+    layers: []
     overlays: []
 ```

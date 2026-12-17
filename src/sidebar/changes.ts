@@ -8,6 +8,7 @@
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
 import { Layer, Scene } from "../scene/types";
+import { inViews } from "../scene/views";
 import { replaceFence, writeScene } from "../scene/write";
 
 /** A change made, to undo: the block's text before and after it. */
@@ -54,13 +55,14 @@ export function copyLayers(layers: Layer[]): Layer[] {
 }
 
 /**
- * Shows the layers a view names and hides the rest; and, for a view that chooses its
- * overlays, the same for overlays. False when the scene has no such view.
+ * Shows the layers a view names and hides the rest, leaving frames as they are; and,
+ * for a view that chooses its overlays, the same for overlays. False when the scene has no such view.
  */
 export function showView(scene: Scene, view: string): boolean {
 	const names = scene.views[view];
 	if (!names) return false;
-	for (const layer of scene.layers) layer.hidden = !names.includes(layer.name);
+	// Frames aren't views': they stay as they're set.
+	for (const layer of scene.layers) if (inViews(layer)) layer.hidden = !names.includes(layer.name);
 	const overlays = scene.viewOverlays[view];
 	if (overlays) for (const overlay of scene.overlays) overlay.hidden = !overlays.includes(overlay.name);
 	return true;

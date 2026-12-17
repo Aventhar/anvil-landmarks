@@ -61,7 +61,7 @@ import {
 } from "./draft";
 import { layerLocked } from "./draft";
 import { lockedFields } from "../locked-fields";
-import { deleteView, freeViewName, renameView, saveView, setViewChoosesOverlays, setViewLayer, setViewOverlay, shownView } from "../scene/views";
+import { deleteView, freeViewName, inViews, renameView, saveView, setViewChoosesOverlays, setViewLayer, setViewOverlay, shownView } from "../scene/views";
 import { showView } from "../sidebar/changes";
 import { addColorSwatch, colorName } from "../color-field";
 import { SceneTarget, ask, askUnsaved, currentText, findTargetFence, writeSceneToNote } from "./save";
@@ -1371,6 +1371,10 @@ export class SceneEditor extends Component {
 		el.createDiv({ cls: "lm-editor-subheading", text: "Layers it shows" });
 		if (!draft.layers.length) el.createDiv({ cls: "lm-editor-hint", text: "No layers yet. A view with none shows just the picture and its landmarks." });
 		for (const layer of [...draft.layers].reverse()) {
+			if (!inViews(layer)) {
+				new Setting(el).setName(layer.name).setDesc("A frame: shown in every view, unless it's hidden itself.");
+				continue;
+			}
 			new Setting(el).setName(layer.name).addToggle((t) =>
 				t.setValue(draft.views[name]?.includes(layer.name) ?? false).onChange((on) => {
 					setViewLayer(draft, name, layer.name, on);

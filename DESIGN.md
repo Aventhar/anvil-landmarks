@@ -709,7 +709,9 @@ export. An exported file can be shared on its own: everything the scene needs is
     *Frames built: `frame:` in a layer, stretched over the whole picture and drawn
     over areas, paths and other layers but under the pins, so landmarks stay
     clickable. The editor's Layers heading adds a picture layer or a frame, picked
-    from the vault's pictures.*
+    from the vault's pictures. Views don't choose frames (`inViews` in
+    `src/scene/views.ts`): a frame shows in every view unless it's hidden itself, and
+    a view that names one is let off it when read.*
     Then, before step 11:
     - **Grid layers**: see Layers. *Built: `src/view/grid.ts` works the lines,
       coordinates, snapping and line-up handles out; `src/view/layers.ts` draws image,

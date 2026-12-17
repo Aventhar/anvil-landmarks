@@ -77,7 +77,8 @@ from `Aventhar/anvil-landmarks`. Built so far:
   turn on the magnet to snap points to it. Grids come from presets: seven built in, and
   your own in Settings, shared with Export and Import.
 - **Frames and overlays**: a frame is a picture with see-through parts (an old map's
-  border, a photo mount) stretched over the whole picture, under the pins. Overlays
+  border, a photo mount) stretched over the whole picture, under the pins, and shown
+  in every view (hide it from the sidebar or the editor). Overlays
   stay put over the view as you zoom and pan: pictures of your own (a compass rose,
   a legend) and a scale bar that picks a round length for the zoom. Drag them into
   place in the editor; each keeps its place from a corner.
