@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.4.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.4.1. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Changing a note's text safely. A note open in an editor may hold typing not yet
  * saved to disk; rewriting the file would lose it. So a note open in an editor is

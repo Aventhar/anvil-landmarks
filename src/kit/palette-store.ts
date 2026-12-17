@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.4.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.4.1. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The suite's palette, as one plugin holds it: read from `Palettes/palette.json` in
  * the plugin's Anvil folder, watched for changes from any plugin or device, written
@@ -7,7 +7,7 @@
  *
  * Each Anvil plugin using the palette adds one store as a child of the plugin. Every
  * store reads the same file, so they agree; they share the variables they define
- * through an object on the App, so a plugin unloading never takes away colours
+ * through an object on the App, so a plugin unloading never takes away colors
  * another still shows.
  */
 
@@ -97,7 +97,7 @@ export class PaletteStore extends Component {
 		}
 	}
 
-	/** The colours, as they are now. */
+	/** The colors, as they are now. */
 	colors(): PaletteColor[] {
 		return this.current.map((c) => ({ ...c }));
 	}
@@ -124,7 +124,7 @@ export class PaletteStore extends Component {
 		this.show(colors);
 	}
 
-	/** Adds a colour, with an id made from its name, and gives it back. */
+	/** Adds a color, with an id made from its name, and gives it back. */
 	async add(name: string, value: string): Promise<PaletteColor> {
 		let made: PaletteColor = { id: "", name: name.trim() || "Color", value: value.trim() };
 		await this.update((colors) => {
@@ -141,7 +141,7 @@ export class PaletteStore extends Component {
 	}
 
 	/**
-	 * Changes a colour. Every window shows it at once; the file is written once the
+	 * Changes a color. Every window shows it at once; the file is written once the
 	 * picking settles, so dragging through a picker writes once, not a hundred times.
 	 */
 	setValue(id: string, value: string): void {
@@ -163,7 +163,7 @@ export class PaletteStore extends Component {
 	private writePending = debounce(() => void this.flush(), 400, true);
 
 	/**
-	 * Deletes a colour. Settings naming it keep its look through their fallbacks; each
+	 * Deletes a color. Settings naming it keep its look through their fallbacks; each
 	 * plugin writes the value in place of the reference in its own data (palette.ts,
 	 * bakeReferences).
 	 */
@@ -172,7 +172,7 @@ export class PaletteStore extends Component {
 		await this.update((colors) => colors.filter((c) => c.id !== id));
 	}
 
-	/** Adds colours the palette lacks, keeping its own where an id is taken: what moving a plugin's palette in, or an import, does. */
+	/** Adds colors the palette lacks, keeping its own where an id is taken: what moving a plugin's palette in, or an import, does. */
 	async merge(incoming: PaletteColor[]): Promise<ReturnType<typeof mergeColors>> {
 		let result: ReturnType<typeof mergeColors> = { colors: [], added: [], conflicts: [] };
 		await this.update((colors) => {
@@ -184,7 +184,7 @@ export class PaletteStore extends Component {
 
 	/**
 	 * The Anvil folder moved: the palette moves with it, unless another plugin moved it
-	 * first. When both folders hold one, the old one's colours are merged into the new,
+	 * first. When both folders hold one, the old one's colors are merged into the new,
 	 * and it goes to the trash.
 	 */
 	async moveFolder(from: string, to: string): Promise<void> {

@@ -1,25 +1,25 @@
-// Generated from anvil-kit 1.4.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.4.1. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
- * The suite's palette: named colours shared by every Anvil plugin, kept in one file
+ * The suite's palette: named colors shared by every Anvil plugin, kept in one file
  * in the Anvil folder (`Palettes/palette.json`). See SUITE.md, Data.
  *
- * A colour setting names a palette colour as a CSS variable with the colour as its
+ * A color setting names a palette color as a CSS variable with the color as its
  * fallback: `var(--anvil-color-deep-ink, #223344)`. The kit defines the variables on
- * every window from the file, so changing a colour changes everything using it; the
- * fallback travels in exports, and shows wherever the palette lacks the colour.
+ * every window from the file, so changing a color changes everything using it; the
+ * fallback travels in exports, and shows wherever the palette lacks the color.
  * Anvil-Layouts named them `--al-color-<id>` before the palette was shared: those
- * are still read, and defined as the same colours.
+ * are still read, and defined as the same colors.
  *
  * This file is plain code, no Obsidian: ids, references, the file's format, merging.
  * The store that reads and writes the file is palette-store.ts.
  */
 
-/** A named colour. */
+/** A named color. */
 export interface PaletteColor {
-	/** Stable, so renaming a colour leaves every reference to it alone. */
+	/** Stable, so renaming a color leaves every reference to it alone. */
 	id: string;
 	name: string;
-	/** Any CSS colour. */
+	/** Any CSS color. */
 	value: string;
 }
 
@@ -28,7 +28,7 @@ export const PALETTE_FORMAT = 1;
 /** The palette file, in the Anvil folder's Palettes subfolder. */
 export const PALETTE_FILE = "palette.json";
 
-/** The variables palette colours are defined as. */
+/** The variables palette colors are defined as. */
 export const PALETTE_PREFIX = "--anvil-color-";
 /** Earlier names for the same variables, still read and defined: Anvil-Layouts' before 2.3.0. */
 export const LEGACY_PALETTE_PREFIXES = ["--al-color-"];
@@ -39,7 +39,7 @@ export function cssVariable(id: string): string {
 	return `${PALETTE_PREFIX}${id}`;
 }
 
-/** What a colour setting stores for a palette colour. */
+/** What a color setting stores for a palette color. */
 export function paletteReference(color: PaletteColor): string {
 	return `var(${cssVariable(color.id)}, ${color.value})`;
 }
@@ -57,7 +57,7 @@ export function colorIdFor(name: string, existing: PaletteColor[]): string {
 	return id;
 }
 
-/** A palette colour named in a CSS value. */
+/** A palette color named in a CSS value. */
 export interface ColorReference {
 	id: string;
 	fallback?: string;
@@ -114,7 +114,7 @@ export function rewriteReferences(value: string, replace: (ref: ColorReference) 
 
 /**
  * A value with its references brought up to date: under today's name, with each
- * colour's value as it is now as the fallback. A colour the palette lacks is left
+ * color's value as it is now as the fallback. A color the palette lacks is left
  * as it was.
  */
 export function currentReferences(value: string, palette: PaletteColor[]): string {
@@ -126,12 +126,12 @@ export function currentReferences(value: string, palette: PaletteColor[]): strin
 	});
 }
 
-/** A value with a colour's references replaced by its value: what deleting a colour does, so nothing changes how it looks. */
+/** A value with a color's references replaced by its value: what deleting a color does, so nothing changes how it looks. */
 export function bakeReferences(value: string, color: Pick<PaletteColor, "id" | "value">): string {
 	return rewriteReferences(value, (ref) => (ref.id === color.id ? color.value : null));
 }
 
-/** The palette colours named in `values` that `palette` lacks, made from their fallbacks: what an import adds. */
+/** The palette colors named in `values` that `palette` lacks, made from their fallbacks: what an import adds. */
 export function missingColors(values: Iterable<string>, palette: PaletteColor[]): PaletteColor[] {
 	const have = new Set(palette.map((c) => c.id));
 	const added = new Map<string, PaletteColor>();
@@ -178,11 +178,11 @@ export function readPaletteFile(text: string): { colors: PaletteColor[]; problem
 		const value = typeof entry.value === "string" ? entry.value.trim() : "";
 		const name = typeof entry.name === "string" && entry.name.trim() ? entry.name.trim() : id;
 		if (!ID.test(id) || !value || /[;{}]/.test(value)) {
-			problems.push(`Colour ${index + 1} has no usable id or value, so it's left out.`);
+			problems.push(`Color ${index + 1} has no usable id or value, so it's left out.`);
 			return;
 		}
 		if (colors.some((c) => c.id === id)) {
-			problems.push(`Colour ${index + 1} repeats the id "${id}", so it's left out.`);
+			problems.push(`Color ${index + 1} repeats the id "${id}", so it's left out.`);
 			return;
 		}
 		colors.push({ id, name, value });
@@ -190,13 +190,13 @@ export function readPaletteFile(text: string): { colors: PaletteColor[]; problem
 	return { colors, problems, newer: format > PALETTE_FORMAT };
 }
 
-/** The palette file's text for these colours. */
+/** The palette file's text for these colors. */
 export function writePaletteFile(colors: PaletteColor[]): string {
 	return `${JSON.stringify({ format: PALETTE_FORMAT, colors: colors.map(({ id, name, value }) => ({ id, name, value })) }, null, "\t")}\n`;
 }
 
 /**
- * Colours merged into a palette by id: new ones added at the end, the same ones
+ * Colors merged into a palette by id: new ones added at the end, the same ones
  * skipped, and an id the palette has with another value kept as the palette has it
  * and reported. What moving a plugin's own palette into the shared one does.
  */

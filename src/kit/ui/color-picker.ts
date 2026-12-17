@@ -1,12 +1,12 @@
-// Generated from anvil-kit 1.4.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.4.1. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
- * Picking a colour, the same way in every Anvil plugin: the suite's palette first
- * (picking one links the setting to it), then the theme's colours, then a mixer with
- * the alpha Obsidian's own colour control lacks. A colour being mixed can be saved to
+ * Picking a color, the same way in every Anvil plugin: the suite's palette first
+ * (picking one links the setting to it), then the theme's colors, then a mixer with
+ * the alpha Obsidian's own color control lacks. A color being mixed can be saved to
  * the palette under a name, for every Anvil plugin to offer.
  *
  * Moved from Anvil-Layouts. Hex is what the mixer writes, never what a field requires:
- * a colour field stays free text, so var(), rgb(), hsl() and names are kept as typed.
+ * a color field stays free text, so var(), rgb(), hsl() and names are kept as typed.
  * Its styles come with the kit's tokens: classes start with anvil-color-.
  */
 
@@ -18,7 +18,7 @@ import type { PaletteStore } from "../palette-store";
 /**
  * Resolves anything the browser understands (var(--text-muted), rebeccapurple, hsl())
  * by asking it. The probe has to be in the document for a custom property to have a
- * value at all, so it's attached to the element the colour belongs near.
+ * value at all, so it's attached to the element the color belongs near.
  */
 export function resolveColor(value: string, context: HTMLElement): Rgba | null {
 	const direct = parseColor(value);
@@ -34,7 +34,7 @@ export function resolveColor(value: string, context: HTMLElement): Rgba | null {
 }
 
 /**
- * Obsidian's own colours, in the terms an author thinks in rather than by variable
+ * Obsidian's own colors, in the terms an author thinks in rather than by variable
  * name. These keep content readable in light and dark mode alike.
  */
 export const THEME_COLORS: Array<[string, string]> = [
@@ -54,7 +54,7 @@ export interface ColorPickerOptions {
 	palette?: PaletteStore | null;
 	/** Where the palette is managed, for the hint when it's empty: "Settings → Anvil-Layouts → Colors". */
 	paletteHome?: string;
-	/** Offer the theme's colours. On unless a field can't use them. */
+	/** Offer the theme's colors. On unless a field can't use them. */
 	themeColors?: boolean;
 }
 
@@ -64,7 +64,7 @@ export class ColorPickerModal extends Modal {
 	constructor(
 		app: App,
 		private title: string,
-		/** The colour now, in any form; what can't be read starts the mixer at black. */
+		/** The color now, in any form; what can't be read starts the mixer at black. */
 		initial: Rgba | string | null,
 		private onPick: (value: string) => void,
 		private options: ColorPickerOptions = {}
@@ -81,8 +81,8 @@ export class ColorPickerModal extends Modal {
 		const colors: PaletteColor[] = palette?.colors() ?? [];
 
 		if (palette) {
-			// Your own named colours come first: picking one links the setting to it, so
-			// changing the colour changes this too, in every Anvil plugin.
+			// Your own named colors come first: picking one links the setting to it, so
+			// changing the color changes this too, in every Anvil plugin.
 			const yours = new Setting(this.contentEl).setName("Your colors");
 			if (colors.length === 0) {
 				yours.setDesc(
@@ -102,8 +102,8 @@ export class ColorPickerModal extends Modal {
 			}
 		}
 
-		// Above the mixer on purpose: a theme colour is almost always the better answer,
-		// as it follows the reader's light or dark mode where a fixed colour can't.
+		// Above the mixer on purpose: a theme color is almost always the better answer,
+		// as it follows the reader's light or dark mode where a fixed color can't.
 		if (this.options.themeColors !== false) {
 			new Setting(this.contentEl)
 				.setName("Theme color")
@@ -198,10 +198,10 @@ export class ColorPickerModal extends Modal {
 }
 
 export interface PaletteRowOptions {
-	/** What the row says under the name: where the colour is used, say. */
+	/** What the row says under the name: where the color is used, say. */
 	desc?: string;
 	/**
-	 * Asked before deleting; return false to keep the colour. Settings using it keep
+	 * Asked before deleting; return false to keep the color. Settings using it keep
 	 * their look either way, through their fallbacks.
 	 */
 	confirmDelete?: () => boolean | Promise<boolean>;
@@ -210,7 +210,7 @@ export interface PaletteRowOptions {
 }
 
 /**
- * One palette colour in a settings list: its name, its colour, its value as text, and
+ * One palette color in a settings list: its name, its color, its value as text, and
  * Delete. The same row in every plugin's settings, all changing the one palette.
  */
 export function drawPaletteRow(setting: Setting, palette: PaletteStore, color: PaletteColor, options: PaletteRowOptions = {}): void {

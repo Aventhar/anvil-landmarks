@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.4.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.4.1. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Picture files: the kinds of image the suite uses as glyphs and icons. Vector
  * pictures (SVG) are kept in the Vectors folder, raster pictures (PNG, JPEG, GIF and
