@@ -25,6 +25,7 @@ import { bakeColorIn, setPaletteColors } from "./src/palette-colors";
 import { onApi, publishApi } from "./src/kit/registry";
 import { AnvilLandmarksApi, LANDMARKS_API_VERSION, LANDMARKS_PLUGIN_ID } from "./src/kit/contracts/landmarks";
 import { WindowHost, drawWindow } from "./src/window";
+import { ExportSceneModal, ImportSceneModal, SceneExchangeHost, SceneFileModal } from "./src/exchange/scene-exchange";
 import { BASES_VIEW_ID, SceneBaseView, sceneBaseOptions } from "./src/bases/scene-base-view";
 import { SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
 import { freePath, movedPath, nested } from "./src/anvil-folder";
@@ -172,6 +173,26 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				const target = this.sceneAtCursor() ?? this.sceneInActiveTab();
 				if (target && !checking) void this.editScene(target);
 				return target !== null;
+			},
+		});
+
+		this.addCommand({
+			id: "export-scene",
+			name: "Export scene",
+			checkCallback: (checking) => {
+				const target = this.sceneAtCursor() ?? this.sceneInActiveTab();
+				if (target && !checking) new ExportSceneModal(this.exchangeHost(), target.file, target.index).open();
+				return target !== null;
+			},
+		});
+		this.addCommand({
+			id: "import-scene",
+			name: "Import scene",
+			callback: () => {
+				new SceneFileModal(this.app, (file) => {
+					const here = this.app.workspace.getActiveFile()?.parent;
+					new ImportSceneModal(this.exchangeHost(), file, here && !here.isRoot() ? here.path : "").open();
+				}).open();
 			},
 		});
 
@@ -329,6 +350,26 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	 * Where samples are offered to go: a folder of their own in Samples, in the Anvil
 	 * folder, so they don't mix with other plugins' samples and can move with it.
 	 */
+	/** What exporting and importing scenes need. */
+	private exchangeHost(): SceneExchangeHost {
+		return {
+			app: this.app,
+			noteIndex: this.noteIndex,
+			exportsFolder: () => this.exportsFolder(),
+			drawingsFolder: () => this.drawingsFolder(),
+			vectorsFolder: () => normalizePath(anvilSubfolderOf(this.data.folder, "vectors")),
+			rasterFolder: () => normalizePath(anvilSubfolderOf(this.data.folder, "raster")),
+			definitions: () => {
+				const { units, timeUnits, travel, gridPresets } = this.data;
+				return { units, timeUnits, travel, grids: gridPresets };
+			},
+			applyDefinitions: async (definitions) => {
+				Object.assign(this.data, { units: definitions.units, timeUnits: definitions.timeUnits, travel: definitions.travel });
+				await this.save();
+			},
+		};
+	}
+
 	/** Where new drawings go: the Anvil folder's Drawings. */
 	drawingsFolder(): string {
 		return normalizePath(anvilSubfolderOf(this.data.folder, "drawings"));

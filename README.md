@@ -134,6 +134,12 @@ from `Aventhar/anvil-landmarks`. Built so far:
   landmarks show too. Drag a note's landmark to move it (its `landmark-at` is
   rewritten), and the toolbar's **Add a landmark note** button makes a new note where
   you click, already placed on the scene.
+- **Exporting and importing scenes**: the command **Export scene** writes one
+  `.scene.json` file to the Anvil folder's Exports with the scene, its pictures,
+  drawings and icon pictures, the units and travel modes it uses, and optionally the
+  rest of its note and its landmark notes. **Import scene** brings one into any vault,
+  in a folder you choose. Nothing is overwritten: a file already there with the same
+  bytes is reused, and one with the same name gets a new one.
 - **Sample scenes**, from Settings.
 
 The plan, step by step, is in [DESIGN.md](DESIGN.md).

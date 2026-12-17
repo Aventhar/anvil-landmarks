@@ -817,7 +817,12 @@ export. An exported file can be shared on its own: everything the scene needs is
     `data-lm-shape`; anything else in the file is kept, under the shapes. Palette
     colors are written as their values. Box shapes snap their corners to the grid;
     lines snap each point. Later: a color picker with recent colors, text.*
-15. **Exporting and importing scenes.**
+15. **Exporting and importing scenes.** *Built: `src/exchange/scene-package.ts`
+    (the format, what a scene carries, where imports land; tested on its own) and
+    `src/exchange/scene-exchange.ts` (commands **Export scene** and **Import scene**
+    and their dialogs). Format 1 as planned under "Exporting and importing scenes";
+    units and modes import as a units import does, keeping yours where they differ.
+    Later: export from the scene's own menu.*
 16. **Grid rules** for measuring on the grid layer (drawn from step 10): straight,
     diagonal steps, alternating diagonals, hex steps.
 17. **Review status, before / after, tours.**
