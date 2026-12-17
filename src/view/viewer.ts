@@ -193,6 +193,18 @@ export interface ViewerOptions {
 	overlayMoved?: (index: number, place: { corner: Corner; offset: Point } | null) => void;
 	/** In the editor: the overlay selected, by index, drawn as selected. */
 	selectedOverlay?: number | null;
+	/** How a window starts, when there's no camera to keep: see window.ts. */
+	start?: ViewerStart;
+}
+
+/** Where a window onto a scene starts looking. */
+export interface ViewerStart {
+	/** Centered on, and lit up. */
+	focus: LandmarkRef | null;
+	/** 1 is 100%; null fits the picture. */
+	zoom: number | null;
+	/** Opens study mode, this way. */
+	study: StudyMode | null;
 }
 
 /** What the layers are drawn from, to tell when they need drawing again. */
@@ -402,9 +414,11 @@ export class SceneViewer extends Component {
 			this.apply(start);
 		} else {
 			this.fitPicture();
+			if (this.options.start) this.startAt(this.options.start);
 		}
 		// Hidden until now, so it never shows at full size before it's fitted.
 		this.stageEl.addClass("is-ready");
+		if (this.options.start?.study && !start) this.startStudy(this.options.start.study);
 	}
 
 	private showNotice(text: string, error: boolean): void {
@@ -600,6 +614,21 @@ export class SceneViewer extends Component {
 		this.openPopup(ref);
 	}
 
+	/**
+	 * A window's start: at its zoom, centered on its landmark, which stays lit, or on
+	 * the picture's middle. Without a zoom, the fitted one.
+	 */
+	private startAt(start: ViewerStart): void {
+		if (!this.picture) return;
+		const landmark = start.focus ? this.landmark(start.focus) : null;
+		const at = landmark ? anchorOf(landmark.shape) : { x: this.picture.width / 2, y: this.picture.height / 2 };
+		const zoom = start.zoom ?? this.camera.zoom;
+		const view = this.view();
+		this.moved = start.zoom !== null || landmark !== null;
+		this.apply({ x: view.width / 2 - at.x * zoom, y: view.height / 2 - at.y * zoom, zoom });
+		if (start.focus && landmark) this.markFocus();
+	}
+
 	/** Draws the layers again now, as while a grid is being lined up. */
 	refreshLayers(): void {
 		this.drawLayers();
@@ -785,6 +814,7 @@ export class SceneViewer extends Component {
 		const chosen = editing && selected ? shown.find((s) => sameRef(s.ref, selected)) : undefined;
 		if (chosen && this.movable(chosen.ref)) this.drawHandles(chosen.ref, chosen.landmark.shape);
 		this.light(this.litKey);
+		this.markFocus();
 		this.applyStudyLooks();
 		this.applyZoomRanges(true);
 		const popup = this.popupRef;
@@ -844,6 +874,14 @@ export class SceneViewer extends Component {
 		this.stageEl.querySelectorAll(".is-lit").forEach((el) => el.classList.remove("is-lit"));
 		if (!key || !this.marksEl) return;
 		this.stageEl.querySelectorAll(`.lm-mark[data-key="${key}"], .lm-shape[data-key="${key}"]`).forEach((el) => el.classList.add("is-lit"));
+	}
+
+	/** Marks a window's focused landmark, "you are here", which stays marked while the pointer moves. */
+	private markFocus(): void {
+		const focus = this.options.start?.focus;
+		if (!focus || !this.stageEl) return;
+		const key = refKey(focus);
+		this.stageEl.querySelectorAll(`.lm-mark[data-key="${key}"], .lm-shape[data-key="${key}"]`).forEach((el) => el.classList.add("is-focus"));
 	}
 
 	/** Marks the landmark whose popup is open, so its shape stays lit. */

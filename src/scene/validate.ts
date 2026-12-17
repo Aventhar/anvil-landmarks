@@ -219,6 +219,7 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 		defaultLayers: null,
 		landmarks: [],
 		views: {},
+		viewOverlays: {},
 		look: record.look === undefined || record.look === null ? null : readLook(record.look, (where, message) => check.warn(where, message)),
 		overlays: [],
 	};
@@ -226,7 +227,9 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 	scene.layers = readLayers(record.layers, check, "layers");
 	// A grid written for the whole scene, as the first versions did, is a grid layer on top.
 	const grid = check.optional(record, "grid", readGrid);
-	scene.views = readViews(record.views, check);
+	const views = readViews(record.views, check);
+	scene.views = views.layers;
+	scene.viewOverlays = views.overlays;
 	if (grid) {
 		let name = "Grid";
 		for (let n = 2; scene.layers.some((l) => l.name === name); n++) name = `Grid ${n}`;
@@ -394,15 +397,30 @@ function readLandmarks(value: unknown, check: Checker): BlockLandmark[] {
 	return landmarks;
 }
 
-function readViews(value: unknown, check: Checker): Record<string, string[]> {
-	if (value === undefined || value === null) return {};
+const VIEW_KEYS = new Set(["layers", "overlays"]);
+
+/**
+ * Views, each the layers it shows (`Player: [Routes]`), or in the long form the layers
+ * and the overlays it shows (`GM: { layers: [Routes, Notes], overlays: [Compass] }`).
+ */
+function readViews(value: unknown, check: Checker): { layers: Record<string, string[]>; overlays: Record<string, string[]> } {
+	const layers: Record<string, string[]> = {};
+	const overlays: Record<string, string[]> = {};
+	if (value === undefined || value === null) return { layers, overlays };
 	if (!isRecord(value)) {
 		check.warn("views", "should be view names, each with the layers it shows, such as Player: [Routes]. They're ignored for now.");
-		return {};
+		return { layers, overlays };
 	}
-	const views: Record<string, string[]> = {};
-	for (const [name, layers] of Object.entries(value)) views[name] = names(layers);
-	return views;
+	for (const [name, item] of Object.entries(value)) {
+		if (isRecord(item)) {
+			check.unknownKeys(item, VIEW_KEYS, `views, ${name}`);
+			layers[name] = names(item.layers);
+			if (item.overlays !== undefined) overlays[name] = names(item.overlays);
+		} else {
+			layers[name] = names(item);
+		}
+	}
+	return { layers, overlays };
 }
 
 /** Things right on their own but wrong together: a landmark on a layer that isn't there. */
@@ -418,6 +436,12 @@ function crossCheck(scene: Scene, check: Checker): void {
 		const missing = layers.filter((name) => !layerNames.has(name));
 		if (missing.length) check.warn(`views, ${view}`, `names layers the scene doesn't have: ${missing.join(", ")}.`);
 		scene.views[view] = layers.filter((name) => layerNames.has(name));
+	}
+	const overlayNames = new Set(scene.overlays.map((o) => o.name));
+	for (const [view, chosen] of Object.entries(scene.viewOverlays)) {
+		const missing = chosen.filter((name) => !overlayNames.has(name));
+		if (missing.length) check.warn(`views, ${view}, overlays`, `names overlays the scene doesn't have: ${missing.join(", ")}.`);
+		scene.viewOverlays[view] = chosen.filter((name) => overlayNames.has(name));
 	}
 	if (scene.size) {
 		const { width, height } = scene.size;

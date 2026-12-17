@@ -161,7 +161,14 @@ export function writeScene(scene: Scene): string {
 	const views = Object.entries(scene.views);
 	if (views.length) {
 		lines.push("views:");
-		for (const [name, layers] of views) lines.push(`  ${yamlString(name)}: ${list(layers)}`);
+		for (const [name, layers] of views) {
+			const overlays = scene.viewOverlays[name];
+			if (overlays) {
+				lines.push(`  ${yamlString(name)}:`, `    layers: ${list(layers)}`, `    overlays: ${list(overlays)}`);
+			} else {
+				lines.push(`  ${yamlString(name)}: ${list(layers)}`);
+			}
+		}
 	}
 	return `${lines.join("\n")}\n`;
 }

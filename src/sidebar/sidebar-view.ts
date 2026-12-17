@@ -322,7 +322,7 @@ const viewSection: SidebarSection = {
 		if (names.length) {
 			new Setting(el)
 				.setName("Show a view")
-				.setDesc("Shows the layers it names and hides the rest.")
+				.setDesc("Shows the layers it names and hides the rest; and its overlays, if it chooses them.")
 				.addDropdown((d) => {
 					d.addOption("", "Choose…");
 					for (const name of names) d.addOption(`view:${name}`, name);

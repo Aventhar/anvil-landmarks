@@ -146,6 +146,23 @@ export function deleteLayer(scene: Scene, index: number): void {
 	for (const view of Object.keys(scene.views)) scene.views[view] = scene.views[view].filter((n) => n !== layer.name);
 }
 
+/** Renames an overlay, and in the views that choose it. The name is checked by the caller. */
+export function renameOverlay(scene: Scene, index: number, name: string): void {
+	const overlay = scene.overlays[index];
+	if (!overlay) return;
+	const old = overlay.name;
+	overlay.name = name;
+	for (const view of Object.keys(scene.viewOverlays)) scene.viewOverlays[view] = scene.viewOverlays[view].map((n) => (n === old ? name : n));
+}
+
+/** Deletes an overlay, and the views that chose it stop naming it. */
+export function deleteOverlay(scene: Scene, index: number): void {
+	const overlay = scene.overlays[index];
+	if (!overlay) return;
+	scene.overlays.splice(index, 1);
+	for (const view of Object.keys(scene.viewOverlays)) scene.viewOverlays[view] = scene.viewOverlays[view].filter((n) => n !== overlay.name);
+}
+
 /** Moves a layer up (-1) or down (+1) the stack. False when it can't go further. */
 export function moveLayer(scene: Scene, index: number, by: -1 | 1): boolean {
 	const to = index + by;

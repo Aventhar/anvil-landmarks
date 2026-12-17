@@ -160,6 +160,11 @@ export interface Scene {
 	landmarks: BlockLandmark[];
 	/** View name → the layers it shows. */
 	views: Record<string, string[]>;
+	/**
+	 * View name → the overlays it shows, for the views that choose them (written in the
+	 * long form, with `layers:` and `overlays:`). A view not here leaves overlays alone.
+	 */
+	viewOverlays: Record<string, string[]>;
 	/** How its landmarks look, over the vault's look; null for the vault's. */
 	look: Look | null;
 	/** Small pictures and the scale bar, fixed to the view rather than the picture. */

@@ -51,6 +51,8 @@ import {
 	layerIcon,
 	moveLayer,
 	renameLayer,
+	renameOverlay,
+	deleteOverlay,
 	reshape,
 	sameNotes,
 	sameScene,
@@ -969,7 +971,7 @@ export class SceneEditor extends Component {
 				this.renderSelected();
 			});
 			this.actionButton(actions, "trash-2", "Delete the overlay", false, () => {
-				draft.overlays.splice(index, 1);
+				deleteOverlay(draft, index);
 				state.selection = validSelection(draft, { kind: "scene" });
 				this.changed(true, false);
 				this.renderAll();
@@ -1143,7 +1145,7 @@ export class SceneEditor extends Component {
 		el.createDiv({ cls: "lm-editor-pane-title", text: bar ? "Scale bar" : "Overlay" });
 		new Setting(el)
 			.setName("Name")
-			.setDesc("How the tree and the scene sidebar list it.")
+			.setDesc("How the tree and the scene sidebar list it. Views name the overlay: renaming it renames it there too.")
 			.addText((t) => {
 				t.setValue(overlay.name);
 				t.inputEl.addEventListener("change", () => {
@@ -1154,7 +1156,7 @@ export class SceneEditor extends Component {
 						t.setValue(overlay.name);
 						return;
 					}
-					overlay.name = name;
+					renameOverlay(draft, index, name);
 					this.changed(true);
 				});
 			});

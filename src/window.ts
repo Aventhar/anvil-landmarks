@@ -1,0 +1,112 @@
+/**
+ * A window onto another note's scene: what a window block shows, and what
+ * Anvil-Landmarks' `render` draws for another plugin (anvil-kit's contracts/landmarks.ts).
+ * It finds the note `show:` names and the first scene in it, shows it through the
+ * window's view, at its zoom and centered on its focus, and stays live: the scene's
+ * note changing, or its note landmarks, draws it again where it was looking.
+ */
+
+import { App, Component, TAbstractFile, TFile, debounce } from "obsidian";
+import { SceneWindowSpec } from "./kit/contracts/landmarks";
+import { SceneTarget } from "./editor/save";
+import { drawProblems } from "./problems-view";
+import { findSceneFences } from "./scene/fences";
+import { readSceneBlock } from "./scene/read";
+import { Problem, Scene } from "./scene/types";
+import { NoteLandmarkIndex } from "./view/note-index";
+import { SceneViewer } from "./view/viewer";
+import { findFocus, linkPath, windowScene } from "./window-plan";
+
+/** What a window needs from the plugin. */
+export interface WindowHost {
+	app: App;
+	noteIndex: NoteLandmarkIndex;
+	openInTab(file: TFile, index: number): Promise<void>;
+	/** Null on mobile, where scenes aren't edited. */
+	editScene: ((target: SceneTarget) => void) | null;
+}
+
+/** The first scene in a note, and which scene block it is. */
+async function firstScene(app: App, file: TFile): Promise<{ scene: Scene; index: number } | null> {
+	const text = await app.vault.cachedRead(file);
+	for (const fence of findSceneFences(text)) {
+		const { block } = readSceneBlock(fence.source);
+		if (block?.kind === "scene") return { scene: block, index: fence.index };
+	}
+	return null;
+}
+
+export function drawWindow(host: WindowHost, el: HTMLElement, spec: SceneWindowSpec, sourcePath: string, owner: Component): void {
+	const { app } = host;
+	el.addClass("anvil-landmarks");
+	const holder = el.createDiv({ cls: "lm-window" });
+	const life = owner.addChild(new Component());
+	let viewer: SceneViewer | null = null;
+	let shownPath: string | null = null;
+	/** Bumped with each draw, so a slow read never draws over a newer one. */
+	let drawing = 0;
+
+	const notice = (text: string): void => {
+		holder.createDiv({ cls: "lm-viewer-notice lm-viewer-notice-error", text });
+	};
+
+	const draw = async (): Promise<void> => {
+		const turn = ++drawing;
+		const path = linkPath(spec.show);
+		const file = path ? app.metadataCache.getFirstLinkpathDest(path, sourcePath) : null;
+		const found = file && file.extension === "md" ? await firstScene(app, file) : null;
+		if (turn !== drawing) return;
+		const camera = viewer?.currentCamera() ?? null;
+		if (viewer) life.removeChild(viewer);
+		viewer = null;
+		holder.empty();
+		shownPath = file?.path ?? null;
+		if (!file) {
+			notice(`This window shows "${path}", but there's no such note. Check the name after show:.`);
+			return;
+		}
+		if (!found) {
+			notice(`This window shows "${file.basename}", but it has no scene. A window shows the first scene in a note.`);
+			return;
+		}
+		// Note landmarks are on the first scene block in their note.
+		const notes = found.index === 0 ? host.noteIndex.on(file.path).landmarks : [];
+		const { scene, problems } = windowScene(found.scene, { view: spec.view ?? "", height: spec.height ?? null });
+		const focus = spec.focus ? findFocus(scene, notes, spec.focus) : null;
+		if (spec.focus && !focus) problems.push(`No landmark in the scene goes by "${spec.focus}", so the window shows the whole picture.`);
+		const target: SceneTarget = { file, index: found.index };
+		viewer = life.addChild(
+			new SceneViewer(holder, {
+				app,
+				scene,
+				sourcePath: file.path,
+				inTab: false,
+				notes,
+				camera,
+				start: { focus, zoom: spec.zoom ?? null, study: spec.study ?? null },
+				openInTab: () => void host.openInTab(file, found.index),
+				edit: host.editScene ? () => host.editScene?.(target) : undefined,
+			})
+		);
+		if (problems.length) {
+			drawProblems(
+				holder,
+				problems.map((message): Problem => ({ severity: "warning", where: "", message })),
+				true
+			);
+		}
+	};
+
+	const redraw = debounce(() => void draw(), 300, true);
+	const concerns = (file: TAbstractFile, oldPath?: string): boolean =>
+		// The note shown changed, moved or went; or, while none is shown, perhaps it came.
+		shownPath === null || file.path === shownPath || oldPath === shownPath;
+	life.registerEvent(app.vault.on("modify", (file) => concerns(file) && redraw()));
+	life.registerEvent(app.vault.on("create", (file) => shownPath === null && concerns(file) && redraw()));
+	life.registerEvent(app.vault.on("delete", (file) => concerns(file) && redraw()));
+	life.registerEvent(app.vault.on("rename", (file, oldPath) => concerns(file, oldPath) && redraw()));
+	host.noteIndex.onChange((scenes) => {
+		if (shownPath && scenes.has(shownPath)) redraw();
+	}, life);
+	void draw();
+}

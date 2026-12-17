@@ -1,0 +1,68 @@
+/**
+ * A window onto another note's scene, worked out before it's drawn: which note its
+ * `show:` names, the scene as the window shows it (its view applied, its height), and
+ * the landmark it focuses on. Plain code, no Obsidian, so it's tested on its own.
+ */
+
+import { BlockLandmark, Scene } from "./scene/types";
+import { LandmarkRef, SceneNoteList } from "./view/landmarks";
+import { showView } from "./sidebar/changes";
+
+/**
+ * The note a window's `show:` names, as a link path to resolve: "[[Saltmarsh]]",
+ * "[[Maps/Saltmarsh|the town]]", "[[Saltmarsh#Docks]]", or a bare name or path.
+ */
+export function linkPath(show: string): string {
+	let text = show.trim();
+	const wiki = /^!?\[\[([^\]]*)\]\]$/.exec(text);
+	if (wiki) text = wiki[1];
+	text = text.split("|")[0].split("#")[0].trim();
+	return text;
+}
+
+const same = (a: string, b: string): boolean => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
+
+/** Whether a landmark goes by a name: its id exactly, or its label or another name, ignoring case and accents. */
+function named(landmark: BlockLandmark, name: string): boolean {
+	return [landmark.label, ...landmark.aliases].some((n) => n && same(n, name));
+}
+
+/**
+ * The landmark a window focuses on: by id first, then by label or another name, the
+ * scene's own before its notes'. Null when nothing goes by that name.
+ */
+export function findFocus(scene: Scene, notes: SceneNoteList, focus: string): LandmarkRef | null {
+	const name = focus.trim();
+	if (!name) return null;
+	const byId = scene.landmarks.findIndex((l) => l.id === name);
+	if (byId >= 0) return { kind: "block", index: byId };
+	const noteById = notes.findIndex((l) => l?.id === name);
+	if (noteById >= 0) return { kind: "note", index: noteById };
+	const block = scene.landmarks.findIndex((l) => named(l, name));
+	if (block >= 0) return { kind: "block", index: block };
+	const note = notes.findIndex((l) => l !== null && named(l, name));
+	return note >= 0 ? { kind: "note", index: note } : null;
+}
+
+/** What a window asks of the scene it shows. */
+export interface WindowAsks {
+	view: string;
+	height: number | null;
+}
+
+/**
+ * The scene as a window shows it: a copy, its view applied and its height the
+ * window's. What it can't do, it says.
+ */
+export function windowScene(scene: Scene, asks: WindowAsks): { scene: Scene; problems: string[] } {
+	const copy = JSON.parse(JSON.stringify(scene)) as Scene;
+	const problems: string[] = [];
+	if (asks.view && !showView(copy, asks.view)) {
+		const views = Object.keys(copy.views);
+		problems.push(
+			`The scene has no view named "${asks.view}"${views.length ? `: it has ${views.join(", ")}` : ""}. It shows as it is.`
+		);
+	}
+	if (asks.height !== null) copy.height = asks.height;
+	return { scene: copy, problems };
+}

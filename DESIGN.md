@@ -360,7 +360,8 @@ act as covers, from the first version. Sessions are session-only. Spaced repetit
   export files as units and travel modes. A grid is added from a preset, and saved as
   one from the editor.
 - **Views**: named sets of visible layers, switched from a menu. A window block can
-  pick a view, so a player's note never shows the GM layer.
+  pick a view, so a player's note never shows the GM layer. A view can choose its
+  overlays too, in the long form: `GM: { layers: [Roads, GM notes], overlays: [Compass] }`.
 - **The default view**: `default:` keeps a copy of the layers as they were set (shown
   or hidden, opacity, grids), to go back to after trying things out. Going back keeps
   layers added since, hidden.
@@ -455,10 +456,14 @@ All through the registry and published contracts, as SUITE.md requires.
   - Settings has the same Colors list as Anvil-Layouts (`drawPaletteRow`); it
     redraws when a color is added, renamed or deleted, not while one is picked.
   - Moving the Anvil folder moves the palette (`PaletteStore.moveFolder`).
-- **Contract** (`anvil-kit/src/contracts/landmarks.ts`), version 1, kept small:
+- **Contract** (`anvil-kit/src/contracts/landmarks.ts`), version 1, kept small.
+  *Published since 0.7.0 with `render` (anvil-kit 1.5.0); the rest are added as
+  callers need them, which keeps the version:*
+  - `render(el, spec, sourcePath, owner)`, which draws a window: `SceneWindowSpec`
+    is a window block's fields (`show`, and optionally `focus`, `zoom`, `view`,
+    `study`, `height`). *Built: `src/window.ts`, the same code window blocks use.*
   - `scenes()`: every note holding a scene
   - `landmarksOn(note)`
-  - `render(el, spec, sourcePath, owner)`, which draws a window
   - `reveal(landmark)`, which opens the scene zoomed to a landmark
   - `onLandmarksChanged(callback, owner)`
   - Later, adding without a version change: `units()`, to read and convert lengths
@@ -679,7 +684,17 @@ export. An exported file can be shared on its own: everything the scene needs is
    "did you know it?" after each check, and can finish early. Not yet: window blocks
    opening into study mode (`study: where`), waiting on windows in step 10.*
 10. **Layers and views**: image layers, show and hide, opacity, named views; windows
-    onto another scene. A **frame** layer: a picture with see-through parts (an old
+    onto another scene. *Windows built (0.7.0): `src/window.ts` finds the note
+    `show:` names (`linkPath`, by link from the window's note) and its first scene,
+    with its note landmarks when that's the note's first scene block; shows it
+    through the window's view (`windowScene`, a copy); starts at its `zoom`, centered
+    on its `focus` (`findFocus`: id, then label or another name, the scene's before
+    its notes'), which is ringed (`is-focus`) and stays ringed; and opens study mode
+    for `study:`. The view stops at the picture's edges, so a focus near one sits off
+    center. It redraws, keeping where it looked, when the scene's note changes,
+    moves or goes, or its note landmarks change; what it can't do (no note, no scene,
+    no such view or landmark) it says. Toolbar buttons open and edit the scene
+    shown. The same code is `render` in the API, for Anvil-Layouts' scene block.* A **frame** layer: a picture with see-through parts (an old
     map's border, a photo mount) drawn over everything, sized to the picture.
     *Frames built: `frame:` in a layer, stretched over the whole picture and drawn
     over areas, paths and other layers but under the pins, so landmarks stay
@@ -717,7 +732,11 @@ export. An exported file can be shared on its own: everything the scene needs is
       and picks the scale bar's round length (1, 2 or 5 of a power of ten) for the
       zoom. In the editor they're listed under Overlays, set in their own fields,
       and dragged on the canvas; elsewhere clicks go through them to the picture.
-      The scene sidebar shows and hides them. Not yet: views choosing overlays.*
+      The scene sidebar shows and hides them. Views choose overlays (0.7.0): a view
+      written the long way, `GM: { layers: [...], overlays: [...] }`, shows the
+      overlays it names and hides the rest (`showView`); one written the short way
+      leaves overlays as they are. Renaming or deleting an overlay in the editor
+      follows into the views (`renameOverlay`, `deleteOverlay`).*
     - **Look settings**, as in Anvil-Layouts' editor: pin size and color, when
       labels show (always, when pointed at or selected, never), and the hover lift
       on or off. Labels' color, background, font and size, with the fonts imported

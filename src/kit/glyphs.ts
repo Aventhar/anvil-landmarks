@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.4.1. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.5.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Glyphs, as the glyph picker lists them: a font's characters with their names, the
  * ranges it sorts them into, and searching them. Plain code, no Obsidian.

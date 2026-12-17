@@ -76,6 +76,27 @@ from `Aventhar/anvil-landmarks`. Built so far:
   stay put over the view as you zoom and pan: pictures of your own (a compass rose,
   a legend) and a scale bar that picks a round length for the zoom. Drag them into
   place in the editor; each keeps its place from a corner.
+- **Views**: named sets of layers to show (`Player: [Roads]`), switched from the
+  scene sidebar. A view can choose its overlays too, written the long way:
+  `GM: { layers: [Roads, GM notes], overlays: [Compass] }`.
+- **Windows onto another scene**: a block that shows a scene from another note,
+  without copying it, live as that scene changes. A location's note shows "you are
+  here" on the main map; a recipe shows where the jar is in the pantry:
+
+  ````markdown
+  ```anvil-landmarks
+  show: "[[Saltmarsh]]"
+  focus: The Drowned Bell
+  zoom: 2
+  view: Player
+  ```
+  ````
+
+  `focus` centers on a landmark, by its id, label or another of its names, and rings
+  it; `zoom` is 1 for 100% (left out, the picture fits); `view` picks one of the
+  scene's views; `study: where` (or `reveal`, `what`) opens study mode, for a
+  self-test at the end of a lesson; `height` sets how tall it is. A window shows the
+  first scene in its note.
 - **The scene sidebar** (command: **Show scene sidebar**): the scene in the note
   you're reading, beside it. Switch views, show and hide layers and overlays, change
   a grid, set a **default view** to go back to, start measuring, and find a landmark
@@ -145,6 +166,8 @@ With Anvil-Landmarks in particular (planned; see [DESIGN.md](DESIGN.md)):
   art from `Vectors` and `Raster`, and scene exports in `Exports`.
 - **Landmark notes drawn with Anvil-Layouts**: a landmark's popup can show its note
   as a finished card, in the layout it uses.
+- **Windows inside layouts**: Anvil-Landmarks publishes how it draws a window
+  (`render`, in anvil-kit's contracts), so a layout can show a place's spot on its map.
 
 ## License
 

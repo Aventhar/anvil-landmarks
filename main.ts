@@ -22,13 +22,14 @@ import { PaletteColor } from "./src/kit/palette";
 import { PaletteStore } from "./src/kit/palette-store";
 import { setColorPalette } from "./src/color-field";
 import { bakeColorIn, setPaletteColors } from "./src/palette-colors";
-import { onApi } from "./src/kit/registry";
+import { onApi, publishApi } from "./src/kit/registry";
+import { AnvilLandmarksApi, LANDMARKS_API_VERSION, LANDMARKS_PLUGIN_ID } from "./src/kit/contracts/landmarks";
+import { WindowHost, drawWindow } from "./src/window";
 import { SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
 import { freePath, movedPath, nested } from "./src/anvil-folder";
 import { SampleReport } from "./src/samples-modal";
 import { findSceneFences } from "./src/scene/fences";
 import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
-import { Problem } from "./src/scene/types";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
 import { SceneViewer, setLook, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
 import { setMeasuring } from "./src/measure/current";
@@ -38,6 +39,7 @@ import { NoteLandmarkIndex } from "./src/view/note-index";
 import { writeNotes } from "./src/editor/save-notes";
 import { sameNotes, sameScene } from "./src/editor/draft";
 import { LandmarksSettingTab } from "./src/settings-tab";
+import { drawProblems } from "./src/problems-view";
 
 /**
  * Every sample file this build was made with, as [path from examples/, SHA-256],
@@ -130,10 +132,10 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					}, child);
 				});
 			} else if (block?.kind === "window") {
-				el.createDiv({
-					cls: "lm-viewer-notice",
-					text: `A window onto ${block.show}. Windows onto another note's scene come in a later version of Anvil-Landmarks.`,
-				});
+				const child = new MarkdownRenderChild(el);
+				ctx.addChild(child);
+				const { show, focus, zoom, view, study, height } = block;
+				drawWindow(this.windowHost(), el, { show, focus, zoom, view, study, height }, ctx.sourcePath, child);
 			}
 			if (problems.length) drawProblems(el, problems, block !== null);
 		});
@@ -162,6 +164,9 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				return target !== null;
 			},
 		});
+
+		// Last, so another Anvil plugin told of it finds everything ready.
+		this.publishApi();
 	}
 
 	async onExternalSettingsChange(): Promise<void> {
@@ -420,6 +425,27 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		if (list(before ?? []) !== list(colors) && this.settingTab?.containerEl.isShown()) this.settingTab.update();
 	}
 
+	/** What a window onto a scene needs: the vault, the note landmarks, and opening and editing scenes. */
+	private windowHost(): WindowHost {
+		return {
+			app: this.app,
+			noteIndex: this.noteIndex,
+			openInTab: (file, index) => this.openInTab(file, index),
+			editScene: Platform.isMobile ? null : (target) => void this.editScene(target),
+		};
+	}
+
+	/** What Anvil-Landmarks offers the suite: windows onto scenes, drawn anywhere. */
+	private publishApi(): void {
+		const api: AnvilLandmarksApi = {
+			plugin: LANDMARKS_PLUGIN_ID,
+			pluginVersion: this.manifest.version,
+			apiVersion: LANDMARKS_API_VERSION,
+			render: (el, spec, sourcePath, owner) => drawWindow(this.windowHost(), el, spec, sourcePath, owner),
+		};
+		publishApi(this, api);
+	}
+
 	/** Makes `folder` the Anvil folder; with `move`, this plugin's files go there too. */
 	private async adoptAnvilFolder(folder: string, move: boolean): Promise<void> {
 		const from = cleanAnvilFolder(this.data.folder);
@@ -592,27 +618,3 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	}
 }
 
-/** What's wrong with a block: errors in full, skipped parts folded away under a count. */
-function drawProblems(el: HTMLElement, problems: Problem[], shown: boolean): void {
-	const list = (parent: HTMLElement): void => {
-		const ul = parent.createEl("ul");
-		for (const problem of problems) {
-			ul.createEl("li", {
-				cls: problem.severity === "error" ? "lm-problem-error" : "",
-				text: problem.where ? `${problem.where}: ${problem.message}` : problem.message,
-			});
-		}
-	};
-	if (!shown) {
-		const box = el.createDiv({ cls: "lm-problems" });
-		box.createDiv({ cls: "lm-problems-title", text: "This scene can't be shown" });
-		list(box);
-		return;
-	}
-	const details = el.createEl("details", { cls: "lm-problems" });
-	details.createEl("summary", {
-		cls: "lm-problems-title",
-		text: problems.length === 1 ? "1 thing in this scene was skipped" : `${problems.length} things in this scene were skipped`,
-	});
-	list(details);
-}
