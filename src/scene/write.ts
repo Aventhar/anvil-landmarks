@@ -9,6 +9,7 @@
  */
 
 import { lookLines } from "../look";
+import { currentColor } from "../palette-colors";
 import { overlayPlaceText } from "../overlays";
 import { SceneFence } from "./fences";
 import { BlockLandmark, Calibration, DEFAULT_GRID_STYLE, Grid, LandmarkIcon, Layer, Overlay, Point, Scale, Scene, Size, ZoomRange } from "./types";
@@ -90,7 +91,7 @@ function layerLines(layer: Layer): string[] {
 	if (content.kind === "grid") {
 		lines.push(`    grid: ${yamlString(gridText(content.grid))}`);
 		const { style } = content;
-		if (style.color) lines.push(`    color: ${yamlString(style.color)}`);
+		if (style.color) lines.push(`    color: ${yamlString(currentColor(style.color))}`);
 		if (style.weight !== DEFAULT_GRID_STYLE.weight) lines.push(`    weight: ${num(style.weight)}`);
 		if (style.major) lines.push(`    major: ${num(style.major)}`);
 		if (style.labels) lines.push("    labels: true");
@@ -115,7 +116,7 @@ function landmarkLines(landmark: BlockLandmark): string[] {
 	if (landmark.layer) lines.push(`    layer: ${yamlString(landmark.layer)}`);
 	if (landmark.id) lines.push(`    id: ${yamlString(landmark.id)}`);
 	if (landmark.zoom) lines.push(`    zoom: ${yamlString(zoomRangeText(landmark.zoom))}`);
-	if (landmark.color) lines.push(`    color: ${yamlString(landmark.color)}`);
+	if (landmark.color) lines.push(`    color: ${yamlString(currentColor(landmark.color))}`);
 	return lines;
 }
 

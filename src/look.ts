@@ -7,6 +7,7 @@
  */
 
 import { isColor } from "./scene/values";
+import { currentColor } from "./palette-colors";
 
 export type PinSize = "small" | "medium" | "large";
 /** When labels show: always, only when pointed at, focused, selected or open, or never. */
@@ -182,13 +183,17 @@ export function readSavedLook(saved: unknown): Look {
 }
 
 /** A block's `look:` lines, or none for a look that sets nothing. */
+/** The look's fields that hold a color, brought up to date with the palette as they're written. */
+const COLOR_FIELDS = new Set<keyof Look>(["color", "labelColor", "labelBackground"]);
+
 export function lookLines(look: Look | null, quote: (s: string) => string): string[] {
 	if (!look || isBlankLook(look)) return [];
 	const lines = ["look:"];
 	for (const [key, field] of Object.entries(LOOK_KEYS)) {
 		const value = look[field];
 		if (value === null || value === "") continue;
-		lines.push(`  ${key}: ${typeof value === "string" ? quote(value) : String(value)}`);
+		const written = typeof value === "string" && COLOR_FIELDS.has(field) ? currentColor(value) : value;
+		lines.push(`  ${key}: ${typeof written === "string" ? quote(written) : String(written)}`);
 	}
 	return lines;
 }

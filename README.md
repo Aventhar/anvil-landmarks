@@ -54,6 +54,13 @@ from `Aventhar/anvil-landmarks`. Built so far:
   with the fonts from Anvil-Tools' Import fonts tool offered. Set for every scene in
   Settings, changed for one scene in the editor (`look:` in its block), and a color
   of its own for any landmark (`color:`, or `landmark-color` on a note).
+- **Your colors**: every color field (the look, a landmark's, a grid's) offers the
+  named colors you keep, the same palette every Anvil plugin shares, kept in
+  `Palettes/palette.json` in the Anvil folder. Picking one links the field to it:
+  change the color in Settings → Colors, here or in Anvil-Layouts, and every scene
+  using it follows. A scene writes it as `var(--anvil-color-ink, #2a2118)`, the
+  color itself to fall back on, so a scene copied to another vault keeps its colors.
+  Deleting a color keeps every look: scenes fall back to the color as it was.
 - **Shown at some zooms only**: a landmark or a layer can show only from one zoom to
   another (`zoom: 150% to 400%`, `from 150%`, `up to 80%`), so street names come in
   as you zoom in and region names go away.
@@ -115,8 +122,10 @@ What they share:
 - **Your fonts, everywhere.** Anvil-Tools' Import fonts brings font files into the
   vault. Every other Anvil plugin lists them in its font picker, each shown in itself,
   and follows along when one is renamed.
-- **The same pickers.** Choosing a font, or a glyph (a font character, an emoji, an
-  icon or an SVG picture), opens the same window in every plugin. The glyph picker
+- **Your colors, everywhere.** The named colors you keep are one palette for every
+  Anvil plugin: name a color in one, pick it in another, and changing it changes both.
+- **The same pickers.** Choosing a color, a font, or a glyph (a font character, an
+  emoji, an icon or an SVG picture), opens the same window in every plugin. The glyph picker
   remembers its size, folder and skin tone across them.
 - **One owner per job.** Where two plugins could do the same thing, one does it and
   the other steps aside, so it never happens twice. Folding a note's properties as it

@@ -57,6 +57,7 @@ import {
 	shapeIcon,
 	validSelection,
 } from "./draft";
+import { addColorSwatch, colorName } from "../color-field";
 import { SceneTarget, ask, askUnsaved, currentText, findTargetFence, writeSceneToNote } from "./save";
 
 /** Everything an editor holds, so a closed one can be opened again as it was. */
@@ -1493,6 +1494,7 @@ export class SceneEditor extends Component {
 				},
 			};
 			gridFields(el, target, {
+				app: this.app,
 				offset: true,
 				changed: (redraw) => {
 					this.changed(false, true);
@@ -1699,13 +1701,20 @@ export class SceneEditor extends Component {
 			.setName("Color")
 			.setDesc(
 				landmark.color
-					? `Its own: ${landmark.color}, for its pin${landmark.shape.kind === "point" ? "" : " and outline"}.`
+					? `Its own: ${colorName(landmark.color)}, for its pin${landmark.shape.kind === "point" ? "" : " and outline"}.`
 					: `The scene's color, from its look. Pick one to make this landmark stand out.`
 			)
-			.addColorPicker((c) =>
-				c.setValue(landmark.color.startsWith("#") ? landmark.color : "#888888").onChange((value) => {
-					landmark.color = value;
-					this.changed(false, false);
+			.then((setting) =>
+				addColorSwatch(setting, {
+					app: this.app,
+					title: "Landmark color",
+					value: landmark.color,
+					unset: (this.state as EditorState).draft.look?.color || this.host.data.look.color || "var(--interactive-accent)",
+					pick: (value) => {
+						landmark.color = value;
+						this.changed(false, false);
+						this.renderSelected();
+					},
 				})
 			)
 			.addExtraButton((b) =>

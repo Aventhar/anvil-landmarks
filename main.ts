@@ -18,6 +18,10 @@ import { openFloatingOverFullScreen } from "./src/editor/window-float";
 import { EditorMode, LandmarksData, defaultData, migrateData } from "./src/settings";
 import { AnvilToolsApi, TOOLS_API_VERSION, TOOLS_PLUGIN_ID } from "./src/kit/contracts/tools";
 import { ANVIL_SUBFOLDERS, anvilSubfolderOf, cleanAnvilFolder } from "./src/kit/folders";
+import { PaletteColor } from "./src/kit/palette";
+import { PaletteStore } from "./src/kit/palette-store";
+import { setColorPalette } from "./src/color-field";
+import { bakeColorIn, setPaletteColors } from "./src/palette-colors";
 import { onApi } from "./src/kit/registry";
 import { SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
 import { freePath, movedPath, nested } from "./src/anvil-folder";
@@ -92,6 +96,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					SIDEBAR_SECTIONS
 				)
 		);
+		// Before the settings tab, which lists the palette as soon as it's added.
+		this.setUpPalette();
 		this.settingTab = new LandmarksSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
 		this.setUpTools();
@@ -373,6 +379,47 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		if (on && this.followsTools() && this.tools?.anvilFolder) await this.adoptAnvilFolder(cleanAnvilFolder(this.tools.anvilFolder()), true);
 	}
 
+	/**
+	 * The suite's palette: named colors every color field offers, kept in the Anvil
+	 * folder and shared with every Anvil plugin (anvil-kit's PaletteStore).
+	 */
+	palette!: PaletteStore;
+	/** The palette as last seen, to tell what a change changed. Null until it's first read. */
+	private knownColors: PaletteColor[] | null = null;
+
+	private setUpPalette(): void {
+		this.palette = this.addChild(new PaletteStore(this.app, { folder: () => cleanAnvilFolder(this.data.folder) }));
+		setColorPalette(this.palette);
+		this.register(() => setColorPalette(null));
+		this.register(this.palette.onChange((colors) => this.paletteChanged(colors)));
+	}
+
+	/**
+	 * The palette changed, here or in another plugin or on another device. Scenes draw
+	 * it through CSS variables, so they follow by themselves. A color deleted is written
+	 * into the vault's look and grid presets; scenes keep their fallbacks. Settings
+	 * redraw when the list changed, not while a color is being picked.
+	 */
+	private paletteChanged(colors: PaletteColor[]): void {
+		setPaletteColors(colors);
+		const before = this.knownColors;
+		this.knownColors = colors;
+		// No file is a palette not there yet (Sync, a folder moving), not one emptied.
+		if (before && this.app.vault.getFileByPath(this.palette.path)) {
+			const ids = new Set(colors.map((c) => c.id));
+			let baked = false;
+			for (const gone of before.filter((c) => !ids.has(c.id))) {
+				if (bakeColorIn(this.data.look, this.data.gridPresets, gone)) baked = true;
+			}
+			if (baked) {
+				setLook(this.data.look);
+				void this.save();
+			}
+		}
+		const list = (cs: PaletteColor[]): string => JSON.stringify(cs.map((c) => [c.id, c.name]));
+		if (list(before ?? []) !== list(colors) && this.settingTab?.containerEl.isShown()) this.settingTab.update();
+	}
+
 	/** Makes `folder` the Anvil folder; with `move`, this plugin's files go there too. */
 	private async adoptAnvilFolder(folder: string, move: boolean): Promise<void> {
 		const from = cleanAnvilFolder(this.data.folder);
@@ -380,6 +427,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		this.data.folder = folder;
 		await this.save();
 		if (move) this.anvilFolderMoved(from);
+		// Moved by Sync, with its files: the palette is read from there.
+		else void this.palette.reload();
 		if (!this.typingFolder && this.settingTab?.containerEl.isShown()) this.settingTab.update();
 	}
 
@@ -408,6 +457,12 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	private async moveOwnFiles(fromRoot: string, toRoot: string): Promise<void> {
 		if (fromRoot === toRoot) return;
 		const { vault, fileManager } = this.app;
+		// The palette is every Anvil plugin's: whichever notices first moves it.
+		try {
+			await this.palette.moveFolder(fromRoot, toRoot);
+		} catch (error) {
+			console.error("Anvil-Landmarks: moving the palette failed", error);
+		}
 		const own = [
 			{ name: ANVIL_SUBFOLDERS.drawings, from: anvilSubfolderOf(fromRoot, "drawings"), to: anvilSubfolderOf(toRoot, "drawings") },
 			{

@@ -4,7 +4,8 @@
  * preset dialog, so a grid is set up the same way wherever it is.
  */
 
-import { Notice, Setting } from "obsidian";
+import { App, Notice, Setting } from "obsidian";
+import { addColorSwatch } from "./color-field";
 import { Grid, GridStyle } from "./scene/types";
 import { readGrid, readPoint } from "./scene/values";
 import { num } from "./scene/write";
@@ -17,6 +18,7 @@ export interface GridTarget {
 }
 
 export interface GridFieldOptions {
+	app: App;
 	/** Show where it's lined up: layers have an offset, presets don't. */
 	offset: boolean;
 	/** Called after each change; `redraw` when the fields themselves need drawing again. */
@@ -108,10 +110,16 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 	new Setting(el)
 		.setName("Color")
 		.setDesc(style.color ? "Its lines and coordinates." : "Mid gray, which shows on light and dark pictures alike, until you pick one.")
-		.addColorPicker((c) =>
-			c.setValue(style.color.startsWith("#") ? style.color : "#6e6e6e").onChange((value) => {
-				style.color = value;
-				changed(false);
+		.then((setting) =>
+			addColorSwatch(setting, {
+				app: options.app,
+				title: "Grid color",
+				value: style.color,
+				unset: "#6e6e6e",
+				pick: (value) => {
+					style.color = value;
+					changed(false);
+				},
 			})
 		)
 		.addExtraButton((b) =>

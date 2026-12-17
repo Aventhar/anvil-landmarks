@@ -6,6 +6,7 @@
  * draw them as Settings.
  */
 
+import { addColorSwatch, colorName } from "./color-field";
 import { App, Notice, Setting } from "obsidian";
 import { FontPickerModal, fontLabel } from "./kit";
 import { LABEL_SIZE_MAX, LABEL_SIZE_MIN, LabelsShown, Look, PinSize, readLookValue } from "./look";
@@ -27,6 +28,13 @@ export interface LookFieldsOptions {
 	/** Called after each change; `redraw` when the rows should be drawn again to show it. */
 	changed: (redraw: boolean) => void;
 }
+
+/** What the theme gives for each color left unset all the way down, as CSS draws it. */
+const THEME_CSS = {
+	color: "var(--interactive-accent)",
+	labelColor: "var(--text-normal)",
+	labelBackground: "var(--background-primary)",
+};
 
 const PIN_NAMES: Record<PinSize, string> = { small: "Small", medium: "Medium", large: "Large" };
 const LABEL_NAMES: Record<LabelsShown, string> = { always: "Always", pointed: "When pointed at", never: "Never" };
@@ -53,14 +61,18 @@ export function lookRows(options: LookFieldsOptions): LookRow[] {
 
 	const colorRow = (field: "color" | "labelColor", name: string, what: string): LookRow => ({
 		name,
-		desc: look[field] ? `${what} ${look[field]}.` : `${what} following ${follows(field)}.`,
+		desc: look[field] ? `${what} ${colorName(look[field])}.` : `${what} following ${follows(field, colorName)}.`,
 		render: (setting) => {
-			setting.addColorPicker((c) =>
-				c.setValue(look[field].startsWith("#") ? look[field] : "#888888").onChange((value) => {
+			addColorSwatch(setting, {
+				app: options.app,
+				title: name,
+				value: look[field],
+				unset: under?.[field] || THEME_CSS[field],
+				pick: (value) => {
 					look[field] = value;
-					changed(false);
-				})
-			);
+					changed(true);
+				},
+			});
 			setting.addExtraButton((b) =>
 				b
 					.setIcon("rotate-ccw")
@@ -136,15 +148,20 @@ export function lookRows(options: LookFieldsOptions): LookRow[] {
 				background === "none"
 					? "None: labels sit straight on the picture, with a faint halo to read by."
 					: background
-						? `Behind labels: ${background}.`
-						: `Behind labels: following ${follows("labelBackground", (v) => (v === "none" ? "none" : v))}.`,
+						? `Behind labels: ${colorName(background)}.`
+						: `Behind labels: following ${follows("labelBackground", (v) => (v === "none" ? "none" : colorName(v)))}.`,
 			render: (setting) => {
-				setting.addColorPicker((c) =>
-					c.setValue(background.startsWith("#") ? background : "#888888").onChange((value) => {
+				const underBackground = under?.labelBackground;
+				addColorSwatch(setting, {
+					app: options.app,
+					title: "Label background",
+					value: background === "none" ? "" : background,
+					unset: background === "none" || underBackground === "none" ? "transparent" : underBackground || THEME_CSS.labelBackground,
+					pick: (value) => {
 						look.labelBackground = value;
 						changed(true);
-					})
-				);
+					},
+				});
 				setting.addExtraButton((b) =>
 					b
 						.setIcon("ban")

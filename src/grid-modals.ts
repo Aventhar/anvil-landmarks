@@ -52,7 +52,7 @@ export class GridPresetModal extends Modal {
 		const fieldsEl = this.contentEl.createDiv();
 		const drawFields = (): void => {
 			fieldsEl.empty();
-			gridFields(fieldsEl, target, { offset: false, changed: (redraw) => redraw && drawFields() });
+			gridFields(fieldsEl, target, { app: this.app, offset: false, changed: (redraw) => redraw && drawFields() });
 		};
 		drawFields();
 		this.contentEl.append(problemEl);

@@ -437,12 +437,24 @@ All through the registry and published contracts, as SUITE.md requires.
     landmarks show only at some zooms; frames on picture blocks; choosing a picture's
     crop by panning and zooming it; lengths in a layout's fields shown in the vault's
     units, through `units()` below.
-- **The palette.** Colors in the look and on landmarks come from the suite's
-  palette, shared with Anvil-Layouts and kept by anvil-kit (SUITE.md, Data), picked
-  with the kit's color picker. A block writes a palette color as
+- **The palette.** Colors in the look, on landmarks and on grids come from the
+  suite's palette, shared with Anvil-Layouts and kept by anvil-kit (SUITE.md, Data),
+  picked with the kit's color picker. A block writes a palette color as
   `var(--anvil-color-<id>, <color>)`, as every Anvil plugin does, so a scene shared
-  with another vault keeps its colors. *Planned: after anvil-kit 1.4.0 and
-  Anvil-Layouts 2.3.0.*
+  with another vault keeps its colors. *Built (0.6.0):*
+  - `src/color-field.ts`: the swatch every color field uses, painted by CSS so
+    palette and theme colors show as they are, opening `ColorPickerModal` with the
+    plugin's `PaletteStore`; `colorName` says a palette color by its name.
+  - `src/palette-colors.ts` (plain code): the palette as last seen. Writing a scene,
+    its look or a note landmark's `landmark-color` brings references up to date
+    (`currentReferences`: today's name, today's value), never in a sweep.
+  - `isColor` accepts variables, `var(--name)` or `var(--name, <color>)`.
+  - A color deleted anywhere is baked into the vault's look and grid presets
+    (data.json); scenes keep their references, which draw their fallbacks. A
+    missing file (Sync not done, the folder moving) bakes nothing.
+  - Settings has the same Colors list as Anvil-Layouts (`drawPaletteRow`); it
+    redraws when a color is added, renamed or deleted, not while one is picked.
+  - Moving the Anvil folder moves the palette (`PaletteStore.moveFolder`).
 - **Contract** (`anvil-kit/src/contracts/landmarks.ts`), version 1, kept small:
   - `scenes()`: every note holding a scene
   - `landmarksOn(note)`

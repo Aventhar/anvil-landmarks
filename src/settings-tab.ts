@@ -1,4 +1,6 @@
-import { App, Plugin, PluginSettingTab, SettingDefinitionItem, SettingGroupItem } from "obsidian";
+import { App, Plugin, PluginSettingTab, Setting, SettingDefinitionItem, SettingGroupItem } from "obsidian";
+import { PaletteStore } from "./kit/palette-store";
+import { drawPaletteRow } from "./kit/ui/color-picker";
 import { SampleInstaller, SamplesModal } from "./samples-modal";
 import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { EditorMode, LandmarksData, MiddleButton, RightButton, ToolbarPlace, WheelZoom } from "./settings";
@@ -25,6 +27,8 @@ export type SettingsHost = Plugin &
 		setUseToolsFolder(on: boolean): Promise<void>;
 		exportsFolder(): string;
 		fontFamilies(): string[];
+	/** The suite's palette, shared with every Anvil plugin. */
+	palette: PaletteStore;
 	};
 
 /**
@@ -62,6 +66,53 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		if (key === "rightButton") this.plugin.data.rightButton = value as RightButton;
 		if (key === "decimals") this.plugin.data.decimals = DECIMALS[Math.max(0, DECIMAL_KEYS.indexOf(String(value)))];
 		await this.plugin.save();
+	}
+
+	/**
+	 * The suite's palette, the same list as in every Anvil plugin's settings: named
+	 * colors every color field offers. Changing one changes it everywhere.
+	 */
+	private colorsList(): SettingDefinitionItem {
+		const { palette } = this.plugin;
+		return {
+			type: "list",
+			heading: "Colors",
+			emptyState:
+				"Named colors every color field offers, at the top of its picker, in every Anvil " +
+				"plugin. Change one here and everything using it follows.",
+			addItem: palette.readOnly
+				? undefined
+				: {
+						name: "Add color",
+						action: () => {
+							void palette.add("New color", "#888888").then(() => this.update());
+						},
+					},
+			items: [
+				...(palette.readOnly
+					? [
+							{
+								name: "Saved by a newer version",
+								desc: "An Anvil plugin newer than this one saved these colors. Update Anvil-Landmarks to change them.",
+							},
+						]
+					: []),
+				...palette.colors().map((color) => ({
+					id: color.id,
+					name: color.name,
+					render: (setting: Setting) => {
+						drawPaletteRow(setting, palette, color, {
+							confirmDelete: () =>
+								setting.settingEl.win.confirm(
+									`Delete the color “${color.name}”? Everything using it, in every Anvil plugin, keeps its look: ` +
+										"the color is written in instead."
+								),
+							changed: () => this.update(),
+						});
+					},
+				})),
+			],
+		};
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
@@ -140,6 +191,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 					}),
 				],
 			},
+			this.colorsList(),
 			{
 				type: "group",
 				heading: "Measuring",

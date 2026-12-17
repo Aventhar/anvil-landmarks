@@ -15,6 +15,7 @@
  */
 
 import { BlockLandmark, LandmarkShape, Point, ZoomRange } from "./types";
+import { currentColor } from "../palette-colors";
 import { isColor, readIcon, readPoint, readPoints, readZoomRange } from "./values";
 import { iconText, num, zoomRangeText } from "./write";
 
@@ -126,7 +127,7 @@ export function noteProperties(landmark: BlockLandmark, onScene: string, basenam
 		[P.layer]: landmark.layer || undefined,
 		[P.label]: landmark.label && landmark.label !== basename ? landmark.label : undefined,
 		[P.zoom]: landmark.zoom ? zoomRangeText(landmark.zoom) : undefined,
-		[P.color]: landmark.color || undefined,
+		[P.color]: landmark.color ? currentColor(landmark.color) : undefined,
 	};
 }
 

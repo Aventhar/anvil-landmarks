@@ -207,7 +207,13 @@ export function readIcon(value: unknown): Read<LandmarkIcon> {
 	return bad("should be lucide:, glyph:, image: or emoji: and what to show, such as lucide:anchor.");
 }
 
-/** Whether text reads as a CSS color: #3a5a8a, a name such as black, or rgb(…) and hsl(…). */
+/**
+ * Whether text reads as a CSS color: #3a5a8a, a name such as black, rgb(…) and hsl(…),
+ * or a variable, such as a palette color, var(--anvil-color-ink, #2a2118), or a
+ * theme's, var(--text-muted). A variable's fallback must be a color too.
+ */
 export function isColor(text: string): boolean {
+	const variable = /^var\(\s*--[a-z0-9_-]+\s*(?:,(.*))?\)$/i.exec(text);
+	if (variable) return variable[1] === undefined || isColor(variable[1].trim());
 	return /^#[0-9a-f]{3,8}$/i.test(text) || /^[a-z]+$/i.test(text) || /^(rgb|hsl)a?\(.*\)$/i.test(text);
 }

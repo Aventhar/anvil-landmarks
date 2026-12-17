@@ -478,7 +478,7 @@ function drawLayerSettings(el: HTMLElement, layer: Layer, context: SectionContex
 				layer.opacity = value;
 			},
 		};
-		gridFields(el, target, { offset: true, changed: () => write() });
+		gridFields(el, target, { app: context.app, offset: true, changed: () => write() });
 	} else {
 		new Setting(el).setName("Opacity").addSlider((s) =>
 			s
