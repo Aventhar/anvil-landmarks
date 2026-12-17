@@ -116,10 +116,12 @@ The plan, step by step, is in [DESIGN.md](DESIGN.md).
 Five finished scenes, one for each kind of use, install from Settings → Anvil-Landmarks
 → **Sample scenes**:
 
-- **The Ashen Reach**: a campaign map with a scale, travel modes and a hidden GM layer.
+- **The Ashen Reach**: a campaign map with a scale, travel modes, a hidden GM layer, a
+  frame, overlays, and a window onto it from Port Halloway's note.
 - **Willow Cottage**: a floor plan calibrated from one wall, with a wiring layer.
 - **Kitchen Garden**: a garden plan whose plants are notes, placed by their properties.
-- **Seas of the Moon**: a photograph of the Moon to study, feature by feature.
+- **Seas of the Moon**: a photograph of the Moon to study, feature by feature, with a
+  self-test window.
 - **Checkout Review**: comments pinned to a screenshot, with the revised screen as a layer.
 
 See [examples/README.md](examples/README.md) for what each one shows.

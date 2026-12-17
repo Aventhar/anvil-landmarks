@@ -12,6 +12,14 @@ marsh and the old coast road are its landmarks, each a click away from its own n
   layer and hide with it. The **Player** and **GM** views switch between the two.
 - [[Port Halloway]] has a note of its own. The other places are block landmarks: a label
   and an icon, no note until one is needed.
+- **Frame**: an old map's border, a picture with a see-through middle, laid over the
+  map as a frame layer, under the pins.
+- **Overlays**: a compass rose (a picture of its own) and the built-in scale bar stay
+  in their corners as you zoom and pan; the scale bar picks a round length for the zoom.
+- **Look**: rust red for the pins' rings, the areas and the road, and dark labels on
+  parchment, set for this scene alone in `look:`.
+- **Views**: **Player** shows the map with its compass and scale bar, **GM** adds the
+  GM notes, and **Handout** is the bare framed map, overlays and all hidden, to share.
 
 ```anvil-landmarks
 picture: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach.svg
@@ -20,7 +28,13 @@ scale: 100 px = 5 mi
 units: mi
 travel: [On foot, Horse, Riverboat]
 height: 520
+look:
+  color: "#a33b2a"
+  label-color: "#3f3426"
+  label-background: "#f4ecd8"
 layers:
+  - name: Frame
+    frame: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach-frame.svg
   - name: GM notes
     image: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach-gm.svg
     hidden: true
@@ -55,7 +69,22 @@ landmarks:
     label: Ambush on the road
     icon: lucide:swords
     layer: GM notes
+overlays:
+  - name: Compass
+    image: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach-compass.svg
+    at: top right
+    width: 80
+  - name: Scale bar
+    scale-bar: true
+    at: bottom left
 views:
-  Player: []
-  GM: [GM notes]
+  Player:
+    layers: [Frame]
+    overlays: [Compass, Scale bar]
+  GM:
+    layers: [Frame, GM notes]
+    overlays: [Compass, Scale bar]
+  Handout:
+    layers: [Frame]
+    overlays: []
 ```

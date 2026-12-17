@@ -96,13 +96,14 @@ describe("the published samples", () => {
 		}
 	});
 
-	it("are five scenes, each read with nothing skipped", () => {
-		expect(scenes).toHaveLength(5);
-		for (const { note, fence } of scenes) {
+	it("are five scenes and three windows, each read with nothing skipped", () => {
+		const kinds = scenes.map(({ note, fence }) => {
 			const { block, problems } = readSceneBlock(fence.source);
 			expect(problems, note.path).toEqual([]);
-			expect(block?.kind, note.path).toBe("scene");
-		}
+			return block?.kind;
+		});
+		expect(kinds.filter((k) => k === "scene")).toHaveLength(5);
+		expect(kinds.filter((k) => k === "window")).toHaveLength(3);
 	});
 
 	it("record the size their pictures really are", () => {

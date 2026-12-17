@@ -67,3 +67,14 @@ landmarks:
     label: Plato
     icon: lucide:target
 ```
+
+## Test yourself
+
+A window onto the scene above, opened in study mode: `study: where` names a sea or a
+crater and you click where it is. A window like this can end a lesson in any note.
+
+```anvil-landmarks
+show: "[[Seas of the Moon]]"
+study: where
+height: 420
+```

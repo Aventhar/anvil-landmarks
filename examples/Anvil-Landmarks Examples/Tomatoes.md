@@ -12,3 +12,12 @@ Twelve cordon plants in the greenhouse. This note is a landmark on
 - Pinch out side shoots every few days.
 - Feed weekly once the first truss has set.
 - Stop the plants at the sixth truss.
+
+A window onto [[Kitchen Garden]], focused on this note's own landmark:
+
+```anvil-landmarks
+show: "[[Kitchen Garden]]"
+focus: Tomatoes
+zoom: 0.75
+height: 280
+```

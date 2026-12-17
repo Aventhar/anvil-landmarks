@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="180" viewBox="0 0 160 180">
+<circle cx="80" cy="100" r="62" fill="#f4ecd8" fill-opacity="0.85" stroke="#3f3426" stroke-width="2"/>
+<circle cx="80" cy="100" r="54" fill="none" stroke="#3f3426" stroke-width="1"/>
+<g fill="#8a6a44"><path d="M80,100 121,59 88,100 121,141Z M80,100 39,59 72,100 39,141Z" transform="rotate(0 80 100)" opacity="0.6"/></g>
+<path d="M80,46 90,100 80,154 70,100Z" fill="#f4ecd8" stroke="#3f3426" stroke-width="1.5"/>
+<path d="M26,100 80,90 134,100 80,110Z" fill="#f4ecd8" stroke="#3f3426" stroke-width="1.5"/>
+<path d="M80,46 90,100 80,100Z M80,154 70,100 80,100Z M26,100 80,90 80,100Z M134,100 80,110 80,100Z" fill="#3f3426"/>
+<path d="M80,46 90,100 70,100Z" fill="#a33b2a"/>
+<circle cx="80" cy="100" r="4" fill="#f4ecd8" stroke="#3f3426" stroke-width="1.5"/>
+<circle cx="80" cy="21" r="17" fill="#f4ecd8" fill-opacity="0.85" stroke="#3f3426" stroke-width="1.5"/>
+<text x="80" y="30" text-anchor="middle" font-family="Georgia, serif" font-size="24" font-weight="bold" fill="#3f3426">N</text>
+</svg>

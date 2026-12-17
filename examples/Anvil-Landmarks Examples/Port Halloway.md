@@ -7,4 +7,17 @@ link back.
 
 - **Harbormaster**: Edda Voss, who knows which boats go out at night and doesn't ask.
 - **The Gull and Lantern**: the inn. Rooms over the taproom, cheap and loud.
-- **Rumour**: a light burns on Lantern Rock on nights the keeper swears he's ashore.
+- **Rumor**: a light burns on Lantern Rock on nights the keeper swears he's ashore.
+
+## Where it is
+
+A **window** onto the map: the scene from [[The Ashen Reach]], shown here without
+copying it, centered on the town and ringed. Move the town on the map and this follows.
+
+```anvil-landmarks
+show: "[[The Ashen Reach]]"
+focus: Port Halloway
+zoom: 1
+view: Player
+height: 320
+```

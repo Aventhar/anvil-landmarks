@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1400" viewBox="0 0 2000 1400">
+<path fill-rule="evenodd" fill="#e9dcbc" d="M0,0H2000V1400H0Z M56,56V1344H1944V56Z"/>
+<rect x="10" y="10" width="1980" height="1380" fill="none" stroke="#5a4630" stroke-width="4"/>
+<rect x="22" y="22" width="1956" height="1356" fill="none" stroke="#5a4630" stroke-width="1.5"/>
+<rect x="44" y="44" width="1912" height="1312" fill="none" stroke="#5a4630" stroke-width="1.5"/>
+<rect x="56" y="56" width="1888" height="1288" fill="none" stroke="#3f3426" stroke-width="4"/>
+<g fill="none" stroke="#8a6a44" stroke-width="2">
+<path d="M33,100V1300 M1967,100V1300 M100,33H1900 M100,1367H1900" stroke-dasharray="40 14"/>
+</g>
+<g fill="#3f3426">
+<g id="corner"><rect x="12" y="12" width="76" height="76" fill="#e9dcbc" stroke="#3f3426" stroke-width="3"/><path d="M50,20 58,42 80,50 58,58 50,80 42,58 20,50 42,42Z"/><circle cx="50" cy="50" r="5" fill="#e9dcbc"/></g>
+<use href="#corner" transform="translate(2000,0) scale(-1,1)"/>
+<use href="#corner" transform="translate(0,1400) scale(1,-1)"/>
+<use href="#corner" transform="translate(2000,1400) scale(-1,-1)"/>
+</g>
+</svg>

@@ -81,7 +81,8 @@ describe("writeScene", () => {
 		const root = join(__dirname, "..", "examples", "Anvil-Landmarks Examples");
 		const fences = readdirSync(root)
 			.filter((name) => name.endsWith(".md"))
-			.flatMap((name) => findSceneFences(readFileSync(join(root, name), "utf8")));
+			.flatMap((name) => findSceneFences(readFileSync(join(root, name), "utf8")))
+			.filter((fence) => readSceneBlock(fence.source).block?.kind === "scene");
 		expect(fences).toHaveLength(5);
 		for (const fence of fences) expect(writeScene(scene(fence.source))).toBe(`${fence.source}\n`);
 	});
