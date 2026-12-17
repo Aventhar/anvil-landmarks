@@ -6,6 +6,7 @@
  * note changing, or its note landmarks, draws it again where it was looking.
  */
 
+import { tourNamed } from "./tour/tour";
 import { App, Component, TAbstractFile, TFile, debounce } from "obsidian";
 import { SceneWindowSpec } from "./kit/contracts/landmarks";
 import { SceneTarget } from "./editor/save";
@@ -42,6 +43,8 @@ export async function firstScene(app: App, file: TFile): Promise<{ scene: Scene;
 export interface WindowPlace {
 	viewSize: ViewSize | null;
 	align: ViewerAlign;
+	/** A tour to open on, by name, or "": a block's own, not yet in the contract. */
+	tour?: string;
 }
 
 export function drawWindow(
@@ -93,6 +96,8 @@ export function drawWindow(
 		problems.unshift(...asked.problems);
 		const focus = spec.focus ? findFocus(scene, notes, spec.focus) : null;
 		if (spec.focus && !focus) problems.push(`No landmark in the scene goes by "${spec.focus}", so the window shows the whole picture.`);
+		const tour = place?.tour ?? "";
+		if (tour && !tourNamed(scene, tour)) problems.push(`The scene has no tour called "${tour}".`);
 		const target: SceneTarget = { file, index: found.index };
 		viewer = life.addChild(
 			new SceneViewer(holder, {
@@ -102,7 +107,7 @@ export function drawWindow(
 				inTab: false,
 				notes,
 				camera,
-				start: { focus, zoom: spec.zoom ?? null, study: spec.study ?? null },
+				start: { focus, zoom: spec.zoom ?? null, study: spec.study ?? null, tour: tour || null },
 				openInTab: () => void host.openInTab(file, found.index),
 				edit: host.editScene ? () => host.editScene?.(target) : undefined,
 				sidebar: () => host.showSidebar(target),

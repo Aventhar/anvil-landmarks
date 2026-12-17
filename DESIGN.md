@@ -846,7 +846,19 @@ export. An exported file can be shared on its own: everything the scene needs is
     line or path, alternating diagonals over the whole path; the measure panel adds
     "On the grid: 4 squares · 20 ft" and travel times go by it. The top shown grid
     with a rule is the one measured on. Triangles measure straight.*
-17. **Review status, before / after, tours.**
+17. **Review status, before / after, tours.** *Tours built: `src/tour/tour.ts`
+    (finding stops, editing them; tested on its own) and `src/tour/tour-panel.ts`.
+    A block's `tours:` is a list of tours, each a name, an optional `zoom` (200% or
+    2) and stops: a landmark's name, or `stop:` with `text:` and `zoom:` of its own.
+    Stops are found as they're taken, as a window's focus is, so note landmarks
+    count; one not found is passed by and named. The viewer's route button (shown
+    when the scene has tours) opens the panel over the picture; each stop glides into
+    view (at once with reduced motion, or with the window in the background) and is
+    ringed as a focus is. Left and right arrows step, Esc ends. A window's `tour:`
+    opens on one (in the block only: not yet in the contract). The editor's tree has
+    a Tours heading; a tour's fields set its name, zoom and stops (add from the
+    scene's named landmarks, reorder, words and zoom for each). Review status and
+    before / after are still to come.*
 18. **Canvas export.**
 19. Later: reveal, terrain costs for travel, tiling for huge pictures, import from
     Canvas.

@@ -503,7 +503,8 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-mark.is-lit,
 .anvil-landmarks .lm-mark:focus-visible,
 .anvil-landmarks .lm-mark.is-selected,
-.anvil-landmarks .lm-mark.is-focus {
+.anvil-landmarks .lm-mark.is-focus,
+.anvil-landmarks .lm-mark.is-tour-stop {
 	z-index: 1;
 }
 
@@ -537,7 +538,8 @@ button.anvil-color-swatch:focus-visible {
 /* A window's focus, "you are here", is ringed as a selected landmark is. */
 .anvil-landmarks .lm-mark:focus-visible .lm-mark-pin,
 .anvil-landmarks .lm-mark.is-selected .lm-mark-pin,
-.anvil-landmarks .lm-mark.is-focus .lm-mark-pin {
+.anvil-landmarks .lm-mark.is-focus .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-tour-stop .lm-mark-pin {
 	box-shadow: 0 0 0 3px var(--background-primary), 0 0 0 5px var(--lm-mark-accent);
 }
 
@@ -603,7 +605,7 @@ button.anvil-color-swatch:focus-visible {
  * shows one in "pointed"; study mode's answers show theirs either way.
  */
 .anvil-landmarks .lm-viewer.is-labels-never .lm-mark:not(.is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
-.anvil-landmarks .lm-viewer.is-labels-pointed .lm-mark:not(:hover, :focus-visible, .is-lit, .is-open, .is-selected, .is-focus, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label {
+.anvil-landmarks .lm-viewer.is-labels-pointed .lm-mark:not(:hover, :focus-visible, .is-lit, .is-open, .is-selected, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label {
 	display: none;
 }
 
@@ -676,7 +678,8 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-shape.is-lit .lm-shape-line,
 .anvil-landmarks .lm-shape.is-open .lm-shape-line,
 .anvil-landmarks .lm-shape.is-selected .lm-shape-line,
-.anvil-landmarks .lm-shape.is-focus .lm-shape-line {
+.anvil-landmarks .lm-shape.is-focus .lm-shape-line,
+.anvil-landmarks .lm-shape.is-tour-stop .lm-shape-line {
 	stroke-width: 3;
 	fill-opacity: 0.3;
 }
@@ -684,7 +687,8 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-shape.is-path.is-lit .lm-shape-line,
 .anvil-landmarks .lm-shape.is-path.is-open .lm-shape-line,
 .anvil-landmarks .lm-shape.is-path.is-selected .lm-shape-line,
-.anvil-landmarks .lm-shape.is-path.is-focus .lm-shape-line {
+.anvil-landmarks .lm-shape.is-path.is-focus .lm-shape-line,
+.anvil-landmarks .lm-shape.is-path.is-tour-stop .lm-shape-line {
 	stroke-width: 5;
 }
 
@@ -771,6 +775,44 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-mark.is-study-revealed .lm-mark-label {
 	font-weight: var(--font-semibold);
 	box-shadow: var(--shadow-l);
+}
+
+/* The tour panel is the study panel's, with Back and Next. */
+.anvil-landmarks .lm-tour-buttons {
+	display: flex;
+	gap: var(--anvil-space-2);
+	justify-content: flex-end;
+}
+
+.anvil-landmarks .lm-tour-text {
+	white-space: pre-wrap;
+}
+
+.anvil-landmarks .lm-tour-note,
+.anvil-landmarks .lm-tour-all {
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-landmarks .lm-tour-count {
+	margin-left: auto;
+	font-size: var(--anvil-text-small);
+	opacity: 0.8;
+}
+
+/* Editing a tour: each stop's words under its row, its zoom a short field. */
+.anvil-landmarks .lm-tour-words {
+	width: 100%;
+	margin-bottom: var(--anvil-space-3);
+	resize: vertical;
+}
+
+.anvil-landmarks input.lm-tour-zoom {
+	width: 6em;
+}
+
+.anvil-landmarks .lm-tour-stop-row {
+	border-top: none;
+	padding-bottom: var(--anvil-space-1);
 }
 
 /* The study panel, over the picture at its top left. */

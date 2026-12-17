@@ -58,6 +58,7 @@ import { findPicture } from "./picture";
 import { drawLayers } from "./layers";
 import { DEFAULT_OVERLAY_WIDTH, DEFAULT_SCALE_BAR_WIDTH, placeFromBox, scaleBar } from "../overlays";
 import { StudyLook, StudyPanel } from "../study/study-panel";
+import { TourPanel } from "../tour/tour-panel";
 import { StudyMode } from "../scene/types";
 
 /** How tall a scene shows in a note unless its block says. */
@@ -251,6 +252,8 @@ export interface ViewerStart {
 	zoom: number | null;
 	/** Opens study mode, this way. */
 	study: StudyMode | null;
+	/** Opens on a tour, by name. */
+	tour?: string | null;
 }
 
 /** What the layers are drawn from, to tell when they need drawing again. */
@@ -268,6 +271,12 @@ export class SceneViewer extends Component {
 	/** How studying wants each landmark drawn, by ref key, or null when not studying. */
 	private studyLooks: Map<string, StudyLook> | null = null;
 	private studyButton: HTMLElement | null = null;
+	private tourPanel: TourPanel | null = null;
+	private tourButton: HTMLElement | null = null;
+	/** The tour's stop shown now, ringed. */
+	private tourRef: LandmarkRef | null = null;
+	/** The camera move under way, to stop when another starts or the picture is grabbed. */
+	private glideFrame: number | null = null;
 
 	/** The zoom layers and landmarks were last shown or hidden for, to do it again only when it changes. */
 	private zoomShown: number | null = null;
@@ -358,6 +367,10 @@ export class SceneViewer extends Component {
 	/** The current view, to hand to the next viewer when the scene is redrawn. */
 	currentCamera(): Camera | null {
 		return this.picture ? { ...this.camera } : null;
+	}
+
+	onunload(): void {
+		this.stopGlide();
 	}
 
 	onload(): void {
@@ -492,6 +505,12 @@ export class SceneViewer extends Component {
 				if (this.studyPanel?.open) this.studyPanel.close();
 				else this.startStudy();
 			});
+			if (this.options.scene.tours.length) {
+				this.tourButton = button("route", "Take a tour of the scene", () => {
+					if (this.tourPanel?.open) this.tourPanel.close();
+					else this.startTour();
+				});
+			}
 		}
 		if (this.options.addNote) {
 			this.addNoteButton = button("map-pin-plus", "Add a landmark note: then click where it goes", () => this.armAddNote(!this.addingNote));
@@ -521,6 +540,7 @@ export class SceneViewer extends Component {
 		// Hidden until now, so it never shows at full size before it's fitted.
 		this.stageEl.addClass("is-ready");
 		if (this.options.start?.study && !start) this.startStudy(this.options.start.study);
+		else if (this.options.start?.tour && !start) this.startTour(this.options.start.tour);
 	}
 
 	private showNotice(text: string, error: boolean): void {
@@ -528,11 +548,80 @@ export class SceneViewer extends Component {
 		this.noticeEl.toggleClass("lm-viewer-notice-error", error);
 	}
 
+	/** Opens the tour panel: on a tour by name, or the list of them. */
+	startTour(name?: string): void {
+		if (this.options.editing || !this.areaEl) return;
+		this.stopMeasuring();
+		this.closePopup();
+		if (this.studyPanel?.open) this.studyPanel.close();
+		this.tourPanel ??= new TourPanel({
+			parent: this.areaEl,
+			scene: () => this.options.scene,
+			notes: () => this.notes(),
+			visit: (ref, zoom) => this.visitStop(ref, zoom),
+			openNote: (path, newTab) => void this.options.app.workspace.openLinkText(path, this.options.sourcePath, newTab),
+		});
+		this.tourPanel.show(name);
+	}
+
+	/** Glides to a tour's stop, at its zoom, and rings it; null ends the tour. */
+	private visitStop(ref: LandmarkRef | null, zoom: number | null): void {
+		this.tourRef = ref;
+		this.tourButton?.toggleClass("is-active", this.tourPanel?.open ?? false);
+		this.markTourStop();
+		const landmark = ref ? this.landmark(ref) : null;
+		if (!landmark || !this.picture) return;
+		const at = anchorOf(landmark.shape);
+		const z = zoom ?? this.camera.zoom;
+		const view = this.view();
+		this.moved = true;
+		this.glide({ x: view.width / 2 - at.x * z, y: view.height / 2 - at.y * z, zoom: z });
+	}
+
+	private markTourStop(): void {
+		if (!this.stageEl) return;
+		this.stageEl.querySelectorAll(".is-tour-stop").forEach((el) => el.classList.remove("is-tour-stop"));
+		if (!this.tourRef) return;
+		const key = refKey(this.tourRef);
+		this.stageEl.querySelectorAll(`.lm-mark[data-key="${key}"], .lm-shape[data-key="${key}"]`).forEach((el) => el.classList.add("is-tour-stop"));
+	}
+
+	/** Moves the camera smoothly, or at once for those who'd rather less motion. */
+	private glide(target: Camera): void {
+		const win = this.rootEl.win;
+		this.stopGlide();
+		const from = { ...this.camera };
+		// No frames come while the window is in the background: then it moves at once.
+		if (win.document.hidden || win.matchMedia("(prefers-reduced-motion: reduce)").matches) return this.apply(target);
+		const started = win.performance.now();
+		const ms = 450;
+		const frame = (now: number): void => {
+			const t = Math.min(1, (now - started) / ms);
+			const e = 1 - Math.pow(1 - t, 3);
+			// The zoom eases on a log scale, so zooming in and out feel alike.
+			const zoom = from.zoom * Math.pow(target.zoom / from.zoom, e);
+			// What's at the view's middle travels in a straight line, whatever the zoom does.
+			const view = this.view();
+			const mid = (c: Camera): Point => ({ x: (view.width / 2 - c.x) / c.zoom, y: (view.height / 2 - c.y) / c.zoom });
+			const [a, b] = [mid(from), mid(target)];
+			const at = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
+			this.apply({ x: view.width / 2 - at.x * zoom, y: view.height / 2 - at.y * zoom, zoom });
+			this.glideFrame = t < 1 ? win.requestAnimationFrame(frame) : null;
+		};
+		this.glideFrame = win.requestAnimationFrame(frame);
+	}
+
+	private stopGlide(): void {
+		if (this.glideFrame !== null) this.rootEl.win.cancelAnimationFrame(this.glideFrame);
+		this.glideFrame = null;
+	}
+
 	/** Opens study mode's panel, with a way of studying chosen if one is given. */
 	startStudy(mode?: StudyMode): void {
 		if (this.options.editing || !this.areaEl) return;
 		this.stopMeasuring();
 		this.closePopup();
+		if (this.tourPanel?.open) this.tourPanel.close();
 		this.studyPanel ??= new StudyPanel({
 			parent: this.areaEl,
 			scene: () => this.options.scene,
@@ -931,6 +1020,7 @@ export class SceneViewer extends Component {
 		if (chosen && this.movable(chosen.ref)) this.drawHandles(chosen.ref, chosen.landmark.shape);
 		this.light(this.litKey);
 		this.markFocus();
+		this.markTourStop();
 		this.applyStudyLooks();
 		this.applyZoomRanges(true);
 		const popup = this.popupRef;
@@ -1680,6 +1770,8 @@ export class SceneViewer extends Component {
 		}, { passive: false });
 
 		this.registerDomEvent(viewport, "pointerdown", (event: PointerEvent) => {
+			// Grabbing the picture stops a tour's glide where it is.
+			this.stopGlide();
 			const panOnly = event.pointerType === "mouse" && event.button !== 0;
 			if (panOnly) {
 				const setting = event.button === 1 ? mouse.middleButton : event.button === 2 ? mouse.rightButton : "none";
@@ -1845,6 +1937,16 @@ export class SceneViewer extends Component {
 			if (event.key === "Escape" && this.studyPanel?.open && !this.measureKind) {
 				event.preventDefault();
 				this.studyPanel.close();
+				return;
+			}
+			// On a tour, left and right are Back and Next.
+			if ((event.key === "ArrowRight" || event.key === "ArrowLeft") && !event.ctrlKey && !event.metaKey && !event.altKey && this.tourPanel?.open) {
+				if (this.tourPanel.step(event.key === "ArrowRight" ? 1 : -1)) event.preventDefault();
+				return;
+			}
+			if (event.key === "Escape" && this.tourPanel?.open && !this.measureKind) {
+				event.preventDefault();
+				this.tourPanel.close();
 				return;
 			}
 			if (event.key === "Escape" && this.popupRef !== null) {

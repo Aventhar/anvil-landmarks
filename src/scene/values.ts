@@ -260,3 +260,11 @@ export function isColor(text: string): boolean {
 	if (variable) return variable[1] === undefined || isColor(variable[1].trim());
 	return /^#[0-9a-f]{3,8}$/i.test(text) || /^[a-z]+$/i.test(text) || /^(rgb|hsl)a?\(.*\)$/i.test(text);
 }
+
+/** A zoom, as "200%" or as a number where 1 is 100%. */
+export function readZoomLevel(value: unknown): Read<number> {
+	if (typeof value === "number") return Number.isFinite(value) && value > 0 ? ok(value) : bad("should be a zoom above 0, such as 200%.");
+	const match = typeof value === "string" ? /^\s*(\d+(?:\.\d+)?)\s*(%?)\s*$/.exec(value) : null;
+	const n = match ? Number(match[1]) / (match[2] ? 100 : 1) : NaN;
+	return n > 0 ? ok(n) : bad("should be a zoom, such as 200%.");
+}

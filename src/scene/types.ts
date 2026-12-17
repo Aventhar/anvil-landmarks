@@ -198,6 +198,25 @@ export interface Scene {
 	look: Look | null;
 	/** Small pictures and the scale bar, fixed to the view rather than the picture. */
 	overlays: Overlay[];
+	/** Landmarks to step through in order, each tour by name. */
+	tours: Tour[];
+}
+
+/** One stop on a tour: a landmark, by id, label or another name, with words to show there. */
+export interface TourStop {
+	landmark: string;
+	/** Shown with the stop, or "" for just the landmark's name. */
+	text: string;
+	/** 1 is 100%, or null for the tour's zoom. */
+	zoom: number | null;
+}
+
+/** Landmarks visited in order, with Next and Back. */
+export interface Tour {
+	name: string;
+	/** The zoom each stop is shown at, unless it says; null keeps the zoom as it is. */
+	zoom: number | null;
+	stops: TourStop[];
 }
 
 /** A corner of the view, which an overlay keeps its place from as the view changes size. */
@@ -231,6 +250,8 @@ export interface SceneWindow {
 	zoom: number | null;
 	view: string;
 	study: StudyMode | null;
+	/** A tour to open on, by name, or "". */
+	tour: string;
 	/** How big the window shows, or null for the scene's own. */
 	viewSize: ViewSize | null;
 	align: ViewerAlign;

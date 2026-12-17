@@ -20,7 +20,7 @@ means editing those paths.
 |---|---|---|
 | The Ashen Reach | Map | Points, areas and a path; a scale from the map's own scale bar; travel modes; a hidden GM layer with its own landmarks; an old map's border as a frame; a compass rose and the scale bar as overlays; a look of its own; Player, GM and Handout views that choose overlays too; a landmark linked to a note (Port Halloway), whose note has a window back onto the map |
 | Willow Cottage | Floor plan | Rooms as areas; calibrating from one wall of known length; a one-foot grid; a Wiring layer and an Electrics view |
-| Kitchen Garden | Garden | Areas for beds; note landmarks: Tomatoes (a point) and Rhubarb (an area) place themselves on the scene with `landmark-` properties; Tomatoes has a window onto the garden, focused on itself |
+| Kitchen Garden | Garden | Areas for beds; note landmarks: Tomatoes (a point) and Rhubarb (an area) place themselves on the scene with `landmark-` properties; Tomatoes has a window onto the garden, focused on itself; a tour, Garden walk, takes in six stops |
 | Seas of the Moon | Study | A photograph with features at their pixel positions; aliases that study mode accepts as right; a scale from a known size; a window that opens in study mode, to test yourself |
 | Checkout Review | Design review | Numbered comments pinned to a screenshot; the revised screen as a layer, with a view for each version |
 

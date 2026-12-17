@@ -13,7 +13,7 @@ import { viewSizeText } from "./values";
 import { currentColor } from "../palette-colors";
 import { overlayPlaceText } from "../overlays";
 import { SceneFence } from "./fences";
-import { BlockLandmark, Calibration, DEFAULT_GRID_STYLE, Grid, LandmarkIcon, Layer, Overlay, Point, Scale, Scene, Size, ZoomRange } from "./types";
+import { BlockLandmark, Calibration, DEFAULT_GRID_STYLE, Grid, LandmarkIcon, Layer, Overlay, Point, Scale, Scene, Size, Tour, ZoomRange } from "./types";
 
 const RESERVED = /^(true|false|yes|no|on|off|null|~|y|n)$/i;
 const NUMBERISH = /^[-+]?(\.\d+|\d+(\.\d*)?)([eE][-+]?\d+)?$|^0x[0-9a-f]+$|^[-+]?\.?(inf|nan)$/i;
@@ -175,6 +175,10 @@ export function writeScene(scene: Scene): string {
 			}
 		}
 	}
+	if (scene.tours.length) {
+		lines.push("tours:");
+		for (const tour of scene.tours) lines.push(...tourLines(tour));
+	}
 	return `${lines.join("\n")}\n`;
 }
 
@@ -192,4 +196,25 @@ export function replaceFence(text: string, fence: SceneFence, source: string): s
 	const marker = /^\s*(`{3,}|~{3,})/.exec(lines[fence.open])?.[1] ?? "```";
 	const closing = fence.close < lines.length ? lines.slice(fence.close) : [indent + marker];
 	return [...lines.slice(0, fence.open + 1), ...body, ...closing].join(eol);
+}
+
+/** A zoom as a tour writes it: 200%. */
+export const zoomLevelText = (zoom: number): string => `${num(zoom * 100)}%`;
+
+function tourLines(tour: Tour): string[] {
+	const lines = [`  - name: ${yamlString(tour.name)}`];
+	if (tour.zoom !== null) lines.push(`    zoom: ${zoomLevelText(tour.zoom)}`);
+	if (!tour.stops.length) return [...lines, "    stops: []"];
+	lines.push("    stops:");
+	for (const stop of tour.stops) {
+		// A stop with nothing of its own is just its landmark's name.
+		if (!stop.text && stop.zoom === null) {
+			lines.push(`      - ${yamlString(stop.landmark)}`);
+			continue;
+		}
+		lines.push(`      - stop: ${yamlString(stop.landmark)}`);
+		if (stop.text) lines.push(`        text: ${yamlString(stop.text)}`);
+		if (stop.zoom !== null) lines.push(`        zoom: ${zoomLevelText(stop.zoom)}`);
+	}
+	return lines;
 }

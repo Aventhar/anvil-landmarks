@@ -19,6 +19,8 @@ import {
 	Scene,
 	SceneWindow,
 	StudyMode,
+	Tour,
+	TourStop,
 	ViewSize,
 } from "./types";
 import {
@@ -27,6 +29,7 @@ import {
 	readCalibration,
 	readGrid,
 	readZoomRange,
+	readZoomLevel,
 	readIcon,
 	readPoint,
 	readPoints,
@@ -59,8 +62,11 @@ const SCENE_KEYS = new Set([
 	"views",
 	"look",
 	"overlays",
+	"tours",
 ]);
-const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "view-size", "align"]);
+const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "tour", "view-size", "align"]);
+const TOUR_KEYS = new Set(["name", "zoom", "stops"]);
+const STOP_KEYS = new Set(["stop", "text", "zoom"]);
 const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id", "zoom", "color"]);
 const LAYER_KEYS = new Set([
 	"name",
@@ -199,6 +205,7 @@ function readWindow(record: Record_, format: number, check: Checker): SceneWindo
 		zoom: check.number(record, "zoom"),
 		view: text(record.view),
 		study,
+		tour: text(record.tour),
 		viewSize: readViewSizeOf(record, check),
 		align: check.optional(record, "align", readAlign) ?? "center",
 	};
@@ -235,6 +242,7 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 		viewOverlays: {},
 		look: record.look === undefined || record.look === null ? null : readLook(record.look, (where, message) => check.warn(where, message)),
 		overlays: [],
+		tours: [],
 	};
 
 	scene.layers = readLayers(record.layers, check, "layers");
@@ -253,6 +261,7 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 	if (record.default !== undefined && record.default !== null) scene.defaultLayers = readLayers(record.default, check, "default");
 	scene.landmarks = readLandmarks(record.landmarks, check);
 	scene.overlays = readOverlays(record.overlays, check);
+	scene.tours = readTours(record.tours, check);
 	crossCheck(scene, check);
 	return scene;
 }
@@ -440,6 +449,42 @@ function readViews(value: unknown, check: Checker): { layers: Record<string, str
 		}
 	}
 	return { layers, overlays };
+}
+
+/**
+ * Tours: each a name, a zoom for its stops, and the stops, each a landmark's name or,
+ * in the long form, `stop:` with `text:` and `zoom:` of its own. Which landmark a stop
+ * means is worked out as the tour is taken, since note landmarks come and go.
+ */
+function readTours(value: unknown, check: Checker): Tour[] {
+	const tours: Tour[] = [];
+	listOf(value, "tours", check).forEach((item, index) => {
+		const where = `tours, item ${index + 1}`;
+		if (!isRecord(item)) {
+			check.warn(where, "should be a tour with a name and stops. It's skipped.");
+			return;
+		}
+		check.unknownKeys(item, TOUR_KEYS, where);
+		const name = text(item.name);
+		if (!name) return check.warn(where, "has no name. It's skipped.");
+		if (tours.some((t) => t.name.toLowerCase() === name.toLowerCase())) return check.warn(where, `is a second tour called ${name}. It's skipped.`);
+		const stops: TourStop[] = [];
+		listOf(item.stops, `${where}, stops`, check).forEach((stop, n) => {
+			const at = `${where}, stop ${n + 1}`;
+			if (!isRecord(stop)) {
+				const landmark = text(stop);
+				if (landmark) stops.push({ landmark, text: "", zoom: null });
+				else check.warn(at, "names no landmark. It's skipped.");
+				return;
+			}
+			check.unknownKeys(stop, STOP_KEYS, at);
+			const landmark = text(stop.stop);
+			if (!landmark) return check.warn(at, "should name its landmark, such as stop: Greenhouse. It's skipped.");
+			stops.push({ landmark, text: text(stop.text), zoom: check.optional(stop, "zoom", readZoomLevel, `${at}, zoom`) });
+		});
+		tours.push({ name, zoom: check.optional(item, "zoom", readZoomLevel, `${where}, zoom`), stops });
+	});
+	return tours;
 }
 
 /** Things right on their own but wrong together: a landmark on a layer that isn't there. */

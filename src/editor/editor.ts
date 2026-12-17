@@ -19,8 +19,8 @@ import { figures, figuresText, sceneRuler } from "../measure/measure";
 import { readSpeed, readTravelItem, timeUnitsFor, travelText, travelTimes } from "../measure/travel";
 import { pathLength } from "../view/shapes";
 import { askLength, scaleFrom } from "./calibrate";
-import { gridText, iconText, scaleText } from "../scene/write";
-import { viewSizeText, readViewSize, readIcon, readScale } from "../scene/values";
+import { gridText, iconText, scaleText, zoomLevelText } from "../scene/write";
+import { viewSizeText, readViewSize, readIcon, readScale, readZoomLevel } from "../scene/values";
 import { findPicture } from "../view/picture";
 import { CanvasTool, GridHandle, SceneViewer, SketchHost, SketchTool } from "../view/viewer";
 import { DEFAULT_STYLE, DEFAULT_TEXT, DrawStyle, Drawing, TextSpec, drawingSvg, emptyDrawing, movedShape, DrawShape, withRecentColor } from "../drawing/model";
@@ -46,7 +46,7 @@ import { drawLookRows, lookRows } from "../look-fields";
 import { PictureFileModal } from "../picture-modal";
 import { CORNERS, DEFAULT_OFFSET, DEFAULT_OVERLAY_WIDTH, DEFAULT_SCALE_BAR_WIDTH } from "../overlays";
 import { Camera } from "../view/camera";
-import { LandmarkRef, SceneNoteList } from "../view/landmarks";
+import { LandmarkRef, SceneNoteList, landmarkAt } from "../view/landmarks";
 import { NoteLandmarkIndex, NoteProblem } from "../view/note-index";
 import { writeNotes, plannedNotePath } from "./save-notes";
 import {
@@ -74,6 +74,8 @@ import {
 } from "./draft";
 import { layerLocked } from "./draft";
 import { lockedFields } from "../locked-fields";
+import { freeTourName, moveStop, newStop, renameTour, stopName, stopTarget } from "../tour/tour";
+import { findFocus } from "../window-plan";
 import { deleteView, freeViewName, inViews, renameView, saveView, setViewChoosesOverlays, setViewLayer, setViewOverlay, shownView } from "../scene/views";
 import { showView } from "../sidebar/changes";
 import { addColorSwatch, colorName } from "../color-field";
@@ -1270,6 +1272,28 @@ export class SceneEditor extends Component {
 			el.createDiv({ cls: "lm-editor-hint", text: "Named sets of layers and overlays to show, switched from the scene sidebar. Show what you want, then save it." });
 		}
 
+		const toursHead = el.createDiv({ cls: "lm-tree-heading lm-tree-heading-actions", text: "Tours" });
+		const addTour = toursHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a tour" } });
+		setIcon(addTour, "plus");
+		addTour.addEventListener("click", () => {
+			draft.tours.push({ name: freeTourName(draft), zoom: null, stops: [] });
+			state.selection = { kind: "tour", index: draft.tours.length - 1 };
+			this.changed(true, false);
+			this.renderAll();
+		});
+		draft.tours.forEach((tour, index) => {
+			const stops = tour.stops.length;
+			const r = row(el, { icon: "route", name: tour.name, label: `${stops} ${stops === 1 ? "stop" : "stops"}`, selection: { kind: "tour", index } });
+			const actions = r.createDiv({ cls: "lm-tree-actions" });
+			this.actionButton(actions, "trash-2", "Delete the tour. Its landmarks stay.", false, () => {
+				draft.tours.splice(index, 1);
+				state.selection = validSelection(draft, { kind: "scene" });
+				this.changed(true, false);
+				this.renderAll();
+			});
+		});
+		if (!draft.tours.length) el.createDiv({ cls: "lm-editor-hint", text: "Landmarks visited in order, with Back and Next." });
+
 		const groups = landmarkGroups(draft, state.notes);
 		if (groups.length) {
 			el.createDiv({ cls: "lm-tree-heading", text: "Landmarks" });
@@ -1368,6 +1392,7 @@ export class SceneEditor extends Component {
 		else if (selection.kind === "note") this.noteFields(el, selection.index);
 		else if (selection.kind === "overlay") this.overlayFields(el, selection.index);
 		else if (selection.kind === "view") this.viewFields(el, selection.name);
+		else if (selection.kind === "tour") this.tourFields(el, selection.index);
 		else this.sceneFields(el);
 	}
 
@@ -1650,6 +1675,109 @@ export class SceneEditor extends Component {
 				})
 			);
 		}
+	}
+
+	/** A tour: its name, its zoom, and its stops in order. */
+	private tourFields(el: HTMLElement, index: number): void {
+		const state = this.state as EditorState;
+		const { draft } = state;
+		const tour = draft.tours[index];
+		el.createDiv({ cls: "lm-editor-pane-title", text: "Tour" });
+		new Setting(el)
+			.setName("Name")
+			.setDesc("How the scene lists it, and the name a window's tour: gives.")
+			.addText((t) => {
+				t.setValue(tour.name);
+				t.inputEl.addEventListener("change", () => {
+					if (t.getValue().trim() === tour.name) return;
+					if (!renameTour(draft, tour, t.getValue())) {
+						new Notice("A tour needs a name no other tour has.");
+						t.setValue(tour.name);
+						return;
+					}
+					this.changed(true);
+				});
+			});
+		const zoomField = (setting: Setting, value: number | null, set: (zoom: number | null) => void, placeholder: string): void => {
+			setting.addText((t) => {
+				t.setPlaceholder(placeholder).setValue(value === null ? "" : zoomLevelText(value));
+				t.inputEl.addClass("lm-tour-zoom");
+				t.onChange((text) => {
+					const read = text.trim() ? readZoomLevel(text) : null;
+					const valid = read === null || "value" in read;
+					t.inputEl.toggleClass("lm-invalid", !valid);
+					if (!valid) return;
+					set(read && "value" in read ? read.value : null);
+					this.changed(false, false);
+				});
+			});
+		};
+		zoomField(
+			new Setting(el).setName("Zoom").setDesc("Each stop is shown at this zoom, unless it has its own. Empty keeps the zoom as it is."),
+			tour.zoom,
+			(zoom) => (tour.zoom = zoom),
+			"Keep it"
+		);
+
+		el.createDiv({ cls: "lm-editor-subheading", text: "Stops" });
+		const notes = this.canvasNotes();
+		tour.stops.forEach((stop, i) => {
+			const ref = findFocus(draft, notes, stopTarget(stop.landmark));
+			const landmark = ref ? landmarkAt(draft, notes, ref) : null;
+			const setting = new Setting(el)
+				.setName(`${i + 1}. ${landmark ? landmarkName(landmark) : stop.landmark}`)
+				.setDesc(landmark ? "" : "Not a landmark on this scene: the tour goes past it.");
+			setting.settingEl.addClass("lm-tour-stop-row");
+			zoomField(setting, stop.zoom, (zoom) => (stop.zoom = zoom), "Zoom");
+			const move = (by: -1 | 1): void => {
+				if (!moveStop(tour, i, by)) return;
+				this.changed(true);
+				this.renderSelected();
+			};
+			setting
+				.addExtraButton((b) => b.setIcon("arrow-up").setTooltip("Earlier").setDisabled(i === 0).onClick(() => move(-1)))
+				.addExtraButton((b) => b.setIcon("arrow-down").setTooltip("Later").setDisabled(i === tour.stops.length - 1).onClick(() => move(1)))
+				.addExtraButton((b) =>
+					b
+						.setIcon("trash-2")
+						.setTooltip("Take the stop out")
+						.onClick(() => {
+							tour.stops.splice(i, 1);
+							this.changed(true);
+							this.renderSelected();
+						})
+				);
+			const words = el.createEl("textarea", { cls: "lm-tour-words", attr: { rows: "2", placeholder: "Words to show at this stop", "aria-label": `Words at stop ${i + 1}` } });
+			words.value = stop.text;
+			words.addEventListener("input", () => {
+				stop.text = words.value.trim();
+				this.changed(false, false);
+			});
+		});
+		if (!tour.stops.length) el.createDiv({ cls: "lm-editor-hint", text: "No stops yet. Add landmarks in the order to visit them." });
+
+		const choices: Array<{ name: string; label: string }> = [];
+		draft.landmarks.forEach((l) => {
+			const name = stopName(l);
+			if (name) choices.push({ name, label: landmarkName(l) });
+		});
+		state.notes.forEach((n) => {
+			if (!n.removed) choices.push({ name: stopName(n.landmark, n.landmark.note), label: `${landmarkName(n.landmark)} (note)` });
+		});
+		new Setting(el)
+			.setName("Add a stop")
+			.setDesc(choices.length ? "Landmarks without a label or an id can't be stops: name them first." : "Add landmarks with labels first.")
+			.addDropdown((d) => {
+				d.addOption("", "Choose a landmark…");
+				choices.forEach((c, n) => d.addOption(String(n), c.label));
+				d.onChange((value) => {
+					const choice = choices[Number(value)];
+					if (value === "" || !choice) return;
+					tour.stops.push(newStop(choice.name));
+					this.changed(true);
+					this.renderSelected();
+				});
+			});
 	}
 
 	/** The scene's own look, over the vault's from Settings. */

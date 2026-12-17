@@ -17,7 +17,8 @@ export type Selection =
 	| { kind: "landmark"; index: number }
 	| { kind: "note"; index: number }
 	| { kind: "overlay"; index: number }
-	| { kind: "view"; name: string };
+	| { kind: "view"; name: string }
+	| { kind: "tour"; index: number };
 
 /**
  * A note landmark as the editor holds it until Save: its properties as they'll be
@@ -84,6 +85,7 @@ export function validSelection(scene: Scene, selection: Selection, notes: NoteDr
 	if (selection.kind === "note" && (!notes[selection.index] || notes[selection.index].removed)) return { kind: "scene" };
 	if (selection.kind === "overlay" && !scene.overlays[selection.index]) return { kind: "scene" };
 	if (selection.kind === "view" && !(selection.name in scene.views)) return { kind: "scene" };
+	if (selection.kind === "tour" && !scene.tours[selection.index]) return { kind: "scene" };
 	return selection;
 }
 

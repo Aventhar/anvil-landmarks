@@ -10,6 +10,9 @@ and look at `landmark-on` and `landmark-at`. That's what makes them **note landm
 They show up here like any other landmark, and Bases can list them like any other note:
 every plant in the garden, what needs feeding this week, what's been harvested.
 
+The block also has a **tour**: press the route button above the picture for a walk
+round the garden, stop by stop, with Back and Next (or the left and right arrow keys).
+
 ```anvil-landmarks
 picture: Anvil-Landmarks Examples/Attachments/scenes/kitchen-garden.svg
 size: 1600 x 1100
@@ -37,4 +40,18 @@ landmarks:
   - at: 1400, 945
     label: Compost bays
     icon: lucide:recycle
+tours:
+  - name: Garden walk
+    zoom: 150%
+    stops:
+      - stop: Greenhouse
+        text: Seedlings start here in March, and the tomatoes stay all summer.
+      - stop: Water butt
+        text: Rain off the greenhouse roof. Fill the cans here, not from the tap.
+      - stop: "[[Tomatoes]]"
+        text: A note landmark, placed by the note's own properties.
+      - Apple tree
+      - stop: Compost bays
+        text: Left bay is filling, right bay is ready to use.
+      - Shed
 ```

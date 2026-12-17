@@ -123,7 +123,8 @@ from `Aventhar/anvil-landmarks`. Built so far:
   `focus` centers on a landmark, by its id, label or another of its names, and rings
   it; `zoom` is 1 for 100% (left out, the picture fits); `view` picks one of the
   scene's views; `study: where` (or `reveal`, `what`) opens study mode, for a
-  self-test at the end of a lesson; `view-size` and `align` size and place it,
+  self-test at the end of a lesson; `tour: Garden walk` opens on one of its tours;
+  `view-size` and `align` size and place it,
   as for any scene. A window shows the
   first scene in its note.
 - **The scene sidebar** (the toolbar's sidebar button, or the command **Show scene
@@ -136,6 +137,26 @@ from `Aventhar/anvil-landmarks`. Built so far:
   time; **Where is it?** names a place for you to click; **What is it?** lights one up
   for you to type or pick its name. Study everything, one view or one layer, then see
   your score and go again on the ones you missed.
+- **Tours**: landmarks visited in order, for a walk round a garden, a building's
+  safety points or a story's journey. The toolbar's route button takes one: each stop
+  glides into view at the tour's zoom, ringed, with its words beside it; Back and Next
+  (or the left and right arrow keys) step through, and Esc ends it. Make tours in the
+  editor's **Tours** section, or in the block:
+
+  ```yaml
+  tours:
+    - name: Garden walk
+      zoom: 150%
+      stops:
+        - stop: Greenhouse
+          text: Seedlings start here in March.
+        - Apple tree
+        - "[[Tomatoes]]"
+  ```
+
+  A stop names its landmark as a window's `focus` does (its id, label or another
+  name; a note landmark by its note), and can have its own `zoom`. A stop that isn't
+  on the scene is passed by, and said.
 - **A Bases view**: in a base, add a **Landmarks scene** view to see its results as
   landmarks on a scene. The base's filters decide what shows (unwatered plants, open
   comments, places not yet visited). Its options pick the scene (left empty, the one

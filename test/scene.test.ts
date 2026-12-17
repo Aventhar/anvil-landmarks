@@ -304,6 +304,7 @@ describe("a window block", () => {
 			zoom: 2,
 			view: "Player",
 			study: null,
+			tour: "",
 			viewSize: null,
 			align: "center",
 		});
