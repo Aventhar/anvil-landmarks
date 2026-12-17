@@ -139,5 +139,11 @@ export class SceneView extends ItemView {
 				notes: index === 0 ? this.noteIndex.on(file.path).landmarks : [],
 			})
 		);
+		this.viewer.sceneIndex = index;
+	}
+
+	/** The note and scene this tab shows, for the scene sidebar to follow. */
+	shows(): SceneViewState {
+		return { ...this.state };
 	}
 }

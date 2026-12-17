@@ -13,6 +13,7 @@ import { App, ItemView, Modal, TFile, ViewStateResult, WorkspaceLeaf } from "obs
 import { EditorState, SceneEditor } from "./editor";
 import { SceneTarget } from "./save";
 import { NoteLandmarkIndex } from "../view/note-index";
+import { GridPreset } from "../grid-presets";
 
 export const EDITOR_VIEW_TYPE = "anvil-landmarks-editor";
 
@@ -22,6 +23,9 @@ export interface EditorPlugin {
 	openNote(file: TFile): void;
 	/** Which notes are landmarks on which scene. */
 	noteIndex: NoteLandmarkIndex;
+	/** Settings, for grid presets, and saving them. */
+	data: { gridPresets: GridPreset[] };
+	save(): Promise<void>;
 	/** A tab or window closed with unsaved changes: ask what to do with them. */
 	unsavedEditorClosed(state: EditorState): void;
 	/** The changes an editor tab opened to keep editing should start with, once. */

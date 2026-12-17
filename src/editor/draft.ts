@@ -97,7 +97,9 @@ export function shapeIcon(landmark: BlockLandmark): string {
 }
 
 export function layerIcon(layer: Layer): string {
-	return layer.content.kind === "image" ? "image" : layer.content.kind === "drawing" ? "pen-tool" : "folder";
+	const { content } = layer;
+	if (content.kind === "grid") return content.grid.kind === "hex" ? "hexagon" : "grid";
+	return content.kind === "image" ? "image" : content.kind === "drawing" ? "pen-tool" : "folder";
 }
 
 /**

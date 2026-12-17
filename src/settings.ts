@@ -9,6 +9,7 @@ import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { DECIMALS, Decimals } from "./measure/measure";
 import { UnitDef } from "./measure/units";
 import { TravelModeDef, defaultTravelModes } from "./measure/travel";
+import { GridPreset, readGridPreset } from "./grid-presets";
 
 /** Where the scene editor opens, as in Anvil-Layouts: over the workspace, in a window, or in a tab. */
 export type EditorMode = "modal" | "window" | "tab";
@@ -38,10 +39,12 @@ export interface LandmarksData {
 	timeUnits: UnitDef[];
 	/** Ways of travelling, for travel times. */
 	travel: TravelModeDef[];
+	/** The user's own grid presets, offered after the built-in ones. */
+	gridPresets: GridPreset[];
 }
 
 export function defaultData(): LandmarksData {
-	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes() };
+	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), gridPresets: [] };
 }
 
 /** Saved settings as this version reads them: anything missing or unknown gets its default. */
@@ -57,6 +60,7 @@ export function migrateData(saved: unknown): LandmarksData {
 	if (Array.isArray(record.units)) data.units = record.units.map(readUnitDef).filter((u): u is UnitDef => u !== null);
 	if (Array.isArray(record.timeUnits)) data.timeUnits = record.timeUnits.map(readUnitDef).filter((u): u is UnitDef => u !== null);
 	if (Array.isArray(record.travel)) data.travel = record.travel.map(readTravelMode).filter((m): m is TravelModeDef => m !== null);
+	if (Array.isArray(record.gridPresets)) data.gridPresets = record.gridPresets.map(readGridPreset).filter((p): p is GridPreset => p !== null);
 	return data;
 }
 

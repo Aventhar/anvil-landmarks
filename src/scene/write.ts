@@ -9,7 +9,7 @@
  */
 
 import { SceneFence } from "./fences";
-import { BlockLandmark, Calibration, Grid, LandmarkIcon, Layer, Point, Scale, Scene, Size } from "./types";
+import { BlockLandmark, Calibration, DEFAULT_GRID_STYLE, Grid, LandmarkIcon, Layer, Point, Scale, Scene, Size } from "./types";
 
 const RESERVED = /^(true|false|yes|no|on|off|null|~|y|n)$/i;
 const NUMBERISH = /^[-+]?(\.\d+|\d+(\.\d*)?)([eE][-+]?\d+)?$|^0x[0-9a-f]+$|^[-+]?\.?(inf|nan)$/i;
@@ -52,9 +52,12 @@ const calibration = (c: Calibration): string =>
 	yamlString(`${num(c.from.x)},${num(c.from.y)} ${num(c.to.x)},${num(c.to.y)} = ${num(c.amount)} ${c.unit}`);
 const list = (names: string[]): string => `[${names.map(flowString).join(", ")}]`;
 
-function grid(g: Grid): string {
+/** "hex 1 mi flat offset 10,5": a hex grid always says which way it points. */
+export function gridText(g: Grid): string {
+	const unit = g.unit ? ` ${g.unit}` : "";
+	const turn = g.kind === "hex" ? ` ${g.orientation}` : "";
 	const offset = g.offset.x || g.offset.y ? ` offset ${num(g.offset.x)},${num(g.offset.y)}` : "";
-	return `${g.kind} ${num(g.size)}${offset}`;
+	return `${g.kind} ${num(g.size)}${unit}${turn}${offset}`;
 }
 
 export function iconText(icon: LandmarkIcon): string {
@@ -72,7 +75,16 @@ export function iconText(icon: LandmarkIcon): string {
 
 function layerLines(layer: Layer): string[] {
 	const lines = [`  - name: ${yamlString(layer.name)}`];
-	if (layer.content.kind !== "group") lines.push(`    ${layer.content.kind}: ${yamlString(layer.content.file)}`);
+	const { content } = layer;
+	if (content.kind === "image" || content.kind === "drawing") lines.push(`    ${content.kind}: ${yamlString(content.file)}`);
+	if (content.kind === "grid") {
+		lines.push(`    grid: ${yamlString(gridText(content.grid))}`);
+		const { style } = content;
+		if (style.color) lines.push(`    color: ${yamlString(style.color)}`);
+		if (style.weight !== DEFAULT_GRID_STYLE.weight) lines.push(`    weight: ${num(style.weight)}`);
+		if (style.major) lines.push(`    major: ${num(style.major)}`);
+		if (style.labels) lines.push("    labels: true");
+	}
 	if (layer.at.x || layer.at.y) lines.push(`    at: ${point(layer.at)}`);
 	if (layer.size) lines.push(`    size: ${size(layer.size)}`);
 	if (layer.scale) lines.push(`    scale: ${scale(layer.scale)}`);
@@ -102,13 +114,17 @@ export function writeScene(scene: Scene): string {
 	if (scene.size) lines.push(`size: ${size(scene.size)}`);
 	if (scene.scale) lines.push(`scale: ${scale(scene.scale)}`);
 	if (scene.calibrated) lines.push(`calibrated: ${calibration(scene.calibrated)}`);
-	if (scene.grid) lines.push(`grid: ${grid(scene.grid)}`);
 	if (scene.units) lines.push(`units: ${yamlString(scene.units)}`);
 	if (scene.travel.length) lines.push(`travel: ${list(scene.travel)}`);
 	if (scene.height) lines.push(`height: ${num(scene.height)}`);
 	if (scene.layers.length) {
 		lines.push("layers:");
 		for (const layer of scene.layers) lines.push(...layerLines(layer));
+	}
+	if (scene.defaultLayers) {
+		lines.push("default:");
+		for (const layer of scene.defaultLayers) lines.push(...layerLines(layer));
+		if (!scene.defaultLayers.length) lines[lines.length - 1] = "default: []";
 	}
 	if (scene.landmarks.length) {
 		lines.push("landmarks:");

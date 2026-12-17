@@ -303,6 +303,60 @@ body {
 }
 
 /*
+ * Layers, between the picture and the shapes: pictures laid over it, and grids whose
+ * lines keep their width on screen at any zoom. Coordinates grow with the cells.
+ */
+.anvil-landmarks .lm-layers {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.anvil-landmarks .lm-layer {
+	position: absolute;
+	opacity: var(--lm-layer-opacity, 1);
+	pointer-events: none;
+}
+
+.anvil-landmarks .lm-layer-image {
+	left: var(--lm-layer-x, 0);
+	top: var(--lm-layer-y, 0);
+	width: var(--lm-layer-width, auto);
+	height: var(--lm-layer-height, auto);
+	max-width: none;
+}
+
+.anvil-landmarks .lm-grid {
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+	color: var(--lm-grid-color, #6e6e6e);
+}
+
+.anvil-landmarks .lm-grid-line {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: var(--lm-grid-weight, 1);
+	vector-effect: non-scaling-stroke;
+}
+
+.anvil-landmarks .lm-grid-line.is-major {
+	stroke-width: calc(var(--lm-grid-weight, 1) * 2.5);
+}
+
+.anvil-landmarks .lm-grid-labels text {
+	fill: currentColor;
+	font-family: var(--font-interface);
+	text-anchor: middle;
+	dominant-baseline: middle;
+}
+
+.anvil-landmarks .lm-grid-labels text.is-corner {
+	text-anchor: start;
+}
+
+/*
  * Landmarks: each mark sits at its picture position on the stage and is scaled back by
  * the zoom, so it's the same size on screen at any zoom. Its pin is centred on the point.
  */
@@ -566,6 +620,28 @@ body {
 .anvil-landmarks .lm-handle.is-traced {
 	--lm-handle: 9px;
 	pointer-events: none;
+}
+
+/* A grid's line-up handles: squares, so they aren't taken for a shape's corners. */
+.anvil-landmarks .lm-grid-handles {
+	z-index: 3;
+}
+
+.anvil-landmarks .lm-grid-handle {
+	--lm-handle: 14px;
+}
+
+.anvil-landmarks .lm-grid-handle::before {
+	border-radius: 3px;
+	border-color: var(--color-orange);
+}
+
+.anvil-landmarks .lm-grid-handle.is-next::before {
+	border-style: dashed;
+}
+
+.anvil-landmarks .lm-grid-handle:hover::before {
+	background-color: var(--color-orange);
 }
 
 /* The first corner, once clicking it closes the area. */
@@ -1115,6 +1191,13 @@ body {
 	color: var(--anvil-muted);
 }
 
+/* A heading with a button at its end: Layers, with Add a grid. */
+.anvil-landmarks .lm-tree-heading-actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
 .anvil-landmarks .lm-tree-group {
 	margin-bottom: var(--anvil-space-3);
 }
@@ -1229,6 +1312,115 @@ body {
 
 .anvil-landmarks .lm-editor-selected input.lm-invalid {
 	border-color: var(--anvil-error);
+}
+
+/*
+ * The scene sidebar: the scene in the active note, in sections. Rows are the editor
+ * tree's; settings sit one per row, name above control, as in the editor.
+ */
+.anvil-landmarks.lm-sidebar {
+	padding: var(--anvil-space-4);
+}
+
+.anvil-landmarks .lm-sidebar-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--anvil-space-3);
+	margin-bottom: var(--anvil-space-4);
+}
+
+.anvil-landmarks .lm-sidebar-title {
+	flex: 1 1 auto;
+	font-weight: var(--font-semibold);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.anvil-landmarks .lm-sidebar-actions {
+	display: flex;
+	gap: var(--anvil-space-1);
+}
+
+.anvil-landmarks .lm-sidebar-head .setting-item {
+	flex: 1 0 100%;
+	padding: 0;
+	border: none;
+}
+
+.anvil-landmarks .lm-sidebar-section {
+	margin-bottom: var(--anvil-space-5);
+}
+
+.anvil-landmarks .lm-sidebar-heading {
+	margin-bottom: var(--anvil-space-3);
+	font-size: var(--anvil-text-smaller);
+	font-weight: var(--font-semibold);
+	color: var(--anvil-muted);
+}
+
+.anvil-landmarks .lm-sidebar-empty {
+	font-size: var(--anvil-text-small);
+	color: var(--anvil-faint);
+}
+
+/* One setting per row, name above control, as in the editor's settings pane. */
+.anvil-landmarks.lm-sidebar .setting-item {
+	display: block;
+}
+
+.anvil-landmarks.lm-sidebar .setting-item-control {
+	justify-content: flex-start;
+	margin-top: var(--anvil-space-2);
+}
+
+.anvil-landmarks .lm-sidebar-layer-settings {
+	margin: 0 0 var(--anvil-space-4) var(--anvil-space-4);
+	padding-left: var(--anvil-space-3);
+	border-left: 2px solid var(--anvil-border);
+}
+
+.anvil-landmarks .lm-sidebar-search {
+	width: 100%;
+	margin-bottom: var(--anvil-space-3);
+}
+
+.anvil-landmarks.lm-sidebar .lm-tree-actions {
+	gap: 0;
+	opacity: 1;
+}
+
+.anvil-landmarks.lm-sidebar .lm-tree-row {
+	gap: var(--anvil-space-2);
+	padding-right: var(--anvil-space-1);
+}
+
+.anvil-landmarks.lm-sidebar .lm-tree-action {
+	padding: var(--anvil-space-1);
+}
+
+/* A narrow panel: a layer's name before its file or grid, and controls within their row. */
+.anvil-landmarks .lm-sidebar-layer .lm-tree-label {
+	display: none;
+}
+
+.anvil-landmarks .lm-sidebar-layer .lm-tree-name {
+	flex: 1 1 auto;
+	min-width: 3em;
+}
+
+.anvil-landmarks.lm-sidebar .setting-item-control input[type="text"],
+.anvil-landmarks.lm-sidebar .setting-item-control select,
+.anvil-landmarks.lm-sidebar .setting-item-control .slider {
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.anvil-landmarks.lm-sidebar .setting-item-control {
+	flex-wrap: wrap;
+	min-width: 0;
 }
 
 /* Too narrow for two columns: the four panes stack and the editor scrolls. */

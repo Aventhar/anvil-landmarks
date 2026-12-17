@@ -81,10 +81,12 @@ A code block in a note, language `anvil-landmarks`, written in YAML like an
 picture: Saltmarsh.webp
 size: 4096 x 3072
 scale: 70 px = 5 ft
-grid: square 70
 units: mi
 travel: [On foot, Horse, Riverboat]
 layers:
+  - name: Grid
+    grid: square 5 ft
+    opacity: 0.4
   - name: GM notes
     image: Saltmarsh GM.webp
     opacity: 0.6
@@ -100,8 +102,8 @@ landmarks:
     label: Old Town
     layer: GM notes
 views:
-  Player: [Patrols]
-  GM: [GM notes, Patrols]
+  Player: [Grid, Patrols]
+  GM: [Grid, GM notes, Patrols]
 ```
 ````
 
@@ -328,11 +330,30 @@ act as covers, from the first version. Sessions are session-only. Spaced repetit
   another floor or a historic overlay.
 - **Drawing layers**: lines, shapes, arrows and text, saved as an SVG file.
 - **Landmark groups**: landmarks can belong to a layer, so they hide with it.
-- **Grid layer**: the scene's grid drawn as see-through vector lines, square or hex,
-  with its cell size, line weight, colour and opacity. Made from the block's `grid:`,
-  not from a file.
+- **Grid layers**: square or hex grids drawn as vector lines over the picture, worked
+  out rather than read from a file. A scene can have several (squares for a room,
+  hexes for the region). Each has a cell size in picture pixels or in a length that
+  follows the scale (`grid: square 5 ft`, `grid: hex 6 mi pointy offset 10,5`), flat
+  or pointy hexes, a colour (mid grey until one is picked, as it must show on light
+  and dark pictures alike), a line width that stays the same on screen at any zoom,
+  heavier lines every N squares, and coordinates (A1 in squares, 0101 in hexes). A
+  scene's top-level `grid:`, as the first versions wrote it, is read as a grid layer
+  named Grid, on top and in every view.
+- **Lining a grid up** with one printed in the picture: two handles in the editor,
+  one on a cell's corner (a hex's centre), one on the next cell along. A grid in
+  pixels takes its size from them; a grid in a length sets the scene's scale instead,
+  so measurements match the printed grid.
+- **Snapping** to the top visible grid's corners and centres while placing and
+  tracing in the editor, switched on with the magnet.
+- **Grid presets**: built in (squares of 5 ft and 70 px, 1 cm graph paper, hexes of
+  1 and 6 miles and 70 px) and your own, kept in settings and shared in the same
+  export files as units and travel modes. A grid is added from a preset, and saved as
+  one from the editor.
 - **Views**: named sets of visible layers, switched from a menu. A window block can
   pick a view, so a player's note never shows the GM layer.
+- **The default view**: `default:` keeps a copy of the layers as they were set (shown
+  or hidden, opacity, grids), to go back to after trying things out. Going back keeps
+  layers added since, hidden.
 
 ## Drawing
 
@@ -602,19 +623,26 @@ export. An exported file can be shared on its own: everything the scene needs is
     onto another scene. A **frame** layer: a picture with see-through parts (an old
     map's border, a photo mount) drawn over everything, sized to the picture.
     Then, before step 11:
-    - **Grid layer**: the scene's `grid:` drawn as see-through vector lines over the
-      picture, made automatically rather than from a picture file: square or hex,
-      with its cell size, line weight, colour and opacity set in the editor, and shown
-      and hidden like any layer. Its grid rules for measuring stay in step 16.
+    - **Grid layers**: see Layers. *Built: `src/view/grid.ts` works the lines,
+      coordinates, snapping and line-up handles out; `src/view/layers.ts` draws image,
+      drawing and grid layers between the picture and the shapes; presets in
+      `src/grid-presets.ts`, their fields shared by the editor, the sidebar and the
+      preset dialog in `src/grid-fields.ts`.* Its grid rules for measuring stay in
+      step 16.
     - **The scene sidebar**: a panel in Obsidian's right sidebar that follows the
       scene in the focused note, as Outline follows its note: layers (order, show and
       hide, opacity, lock) and the view switcher, the grid, the measuring tools and
       unit, and a searchable list of landmarks that centres the scene on one and opens
-      its popup. It's for viewing, and works on mobile as a drawer, where there's no
-      editor. Built as sections in a panel, with the section contract in anvil-kit, so
+      its popup. It works on mobile as a drawer, where there's no editor. Built as
+      sections in a panel, with the section contract in anvil-kit, so
       it can become a sidebar for the whole suite later: one Anvil panel whose
       sections come from the plugins installed (a Layouts card's controls, a scene's,
-      Anvil-Tools' hidden properties), changing with the focused note.
+      Anvil-Tools' hidden properties), changing with the focused note. *Built:
+      `src/sidebar/`, opened with the "Show scene sidebar" command. Sections: View
+      (views, the default view, undo), Layers (show and hide, order, grid and opacity
+      settings, add a grid), Measure, and Landmarks. Its changes are written to the
+      note (see Open questions); the section contract stays in the plugin until a
+      second plugin needs it.*
     - **Overlays**: items fixed to the view rather than the picture, dragged into
       place: a scale bar (from the calibration), a compass rose, a legend of the
       icons and areas used. They draw on steps 7 and 10.
@@ -645,12 +673,11 @@ Steps 1–5 make a useful plugin. Steps 6–12 are what make it Landmarks.
   with matching positions, or one property per scene?
 - **Several scenes in one note**: give blocks an `id` so `[[Note#id]]` can name one?
 - **Stable ids for block landmarks**, so a link can point to one?
-- **Changes from the scene sidebar**: only for looking (hiding a layer there lasts
-  until the note is closed, like choosing a view), or written to the note? Leaning
-  towards only for looking, with **Save as view** to keep a set.
-- **The grid layer**: pointy-top or flat-top hexes (both are used: a choice)? Lining
-  it up with a grid already printed in the picture by dragging its offset and size?
-  Snapping points and corners to it while placing and tracing?
+- *Answered:* changes from the scene sidebar are written to the note, each read fresh
+  and written back as a small edit, with a default view to go back to and undo for
+  the last few. A block with parts that can't be read is left alone. Grids: flat or
+  pointy hexes are a choice; lining up with a printed grid by dragging two handles;
+  snapping is a toggle in the editor.
 - **Default grid rule**: straight-line distance, or whatever the scene's preset
   suggests?
 - **Spaced repetition for study mode**: record results on note landmarks (last right,

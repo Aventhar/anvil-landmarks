@@ -1,0 +1,576 @@
+/**
+ * The scene sidebar: a panel beside the notes for the scene in the active note (or
+ * the scene tab), to work with it while reading: its view, its layers and grids,
+ * measuring, and finding a landmark. See DESIGN.md, "The scene sidebar".
+ *
+ * Changes are written straight to the note, as small edits: the block is read fresh,
+ * changed and written back, and the last few can be undone from here. A block with
+ * parts that can't be read is left alone.
+ *
+ * Built as sections, each drawing itself from a context, so other Anvil plugins can
+ * share the shape later.
+ */
+
+import { App, ItemView, MarkdownView, Notice, Setting, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
+import { processNote } from "../kit/notes";
+import { findSceneFences } from "../scene/fences";
+import { readSceneBlock } from "../scene/read";
+import { BlockLandmark, Layer, Scene } from "../scene/types";
+import { gridText } from "../scene/write";
+import { NoteLandmarkIndex } from "../view/note-index";
+import { SCENE_VIEW_TYPE, SceneView } from "../view/scene-view";
+import { viewersOf } from "../view/viewer";
+import { LandmarkRef } from "../view/landmarks";
+import { MeasureKind } from "../measure/measure";
+import { layerIcon, landmarkName, shapeIcon } from "../editor/draft";
+import { currentText } from "../editor/save";
+import { GridPreset, freeLayerName, presetLayer } from "../grid-presets";
+import { presetMenu } from "../grid-modals";
+import { GridTarget, gridFields } from "../grid-fields";
+import { Change, changeScene, copyLayers, revertToDefault, showView, undoChange } from "./changes";
+
+export const SIDEBAR_VIEW_TYPE = "anvil-landmarks-sidebar";
+
+/** How many changes can be undone from the sidebar. */
+const UNDO_LIMIT = 20;
+
+/** What the sidebar needs from the plugin. */
+export interface SidebarPlugin {
+	app: App;
+	noteIndex: NoteLandmarkIndex;
+	data: { gridPresets: GridPreset[] };
+	/** Opens the scene editor on a scene; null on mobile. */
+	editScene: ((file: TFile, index: number) => void) | null;
+	openInTab(file: TFile, index: number): Promise<void>;
+}
+
+/** Everything a section draws from. */
+export interface SectionContext {
+	app: App;
+	file: TFile;
+	index: number;
+	scene: Scene;
+	/** The note landmarks on this scene. */
+	notes: BlockLandmark[];
+	/** Writes a change to the scene into the note, as one step to undo. */
+	change(label: string, edit: (scene: Scene) => void): Promise<void>;
+	/** The changes that can be undone, newest last. */
+	undoable: Change[];
+	undo(): Promise<void>;
+	presets: GridPreset[];
+	/** Which layers have their settings open, by name, kept across redraws. */
+	open: Set<string>;
+	/** Text typed in the landmark search, kept across redraws. */
+	search: { text: string };
+	redraw(): void;
+}
+
+/** A part of the sidebar: a heading, and what it draws under it. */
+export interface SidebarSection {
+	id: string;
+	heading: string;
+	draw(el: HTMLElement, context: SectionContext): void;
+}
+
+export class SceneSidebarView extends ItemView {
+	/** The scene followed: its note and block. */
+	private file: TFile | null = null;
+	private index = 0;
+	private scene: Scene | null = null;
+	/** The block's text when last read, to tell our own writes from other changes. */
+	private source = "";
+	private problem = "";
+	private undoable: Change[] = [];
+	private openLayers = new Set<string>();
+	private search = { text: "" };
+	private writing = Promise.resolve();
+
+	constructor(
+		leaf: WorkspaceLeaf,
+		private plugin: SidebarPlugin,
+		private sections: SidebarSection[]
+	) {
+		super(leaf);
+	}
+
+	getViewType(): string {
+		return SIDEBAR_VIEW_TYPE;
+	}
+
+	getDisplayText(): string {
+		return "Scene";
+	}
+
+	getIcon(): string {
+		return "map-pinned";
+	}
+
+	async onOpen(): Promise<void> {
+		this.contentEl.addClass("anvil-landmarks", "lm-sidebar");
+		const reread = debounce(() => void this.read(), 300, true);
+		this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => this.follow(leaf)));
+		this.registerEvent(
+			this.app.vault.on("modify", (file) => {
+				if (file === this.file) reread();
+			})
+		);
+		this.registerEvent(
+			this.app.workspace.on("editor-change", (_editor, info) => {
+				if (info.file === this.file) reread();
+			})
+		);
+		this.registerEvent(
+			this.app.vault.on("delete", (file) => {
+				if (file === this.file) this.show(null, 0);
+			})
+		);
+		this.plugin.noteIndex.onChange((scenes) => {
+			if (this.file && scenes.has(this.file.path)) this.draw();
+		}, this);
+		this.follow(this.app.workspace.getMostRecentLeaf());
+		await this.read();
+	}
+
+	/** Follows the note or scene tab made active; anything else leaves the scene shown. */
+	private follow(leaf: WorkspaceLeaf | null): void {
+		const view = leaf?.view;
+		if (view instanceof SceneView && view.getViewType() === SCENE_VIEW_TYPE) {
+			const { note, index } = view.shows();
+			const file = this.app.vault.getFileByPath(note);
+			if (file) this.show(file, index);
+		} else if (view instanceof MarkdownView && view.file) {
+			if (view.file !== this.file) this.show(view.file, 0);
+		}
+	}
+
+	private show(file: TFile | null, index: number): void {
+		if (file === this.file && index === this.index) return;
+		this.file = file;
+		this.index = index;
+		this.openLayers.clear();
+		this.search.text = "";
+		void this.read();
+	}
+
+	/** The note's text, with typing not yet saved; from the file while a tab just opened is still empty. */
+	private async noteText(file: TFile): Promise<string> {
+		const text = await currentText(this.app, file);
+		return text.trim() ? text : this.app.vault.read(file);
+	}
+
+	/** Reads the scene afresh from the note, and draws it. */
+	private async read(): Promise<void> {
+		const file = this.file;
+		this.scene = null;
+		this.problem = "";
+		if (!file) return this.draw();
+		const text = await this.noteText(file);
+		if (file !== this.file) return;
+		const fences = findSceneFences(text);
+		if (!fences.length) {
+			this.source = "";
+			return this.draw();
+		}
+		if (this.index >= fences.length) this.index = 0;
+		const fence = fences[this.index];
+		const { block, problems } = readSceneBlock(fence.source);
+		const unchanged = fence.source === this.source;
+		this.source = fence.source;
+		if (block?.kind !== "scene") this.problem = "This block shows another note's scene: open that note to work with it.";
+		else this.scene = block;
+		if (problems.length && block?.kind === "scene") this.problem = "The scene has parts that can't be read, so it can't be changed from here until they're fixed.";
+		// Our own write coming back: the panel already shows it, and redrawing would close what's open.
+		if (unchanged && this.contentEl.childElementCount) return;
+		this.draw();
+	}
+
+	private context(): SectionContext | null {
+		const { file, scene } = this;
+		if (!file || !scene) return null;
+		return {
+			app: this.app,
+			file,
+			index: this.index,
+			scene,
+			notes: this.index === 0 ? this.plugin.noteIndex.on(file.path).landmarks : [],
+			change: (label, edit) => this.change(label, edit),
+			undoable: this.undoable.filter((c) => c.path === file.path && c.index === this.index),
+			undo: () => this.undo(),
+			presets: this.plugin.data.gridPresets,
+			open: this.openLayers,
+			search: this.search,
+			redraw: () => this.draw(),
+		};
+	}
+
+	/** Writes a change into the note: one at a time, each on the block as it is then. */
+	private change(label: string, edit: (scene: Scene) => void): Promise<void> {
+		const file = this.file;
+		const index = this.index;
+		if (!file) return Promise.resolve();
+		this.writing = this.writing.then(async () => {
+			let made: Change | null = null;
+			let problem = "";
+			await processNote(this.app, file, (text) => {
+				const result = changeScene(text, index, edit);
+				if ("problem" in result) {
+					problem = result.problem;
+					return text;
+				}
+				if (result.before !== result.after) made = { label, path: file.path, index, before: result.before, after: result.after };
+				return result.text;
+			});
+			if (problem) new Notice(problem);
+			if (made) {
+				this.undoable.push(made);
+				if (this.undoable.length > UNDO_LIMIT) this.undoable.shift();
+			}
+			await this.read();
+			this.draw();
+		});
+		return this.writing;
+	}
+
+	private async undo(): Promise<void> {
+		const file = this.file;
+		const mine = this.undoable.filter((c) => c.path === file?.path && c.index === this.index);
+		const last = mine[mine.length - 1];
+		if (!file || !last) return;
+		this.undoable.splice(this.undoable.indexOf(last), 1);
+		let problem = "";
+		await processNote(this.app, file, (text) => {
+			const result = undoChange(text, last);
+			if ("problem" in result) {
+				problem = result.problem;
+				return text;
+			}
+			return result.text;
+		});
+		if (problem) new Notice(problem);
+		await this.read();
+		this.draw();
+	}
+
+	private draw(): void {
+		const el = this.contentEl;
+		const scroll = el.scrollTop;
+		el.empty();
+		const file = this.file;
+		const head = el.createDiv({ cls: "lm-sidebar-head" });
+		if (!file) {
+			head.createDiv({ cls: "lm-sidebar-empty", text: "Open a note with a scene in it." });
+			return;
+		}
+		head.createDiv({ cls: "lm-sidebar-title", text: file.basename });
+		void this.drawPicker(head, file);
+		if (this.problem) el.createDiv({ cls: "lm-viewer-notice", text: this.problem });
+		const context = this.problem ? null : this.context();
+		if (!this.scene && !this.problem) {
+			el.createDiv({ cls: "lm-sidebar-empty", text: "No scene in this note." });
+			return;
+		}
+		const actions = head.createDiv({ cls: "lm-sidebar-actions" });
+		const action = (icon: string, label: string, run: () => void): void => {
+			const b = actions.createEl("button", { cls: "clickable-icon", attr: { "aria-label": label } });
+			setIcon(b, icon);
+			b.addEventListener("click", run);
+		};
+		action("external-link", "Open in its own tab", () => void this.plugin.openInTab(file, this.index));
+		const edit = this.plugin.editScene;
+		if (edit) action("pencil", "Edit scene", () => edit(file, this.index));
+		if (!context) return;
+		for (const section of this.sections) {
+			const box = el.createDiv({ cls: `lm-sidebar-section lm-sidebar-${section.id}` });
+			box.createDiv({ cls: "lm-sidebar-heading", text: section.heading });
+			section.draw(box, context);
+		}
+		el.scrollTop = scroll;
+	}
+
+	/** When the note has more than one scene: which one. */
+	private async drawPicker(head: HTMLElement, file: TFile): Promise<void> {
+		const fences = findSceneFences(await this.noteText(file));
+		if (fences.length < 2 || file !== this.file) return;
+		const options: Record<string, string> = {};
+		fences.forEach((fence, i) => {
+			const picture = /^\s*picture:\s*(.+)$/m.exec(fence.source)?.[1]?.split("/").pop() ?? "";
+			options[`scene-${i}`] = `Scene ${i + 1}${picture ? `: ${picture}` : ""}`;
+		});
+		new Setting(head).setName("Scene").addDropdown((d) =>
+			d
+				.addOptions(options)
+				.setValue(`scene-${this.index}`)
+				.onChange((value) => {
+					const index = Number(value.replace("scene-", ""));
+					this.index = -1;
+					this.show(file, index);
+				})
+		);
+	}
+}
+
+// ------------------------------------------------------------------ sections
+
+const viewSection: SidebarSection = {
+	id: "view",
+	heading: "View",
+	draw(el, context) {
+		const { scene } = context;
+		const names = Object.keys(scene.views);
+		if (names.length) {
+			new Setting(el)
+				.setName("Show a view")
+				.setDesc("Shows the layers it names and hides the rest.")
+				.addDropdown((d) => {
+					d.addOption("", "Choose…");
+					for (const name of names) d.addOption(`view:${name}`, name);
+					d.onChange((value) => {
+						const name = value.replace(/^view:/, "");
+						if (name) void context.change(`Show ${name}`, (s) => showView(s, name));
+					});
+				});
+		}
+		new Setting(el)
+			.setName("Default view")
+			.setDesc(
+				scene.defaultLayers
+					? "The layers as they were set: shown or hidden, their opacity and grids. Go back to it after trying things out."
+					: "Keep the layers as they are now, shown or hidden, to go back to after trying things out."
+			)
+			.addButton((b) =>
+				b.setButtonText(scene.defaultLayers ? "Set again" : "Set").onClick(() => void context.change("Set the default view", (s) => (s.defaultLayers = copyLayers(s.layers))))
+			)
+			.addButton((b) =>
+				b
+					.setButtonText("Go back")
+					.setDisabled(!scene.defaultLayers)
+					.onClick(() => void context.change("Go back to the default view", revertToDefault))
+			);
+		const last = context.undoable[context.undoable.length - 1];
+		new Setting(el)
+			.setName("Undo")
+			.setDesc(last ? `Last change from here: ${last.label}.` : "Changes made from here can be undone, while Obsidian is open.")
+			.addButton((b) => b.setButtonText("Undo").setDisabled(!last).onClick(() => void context.undo()));
+	},
+};
+
+/** A layer's place in the scene, found again by name in the block as it is when written. */
+function onLayer(name: string, edit: (layer: Layer, scene: Scene) => void): (scene: Scene) => void {
+	return (scene) => {
+		const layer = scene.layers.find((l) => l.name === name);
+		if (layer) edit(layer, scene);
+	};
+}
+
+const layersSection: SidebarSection = {
+	id: "layers",
+	heading: "Layers",
+	draw(el, context) {
+		const { scene } = context;
+		if (!scene.layers.length) el.createDiv({ cls: "lm-sidebar-empty", text: "No layers yet." });
+		// Top layer first, as it's drawn over the rest.
+		[...scene.layers].reverse().forEach((layer) => {
+			const index = scene.layers.indexOf(layer);
+			const row = el.createDiv({ cls: "lm-sidebar-layer" });
+			const line = row.createDiv({ cls: "lm-tree-row" });
+			line.toggleClass("is-muted", layer.hidden);
+			setIcon(line.createSpan({ cls: "lm-tree-icon" }), layerIcon(layer));
+			const { content } = layer;
+			const what = content.kind === "group" ? "Landmarks only" : content.kind === "grid" ? gridText(content.grid) : content.file;
+			line.createSpan({ cls: "lm-tree-name", text: layer.name, attr: { "aria-label": what } });
+			line.createSpan({ cls: "lm-tree-label", text: what });
+			const actions = line.createDiv({ cls: "lm-tree-actions" });
+			const button = (icon: string, label: string, disabled: boolean, run: () => void): void => {
+				const b = actions.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": label } });
+				setIcon(b, icon);
+				b.disabled = disabled;
+				b.addEventListener("click", run);
+			};
+			button(layer.hidden ? "eye-off" : "eye", layer.hidden ? "Show the layer" : "Hide the layer", false, () =>
+				void context.change(`${layer.hidden ? "Show" : "Hide"} ${layer.name}`, onLayer(layer.name, (l) => (l.hidden = !l.hidden)))
+			);
+			button("chevron-up", "Move up, over the layer above", index === scene.layers.length - 1, () =>
+				void context.change(`Move ${layer.name}`, (s) => moveByName(s, layer.name, 1))
+			);
+			button("chevron-down", "Move down, under the layer below", index === 0, () =>
+				void context.change(`Move ${layer.name}`, (s) => moveByName(s, layer.name, -1))
+			);
+			if (content.kind !== "group") {
+				const isOpen = context.open.has(layer.name);
+				button(isOpen ? "chevron-right" : "settings-2", isOpen ? "Close its settings" : "Its settings", false, () => {
+					if (isOpen) context.open.delete(layer.name);
+					else context.open.add(layer.name);
+					context.redraw();
+				});
+				if (isOpen) drawLayerSettings(row.createDiv({ cls: "lm-sidebar-layer-settings" }), layer, context);
+			}
+		});
+		new Setting(el).setName("Add a grid").setDesc("From a preset, on top of the other layers.").addButton((b) =>
+			b.setButtonText("Add…").onClick(() =>
+				presetMenu(context.presets, b.buttonEl, (preset) => {
+					void context.change(`Add ${preset.name}`, (s) => {
+						const name = freeLayerName("Grid", s.layers);
+						s.layers.push(presetLayer(preset, name));
+						context.open.add(name);
+					});
+				})
+			)
+		);
+	},
+};
+
+/** Moves a layer one place up (over the next) or down. */
+function moveByName(scene: Scene, name: string, by: number): void {
+	const from = scene.layers.findIndex((l) => l.name === name);
+	const to = from + by;
+	if (from < 0 || to < 0 || to >= scene.layers.length) return;
+	const [layer] = scene.layers.splice(from, 1);
+	scene.layers.splice(to, 0, layer);
+}
+
+/** A layer's settings: a grid's, or a picture's opacity. Changes are written once they settle. */
+function drawLayerSettings(el: HTMLElement, layer: Layer, context: SectionContext): void {
+	const name = layer.name;
+	const write = debounce(
+		() =>
+			void context.change(`Change ${name}`, onLayer(name, (l) => {
+				l.opacity = layer.opacity;
+				if (l.content.kind === "grid" && layer.content.kind === "grid") {
+					l.content.grid = { ...layer.content.grid };
+					l.content.style = { ...layer.content.style };
+				}
+			})),
+		400,
+		true
+	);
+	const { content } = layer;
+	if (content.kind === "grid") {
+		const target: GridTarget = {
+			grid: content.grid,
+			style: content.style,
+			get opacity() {
+				return layer.opacity;
+			},
+			set opacity(value: number) {
+				layer.opacity = value;
+			},
+		};
+		gridFields(el, target, { offset: true, changed: () => write() });
+	} else {
+		new Setting(el).setName("Opacity").addSlider((s) =>
+			s
+				.setLimits(0, 1, 0.05)
+				.setValue(layer.opacity)
+				.onChange((value) => {
+					layer.opacity = value;
+					write();
+				})
+		);
+	}
+	new Setting(el).addButton((b) =>
+		b
+			.setButtonText("Remove the layer")
+			.setDestructive()
+			.onClick(() =>
+				void context.change(`Remove ${name}`, (s) => {
+					s.layers = s.layers.filter((l) => l.name !== name);
+					for (const [view, names] of Object.entries(s.views)) s.views[view] = names.filter((n) => n !== name);
+					for (const landmark of s.landmarks) if (landmark.layer === name) landmark.layer = "";
+				})
+			)
+	);
+}
+
+const MEASURES: Array<{ kind: MeasureKind; icon: string; label: string }> = [
+	{ kind: "ruler", icon: "ruler", label: "A straight line" },
+	{ kind: "path", icon: "spline", label: "A path" },
+	{ kind: "area", icon: "pentagon", label: "An area" },
+	{ kind: "radius", icon: "circle-dot", label: "A radius" },
+];
+
+const measureSection: SidebarSection = {
+	id: "measure",
+	heading: "Measure",
+	draw(el, context) {
+		const setting = new Setting(el).setDesc("Click on the scene to measure, in the note or its tab.");
+		for (const { kind, icon, label } of MEASURES) {
+			setting.addExtraButton((b) =>
+				b
+					.setIcon(icon)
+					.setTooltip(label)
+					.onClick(() => {
+						const viewers = viewersOf(context.file.path, context.index);
+						if (!viewers.length) new Notice("Show the scene first: in its note, or in its own tab.");
+						for (const viewer of viewers) viewer.startMeasuring(kind);
+					})
+			);
+		}
+		setting.addExtraButton((b) =>
+			b
+				.setIcon("x")
+				.setTooltip("Stop measuring")
+				.onClick(() => {
+					for (const viewer of viewersOf(context.file.path, context.index)) viewer.stopMeasuring();
+				})
+		);
+	},
+};
+
+const landmarksSection: SidebarSection = {
+	id: "landmarks",
+	heading: "Landmarks",
+	draw(el, context) {
+		const { scene, notes } = context;
+		const all: Array<{ ref: LandmarkRef; landmark: BlockLandmark }> = [
+			...scene.landmarks.map((landmark, index) => ({ ref: { kind: "block" as const, index }, landmark })),
+			...notes.map((landmark, index) => ({ ref: { kind: "note" as const, index }, landmark })),
+		];
+		if (!all.length) {
+			el.createDiv({ cls: "lm-sidebar-empty", text: "No landmarks yet." });
+			return;
+		}
+		const input = el.createEl("input", {
+			cls: "lm-sidebar-search",
+			attr: { type: "search", placeholder: "Find a landmark…", "aria-label": "Find a landmark", spellcheck: "false" },
+		});
+		input.value = context.search.text;
+		const list = el.createDiv({ cls: "lm-sidebar-list", attr: { role: "list" } });
+		const fill = (): void => {
+			list.empty();
+			const words = context.search.text.toLowerCase().split(/\s+/).filter(Boolean);
+			const found = all
+				.filter(({ landmark }) => {
+					const names = [landmark.label, ...landmark.aliases, landmark.layer].join(" ").toLowerCase();
+					return words.every((w) => names.includes(w));
+				})
+				.sort((a, b) => landmarkName(a.landmark).localeCompare(landmarkName(b.landmark)));
+			if (!found.length) list.createDiv({ cls: "lm-sidebar-empty", text: "None match." });
+			for (const { ref, landmark } of found) {
+				const row = list.createDiv({ cls: "lm-tree-row", attr: { role: "listitem", tabindex: "0" } });
+				setIcon(row.createSpan({ cls: "lm-tree-icon" }), ref.kind === "note" ? "file-text" : shapeIcon(landmark));
+				row.createSpan({ cls: "lm-tree-name", text: landmarkName(landmark) });
+				if (landmark.layer) row.createSpan({ cls: "lm-tree-label", text: landmark.layer });
+				const go = (): void => {
+					const viewers = viewersOf(context.file.path, context.index);
+					if (!viewers.length) new Notice("Show the scene first: in its note, or in its own tab.");
+					for (const viewer of viewers) viewer.focusLandmark(ref);
+				};
+				row.addEventListener("click", go);
+				row.addEventListener("keydown", (evt) => {
+					if (evt.key === "Enter" || evt.key === " ") {
+						evt.preventDefault();
+						go();
+					}
+				});
+			}
+		};
+		input.addEventListener("input", () => {
+			context.search.text = input.value;
+			fill();
+		});
+		fill();
+	},
+};
+
+/** The sections, in order. */
+export const SIDEBAR_SECTIONS: SidebarSection[] = [viewSection, layersSection, measureSection, landmarksSection];

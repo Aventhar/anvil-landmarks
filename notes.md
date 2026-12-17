@@ -8,4 +8,11 @@
 8. A Frame layer with the allows asn image border with alpha to be placed over the picture
 9. Additional overlay layers, possibly dragable visula elemnts (Scale bar, compass rose, legend, other?) - with show/hide capabiity.
 10. automatically create transparent vector 'Grid Layer' Configurable Square or Hex Grid, control grid size, line weight, color and opacity
-11. Obsidian Right Sidebar - controls and fields to manipulate scenes, layer order grid comtrols - Or could this be a sidebar across the anvil suite that changes based on focused document?
+11. Obsidian Right Sidebar - controls and fields to manipulate scenes, layer order grid controls - Or could this be a sidebar across the anvil suite that changes based on focused document?
+12. features hide/unhide based on zoom level.
+13. Grid options - Triangular grid, dot grid, others?
+14. free-rotate grid overlays?
+15. Comfigure mouse buton settings for scenes - Including middle button
+16. Drawing tools - Simple configurable color picker, Line weight. Straight line, free draw, snap to point to close shape, Basic Shapes - Circle, elipse square, rectange,triangles, hexagons - rotatable - Fill and stroke. Snap to grid option
+17. Configure text lables - Color, background color, font, size, use fonts imported by -Tools
+18. 

@@ -8,7 +8,8 @@ are points on the plan.
 - **Calibrated**: the front wall, end to end, is 36 feet. That one line gives the
   scale, 40 px = 1 ft, so the ruler and area tools measure in feet: will the sofa fit
   under the window, how much flooring for the bedroom.
-- **Grid**: one square per foot.
+- **Grid**: a grid layer of one-foot squares, with a heavier line every five feet.
+  Its size is in feet, so it follows the scale.
 - **Wiring** is a layer over the plan: sockets, lights and the circuits back to the
   fuse box. The **Electrics** view shows it, and **Plan** hides it again.
 
@@ -17,9 +18,12 @@ picture: Anvil-Landmarks Examples/Attachments/scenes/willow-cottage.svg
 size: 1520 x 960
 scale: 40 px = 1 ft
 calibrated: 40,40 1480,40 = 36 ft
-grid: square 40
 units: ft
 layers:
+  - name: Grid
+    grid: square 1 ft
+    major: 5
+    opacity: 0.3
   - name: Wiring
     image: Anvil-Landmarks Examples/Attachments/scenes/willow-cottage-wiring.svg
     hidden: true
@@ -47,6 +51,6 @@ landmarks:
     label: Spare keys, hook by the door
     icon: lucide:key
 views:
-  Plan: []
-  Electrics: [Wiring]
+  Plan: [Grid]
+  Electrics: [Grid, Wiring]
 ```

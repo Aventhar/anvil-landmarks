@@ -28,6 +28,8 @@ import { Problem } from "./src/scene/types";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
 import { SceneViewer, setToolbarPlace } from "./src/view/viewer";
 import { setMeasuring } from "./src/measure/current";
+import { GridPreset } from "./src/grid-presets";
+import { SIDEBAR_SECTIONS, SIDEBAR_VIEW_TYPE, SceneSidebarView } from "./src/sidebar/sidebar-view";
 import { NoteLandmarkIndex } from "./src/view/note-index";
 import { writeNotes } from "./src/editor/save-notes";
 import { sameNotes, sameScene } from "./src/editor/draft";
@@ -67,6 +69,27 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		this.noteIndex = this.addChild(new NoteLandmarkIndex(this.app));
 		this.registerView(SCENE_VIEW_TYPE, (leaf) => new SceneView(leaf, this.noteIndex, edit));
 		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
+		const presets = (): GridPreset[] => this.data.gridPresets;
+		this.registerView(
+			SIDEBAR_VIEW_TYPE,
+			(leaf) =>
+				new SceneSidebarView(
+					leaf,
+					{
+						app: this.app,
+						noteIndex: this.noteIndex,
+						// Read each time: settings changed on disk are a new object.
+						data: {
+							get gridPresets() {
+								return presets();
+							},
+						},
+						editScene: edit ?? null,
+						openInTab: (file, index) => this.openInTab(file, index),
+					},
+					SIDEBAR_SECTIONS
+				)
+		);
 		this.settingTab = new LandmarksSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
 		this.setUpTools();
@@ -90,6 +113,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				// Notes name the note a scene is in, so they're on its first scene. Which
 				// block this is is known once it's found in the note.
 				void this.blockTarget(source, el, ctx).then((target) => {
+					viewer.sceneIndex = target?.index ?? null;
 					if (target?.index !== 0) return;
 					const showNotes = (): void => viewer.showLandmarks(block, null, this.noteIndex.on(target.file.path).landmarks);
 					showNotes();
@@ -106,6 +130,11 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			if (problems.length) drawProblems(el, problems, block !== null);
 		});
 
+		this.addCommand({
+			id: "show-scene-sidebar",
+			name: "Show scene sidebar",
+			callback: () => void this.showSidebar(),
+		});
 		this.addCommand({
 			id: "open-scene-in-tab",
 			name: "Open scene in its own tab",
@@ -132,6 +161,17 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		setToolbarPlace(this.data.toolbar);
 		setMeasuring(this.data);
 		if (this.settingTab?.containerEl.isShown()) this.settingTab.update();
+	}
+
+	/** Opens the scene sidebar in the right sidebar, or brings it forward. */
+	async showSidebar(): Promise<void> {
+		const { workspace } = this.app;
+		let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(SIDEBAR_VIEW_TYPE)[0] ?? null;
+		if (!leaf) {
+			leaf = workspace.getRightLeaf(false);
+			await leaf?.setViewState({ type: SIDEBAR_VIEW_TYPE, active: true });
+		}
+		if (leaf) await workspace.revealLeaf(leaf);
 	}
 
 	async save(): Promise<void> {

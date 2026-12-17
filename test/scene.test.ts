@@ -85,9 +85,19 @@ describe("values", () => {
 	});
 
 	it("reads square and hex grids, with an offset", () => {
-		expect(value(readGrid("square 70"))).toEqual({ kind: "square", size: 70, offset: { x: 0, y: 0 } });
-		expect(value(readGrid("Hex 52.5 offset 10,5"))).toEqual({ kind: "hex", size: 52.5, offset: { x: 10, y: 5 } });
+		expect(value(readGrid("square 70"))).toEqual({ kind: "square", size: 70, unit: "", orientation: "flat", offset: { x: 0, y: 0 } });
+		expect(value(readGrid("Hex 52.5 offset 10,5"))).toEqual({ kind: "hex", size: 52.5, unit: "", orientation: "flat", offset: { x: 10, y: 5 } });
+		expect(value(readGrid("square 70 px"))).toMatchObject({ size: 70, unit: "" });
+		expect(value(readGrid("square 5 ft"))).toMatchObject({ size: 5, unit: "ft" });
+		expect(value(readGrid("hex 1 nautical mile pointy offset 3,4"))).toEqual({
+			kind: "hex",
+			size: 1,
+			unit: "nautical mile",
+			orientation: "pointy",
+			offset: { x: 3, y: 4 },
+		});
 		expect(problem(readGrid("triangle 70"))).toMatch(/square or hex/);
+		expect(problem(readGrid("hex 70 offset here"))).toMatch(/offset/);
 	});
 
 	it("reads every kind of icon", () => {
@@ -118,11 +128,15 @@ describe("a scene block", () => {
 		expect(scene.format).toBe(1);
 		expect(scene.picture).toBe("Saltmarsh.webp");
 		expect(scene.size).toEqual({ width: 4096, height: 3072 });
-		expect(scene.grid?.kind).toBe("square");
+		// The scene's grid becomes a grid layer on top.
+		expect(scene.layers[scene.layers.length - 1]).toMatchObject({ name: "Grid", content: { kind: "grid", grid: { kind: "square", size: 70 } } });
+		// It showed in every view, so every view now names it.
+		for (const names of Object.values(scene.views)) expect(names).toContain("Grid");
 		expect(scene.travel).toEqual(["On foot", "Horse", "Riverboat"]);
 		expect(scene.layers.map((l) => [l.name, l.content.kind, l.opacity, l.hidden])).toEqual([
 			["GM notes", "image", 0.6, true],
 			["Patrols", "drawing", 1, false],
+			["Grid", "grid", 1, false],
 		]);
 		expect(scene.landmarks[0]).toEqual({
 			shape: { kind: "point", at: { x: 1240, y: 860 } },
@@ -135,7 +149,7 @@ describe("a scene block", () => {
 		});
 		expect(scene.landmarks[1].shape.kind).toBe("area");
 		expect(scene.landmarks[1].layer).toBe("GM notes");
-		expect(scene.views).toEqual({ Player: ["Patrols"], GM: ["GM notes", "Patrols"] });
+		expect(scene.views).toEqual({ Player: ["Patrols", "Grid"], GM: ["GM notes", "Patrols", "Grid"] });
 	});
 
 	it("needs only a picture", () => {
@@ -192,7 +206,7 @@ landmarks:
 		const { block, problems } = readSceneBlock("picture: a.png\nscale: five feet\ngrid: square 70\nheight: -4");
 		const scene = block as Scene;
 		expect(scene.scale).toBeNull();
-		expect(scene.grid?.size).toBe(70);
+		expect(scene.layers[0].content).toMatchObject({ kind: "grid", grid: { size: 70 } });
 		expect(scene.height).toBeNull();
 		expect(problems.map((p) => p.where)).toEqual(["scale", "height"]);
 	});

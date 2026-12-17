@@ -19,10 +19,14 @@ import { figures, figuresText, sceneRuler } from "../measure/measure";
 import { readSpeed, readTravelItem, timeUnitsFor, travelText, travelTimes } from "../measure/travel";
 import { pathLength } from "../view/shapes";
 import { askLength, scaleFrom } from "./calibrate";
-import { iconText, scaleText } from "../scene/write";
+import { gridText, iconText, scaleText } from "../scene/write";
 import { readIcon, readScale } from "../scene/values";
 import { findPicture } from "../view/picture";
-import { CanvasTool, SceneViewer } from "../view/viewer";
+import { CanvasTool, GridHandle, SceneViewer } from "../view/viewer";
+import { gridPixels, lineUpHandles, snapToGrid } from "../view/grid";
+import { GridPreset, freeLayerName, presetFrom, presetLayer } from "../grid-presets";
+import { GridPresetModal, presetMenu } from "../grid-modals";
+import { GridTarget, gridFields } from "../grid-fields";
 import { Camera } from "../view/camera";
 import { LandmarkRef, SceneNoteList } from "../view/landmarks";
 import { NoteLandmarkIndex, NoteProblem } from "../view/note-index";
@@ -75,6 +79,9 @@ export interface EditorHost {
 	openNote(file: TFile): void;
 	/** Which notes are landmarks on which scene. */
 	noteIndex: NoteLandmarkIndex;
+	/** Settings, for grid presets, and saving a new one. */
+	data: { gridPresets: GridPreset[] };
+	save(): Promise<void>;
 }
 
 const TOOLS: Array<{ tool: CanvasTool; icon: string; label: string; hint: string }> = [
@@ -119,6 +126,9 @@ export class SceneEditor extends Component {
 	private tool: CanvasTool = "select";
 	private toolButtons = new Map<CanvasTool, HTMLElement>();
 	private toolHintEl!: HTMLElement;
+	/** Whether points put down on the canvas snap to the top grid. */
+	private snapping = false;
+	private snapButton: HTMLElement | null = null;
 
 	private undoButton: ButtonComponent | null = null;
 	private redoButton: ButtonComponent | null = null;
@@ -194,6 +204,16 @@ export class SceneEditor extends Component {
 			button.addEventListener("click", () => this.setTool(tool));
 			this.toolButtons.set(tool, button);
 		}
+		const snap = (this.snapButton = tools.createEl("button", {
+			cls: "lm-editor-tool lm-editor-snap clickable-icon",
+			attr: { "aria-label": "Snap to the grid: points put down land on a grid's corners and centres", "aria-pressed": "false" },
+		}));
+		setIcon(snap, "magnet");
+		snap.addEventListener("click", () => {
+			this.snapping = !this.snapping;
+			snap.toggleClass("is-active", this.snapping);
+			snap.setAttribute("aria-pressed", String(this.snapping));
+		});
 		this.toolHintEl = canvasHead.createDiv({ cls: "lm-editor-tool-hint" });
 		this.canvasEl = canvasPane.createDiv({ cls: "lm-editor-canvas" });
 		this.setTool("select");
@@ -480,6 +500,79 @@ export class SceneEditor extends Component {
 		if (!this.state) return;
 		this.viewer?.showLandmarks(this.state.draft, this.selectedLandmark(), this.canvasNotes());
 		this.viewer?.showCalibration(this.state.selection.kind === "scene" ? this.state.draft.calibrated : null);
+		this.showGridHandles();
+	}
+
+	/** The selected grid layer, if a grid layer is selected, with its cell size in picture pixels. */
+	private selectedGrid(): { target: GridTarget; pixels: number } | null {
+		const state = this.state;
+		if (state?.selection.kind !== "layer") return null;
+		const layer = state.draft.layers[state.selection.index];
+		if (layer?.content.kind !== "grid" || layer.hidden || layer.locked) return null;
+		const cell = gridPixels(layer.content.grid, state.draft, measuring().units);
+		if ("problem" in cell) return null;
+		return { target: { grid: layer.content.grid, style: layer.content.style, opacity: layer.opacity }, pixels: cell.pixels };
+	}
+
+	/** A selected grid's line-up handles on the canvas, or none. */
+	private showGridHandles(): void {
+		const selected = this.selectedGrid();
+		if (!selected) return this.viewer?.showGridHandles(null);
+		this.viewer?.showGridHandles(lineUpHandles(selected.target.grid, selected.pixels), (which, at, done) => this.gridHandleMoved(which, at, done));
+	}
+
+	/**
+	 * A line-up handle dragged. The origin moves the grid. The next cell sizes it: a grid
+	 * in pixels takes the new size; a grid in a length sets the scene's scale instead,
+	 * so measurements match the grid printed on the picture.
+	 */
+	private gridHandleMoved(which: GridHandle, at: Point, done: boolean): void {
+		const state = this.state;
+		const selected = this.selectedGrid();
+		if (!state || !selected) return;
+		const { grid } = selected.target;
+		if (which === "origin") {
+			grid.offset = at;
+		} else {
+			const down = grid.kind === "hex" && grid.orientation === "flat";
+			const pixels = Math.max(4, Math.round(Math.abs(down ? at.y - grid.offset.y : at.x - grid.offset.x) * 100) / 100);
+			if (grid.unit) {
+				state.draft.scale = { pixels, amount: grid.size, unit: grid.unit };
+				state.draft.calibrated = null;
+			} else {
+				grid.size = pixels;
+			}
+		}
+		if (done) {
+			this.changed(true);
+			this.renderSelected();
+		} else {
+			this.viewer?.refreshLayers();
+			this.showGridHandles();
+		}
+	}
+
+	/** Where a point put down lands: on the top visible grid when snapping, else where it is. */
+	private snap(at: Point): Point {
+		const draft = this.state?.draft;
+		if (!this.snapping || !draft) return at;
+		for (let i = draft.layers.length - 1; i >= 0; i--) {
+			const layer = draft.layers[i];
+			if (layer.content.kind !== "grid" || layer.hidden) continue;
+			const cell = gridPixels(layer.content.grid, draft, measuring().units);
+			if ("pixels" in cell) return snapToGrid(layer.content.grid, cell.pixels, at);
+		}
+		return at;
+	}
+
+	/** Adds a grid layer from a preset, on top, and selects it. */
+	private addGrid(preset: GridPreset): void {
+		const state = this.state;
+		if (!state) return;
+		state.draft.layers.push(presetLayer(preset, freeLayerName("Grid", state.draft.layers)));
+		state.selection = { kind: "layer", index: state.draft.layers.length - 1 };
+		this.changed(true, false);
+		this.renderAll();
 	}
 
 	private selectRef(ref: LandmarkRef | null): void {
@@ -729,13 +822,17 @@ export class SceneEditor extends Component {
 		el.createDiv({ cls: "lm-editor-pane-title", text: "Scene" });
 		row(el, { icon: "image", name: "Picture", label: draft.picture, selection: { kind: "scene" } });
 
-		if (draft.layers.length) {
-			el.createDiv({ cls: "lm-tree-heading", text: "Layers" });
+		const layersHead = el.createDiv({ cls: "lm-tree-heading lm-tree-heading-actions", text: "Layers" });
+		const addGrid = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a grid" } });
+		setIcon(addGrid, "grid");
+		addGrid.addEventListener("click", () => presetMenu(this.host.data.gridPresets, addGrid, (preset) => this.addGrid(preset)));
+		{
 			draft.layers.forEach((layer, index) => {
 				const r = row(el, {
 					icon: layerIcon(layer),
 					name: layer.name,
-					label: layer.content.kind === "group" ? "Landmarks only" : layer.content.file,
+					label:
+						layer.content.kind === "group" ? "Landmarks only" : layer.content.kind === "grid" ? gridText(layer.content.grid) : layer.content.file,
 					selection: { kind: "layer", index },
 					muted: layer.hidden,
 				});
@@ -1102,7 +1199,7 @@ export class SceneEditor extends Component {
 				});
 			});
 
-		if (layer.content.kind !== "group") {
+		if (layer.content.kind === "image" || layer.content.kind === "drawing") {
 			const content = layer.content;
 			new Setting(el)
 				.setName(content.kind === "image" ? "Picture" : "Drawing")
@@ -1118,17 +1215,63 @@ export class SceneEditor extends Component {
 				});
 		}
 
-		new Setting(el)
-			.setName("Opacity")
-			.addSlider((s) =>
-				s
-					.setLimits(0, 1, 0.05)
-					.setValue(layer.opacity)
-					.onChange((value) => {
-						layer.opacity = value;
-						this.changed(false, false);
+		const content = layer.content;
+		if (content.kind === "grid") {
+			const target: GridTarget = {
+				grid: content.grid,
+				style: content.style,
+				get opacity() {
+					return layer.opacity;
+				},
+				set opacity(value: number) {
+					layer.opacity = value;
+				},
+			};
+			gridFields(el, target, {
+				offset: true,
+				changed: (redraw) => {
+					this.changed(false, true);
+					if (redraw) this.renderSelected();
+				},
+			});
+			el.createDiv({
+				cls: "lm-editor-hint",
+				text: content.grid.unit
+					? "To match a grid printed on the picture, drag the first handle onto one of its corners, and the second to the next one along: this grid's size stays, and the scene's scale is set from it."
+					: "To match a grid printed on the picture, drag the first handle onto one of its corners, and the second to the next one along: the size follows.",
+			});
+			new Setting(el)
+				.setName("Save as a preset")
+				.setDesc("Keep this grid's cells and style, to add to other scenes.")
+				.addButton((b) =>
+					b.setButtonText("Save…").onClick(() => {
+						const start = presetFrom(layer, layer.name === "Grid" ? "" : layer.name);
+						const { data } = this.host;
+						new GridPresetModal(
+							this.app,
+							null,
+							data.gridPresets,
+							(preset) => {
+								data.gridPresets.push(preset);
+								void this.host.save().then(() => new Notice(`Saved the grid preset ${preset.name}.`));
+							},
+							start
+						).open();
 					})
-			);
+				);
+		} else {
+			new Setting(el)
+				.setName("Opacity")
+				.addSlider((s) =>
+					s
+						.setLimits(0, 1, 0.05)
+						.setValue(layer.opacity)
+						.onChange((value) => {
+							layer.opacity = value;
+							this.changed(false, false);
+						})
+				);
+		}
 		new Setting(el)
 			.setName("Hidden")
 			.setDesc("Hidden until shown, or until a view shows it.")
@@ -1327,6 +1470,7 @@ export class SceneEditor extends Component {
 					reshape: (ref, shape) => this.reshapeLandmark(ref, shape),
 					add: (shape) => this.addLandmark(shape),
 					remove: (ref) => this.deleteLandmark(ref),
+					snap: (at) => this.snap(at),
 				},
 			})
 		);

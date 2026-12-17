@@ -11,6 +11,8 @@ import { UnitModal } from "./unit-modal";
 import { TravelModeDef } from "./measure/travel";
 import { Definitions } from "./measure/exchange";
 import { ExportModal, ImportFileModal, TravelModeModal, importFile } from "./travel-modals";
+import { BUILT_IN_PRESETS, GridPreset, describePreset } from "./grid-presets";
+import { GridPresetModal } from "./grid-modals";
 
 export type SettingsHost = Plugin &
 	SampleInstaller & {
@@ -108,6 +110,25 @@ export class LandmarksSettingTab extends PluginSettingTab {
 			},
 			{
 				type: "group",
+				heading: "Grids",
+				cls: "lm-settings-card",
+				items: [
+					{
+						name: "Built-in presets",
+						desc: `${BUILT_IN_PRESETS.map((p) => p.name).join("; ")}. Add a grid to a scene from any preset, in the editor or the scene sidebar.`,
+					},
+					...this.presetItems(),
+					{
+						name: "Add a grid preset",
+						desc: "Cells, size and style kept under a name, to add to any scene. Or save a scene's grid as a preset from the editor.",
+						render: (setting) => {
+							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editPreset(null)));
+						},
+					},
+				],
+			},
+			{
+				type: "group",
 				heading: "Travel",
 				cls: "lm-settings-card",
 				items: [
@@ -130,8 +151,8 @@ export class LandmarksSettingTab extends PluginSettingTab {
 						},
 					},
 					{
-						name: "Share units and travel modes",
-						desc: `Export some or all of your units, units of time and travel modes to a file in ${this.plugin.exportsFolder()}, or import one. Importing never replaces yours without asking.`,
+						name: "Share units, travel modes and grids",
+						desc: `Export some or all of your units, units of time, travel modes and grid presets to a file in ${this.plugin.exportsFolder()}, or import one. Importing never replaces yours without asking.`,
 						render: (setting) => {
 							setting.addButton((btn) =>
 								btn.setButtonText("Export…").onClick(() => new ExportModal(this.app, this.definitions(), this.plugin.exportsFolder()).open())
@@ -140,7 +161,12 @@ export class LandmarksSettingTab extends PluginSettingTab {
 								btn.setButtonText("Import…").onClick(() =>
 									new ImportFileModal(this.app, (file) => {
 										void importFile(this.app, file, this.definitions(), async (definitions) => {
-											Object.assign(this.plugin.data, { units: definitions.units, timeUnits: definitions.timeUnits, travel: definitions.travel });
+											Object.assign(this.plugin.data, {
+												units: definitions.units,
+												timeUnits: definitions.timeUnits,
+												travel: definitions.travel,
+												gridPresets: definitions.grids,
+											});
 											await this.plugin.save();
 											this.update();
 										});
@@ -305,6 +331,37 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		}));
 	}
 
+	/** A row for each of your own grid presets, to change or remove. */
+	private presetItems(): SettingGroupItem[] {
+		return this.plugin.data.gridPresets.map((preset) => ({
+			name: preset.name,
+			desc: `${describePreset(preset)}.`,
+			render: (setting) => {
+				setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editPreset(preset)));
+				setting.addExtraButton((b) =>
+					b
+						.setIcon("trash-2")
+						.setTooltip("Remove")
+						.onClick(async () => {
+							this.plugin.data.gridPresets = this.plugin.data.gridPresets.filter((p) => p !== preset);
+							await this.plugin.save();
+							this.update();
+						})
+				);
+			},
+		}));
+	}
+
+	private editPreset(preset: GridPreset | null): void {
+		const { data } = this.plugin;
+		new GridPresetModal(this.app, preset, data.gridPresets, (changed) => {
+			const index = preset ? data.gridPresets.indexOf(preset) : -1;
+			if (index >= 0) data.gridPresets[index] = changed;
+			else data.gridPresets.push(changed);
+			void this.plugin.save().then(() => this.update());
+		}).open();
+	}
+
 	private editMode(mode: TravelModeDef | null): void {
 		const { data } = this.plugin;
 		new TravelModeModal(
@@ -322,10 +379,10 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		).open();
 	}
 
-	/** Units, units of time and travel modes, as exports and imports carry them. */
+	/** Units, units of time, travel modes and grid presets, as exports and imports carry them. */
 	private definitions(): Definitions {
-		const { units, timeUnits, travel } = this.plugin.data;
-		return { units, timeUnits, travel };
+		const { units, timeUnits, travel, gridPresets } = this.plugin.data;
+		return { units, timeUnits, travel, grids: gridPresets };
 	}
 
 	/** What the Anvil-Tools folder row says, with why it's greyed out when it is. */

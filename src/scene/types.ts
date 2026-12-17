@@ -32,12 +32,35 @@ export interface Calibration {
 
 export type GridKind = "square" | "hex";
 
+/** Which way a hex grid's hexes point: flat sides up, or a point up. */
+export type HexOrientation = "flat" | "pointy";
+
+/** "hex 1 mi pointy offset 10,5": a grid's cells. */
 export interface Grid {
 	kind: GridKind;
-	/** A cell's size in picture pixels. */
+	/** A cell's size: across a square, or across a hex from one flat side to the other. */
 	size: number;
+	/** The size's unit, so "5 ft" follows the scene's scale; "" for picture pixels. */
+	unit: string;
+	/** Which way hexes point. Squares ignore it. */
+	orientation: HexOrientation;
+	/** Where a cell's corner (a hex's centre) sits, in picture pixels, to line up with a grid in the picture. */
 	offset: Point;
 }
+
+/** How a grid layer is drawn. Its opacity is the layer's. */
+export interface GridStyle {
+	/** A CSS colour, or "" for mid grey. */
+	color: string;
+	/** Line width on screen, in pixels, the same at any zoom. */
+	weight: number;
+	/** Heavier lines every this many cells, or null for none. */
+	major: number | null;
+	/** Coordinates in each cell: A1 for squares, 0101 (column, row) for hexes. */
+	labels: boolean;
+}
+
+export const DEFAULT_GRID_STYLE: GridStyle = { color: "", weight: 1, major: null, labels: false };
 
 /**
  * What a landmark is drawn with:
@@ -73,7 +96,11 @@ export interface BlockLandmark {
 	id: string;
 }
 
-export type LayerContent = { kind: "image"; file: string } | { kind: "drawing"; file: string } | { kind: "group" };
+export type LayerContent =
+	| { kind: "image"; file: string }
+	| { kind: "drawing"; file: string }
+	| { kind: "grid"; grid: Grid; style: GridStyle }
+	| { kind: "group" };
 
 export interface Layer {
 	name: string;
@@ -101,7 +128,6 @@ export interface Scene {
 	size: Size | null;
 	scale: Scale | null;
 	calibrated: Calibration | null;
-	grid: Grid | null;
 	/** The unit measurements are shown in, or "" for the scale's own. */
 	units: string;
 	/** Travel modes offered, by name, as defined in settings. */
@@ -109,6 +135,8 @@ export interface Scene {
 	/** How tall it shows in a note, in pixels, or null for the default. */
 	height: number | null;
 	layers: Layer[];
+	/** The layers as they were when set as the default view, to go back to; null for none. */
+	defaultLayers: Layer[] | null;
 	landmarks: BlockLandmark[];
 	/** View name → the layers it shows. */
 	views: Record<string, string[]>;

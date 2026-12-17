@@ -51,6 +51,7 @@ import {
 import { drawCircle, drawFigure, drawIcon, drawMark, drawShape, placeMark, reshapeShape, shapesSvg } from "./marks";
 import { MIN_POINTS, anchorOf, bounds, midpoints, midway, pathLength, translated, withPoint, withPointAdded, withPointRemoved } from "./shapes";
 import { findPicture } from "./picture";
+import { drawLayers } from "./layers";
 
 /** How tall a scene shows in a note unless its block says. */
 export const DEFAULT_HEIGHT = 480;
@@ -59,6 +60,14 @@ export const DEFAULT_HEIGHT = 480;
 let toolbarPlace: ToolbarPlace = "over";
 /** The viewers on screen, so a change of the setting moves their toolbars at once. */
 const liveViewers = new Set<SceneViewer>();
+
+/**
+ * The viewers showing a scene, for the scene sidebar to measure on and find landmarks
+ * in: those in notes and tabs, not the editor's canvas.
+ */
+export function viewersOf(path: string, index: number): SceneViewer[] {
+	return [...liveViewers].filter((v) => v.showing(path, index));
+}
 
 /** Sets where toolbars sit, and moves the toolbars of the viewers already showing. */
 export function setToolbarPlace(place: ToolbarPlace): void {
@@ -89,7 +98,12 @@ export interface ViewerEditing {
 	add(shape: LandmarkShape): void;
 	/** Delete or Backspace on a landmark. */
 	remove(ref: LandmarkRef): void;
+	/** Where a point put down lands: on the grid, when snapping is on, or where it is. */
+	snap(at: Point): Point;
 }
+
+/** Which of a grid's line-up handles: its origin, or the next cell along. */
+export type GridHandle = "origin" | "next";
 
 /** What part of a landmark a press is on: all of it, one of its points, or the middle of a side. */
 type Part = { kind: "whole" } | { kind: "point"; index: number } | { kind: "side"; after: number };
@@ -108,6 +122,8 @@ interface Press {
 	drag: boolean;
 	/** The dragged landmark's shape as it is now. */
 	shape: LandmarkShape | null;
+	/** A grid's line-up handle being dragged, if that's what was pressed. */
+	gridHandle: GridHandle | null;
 }
 
 /**
@@ -153,7 +169,13 @@ export interface ViewerOptions {
 	notes?: SceneNoteList;
 }
 
+/** What the layers are drawn from, to tell when they need drawing again. */
+const layersKey = (scene: Scene): string => JSON.stringify([scene.layers, scene.scale]);
+
 export class SceneViewer extends Component {
+	/** Which scene block in its note this viewer shows, from 0, once that's known. */
+	sceneIndex: number | null = null;
+
 	private rootEl!: HTMLElement;
 	/** The picture's area: the viewport, and over it the popup, and the toolbar when it's over the picture. */
 	private areaEl!: HTMLElement;
@@ -164,6 +186,15 @@ export class SceneViewer extends Component {
 	private stageEl!: HTMLElement;
 	private marksEl!: HTMLElement;
 	private shapesEl!: SVGSVGElement;
+	/** Image, drawing and grid layers, between the picture and the shapes. */
+	private layersEl!: HTMLElement;
+	/** A selected grid layer's line-up handles, and who's told when they're dragged. */
+	private gridHandlesEl: HTMLElement | null = null;
+	private gridHandleMoved: ((which: GridHandle, at: Point, done: boolean) => void) | null = null;
+	/** The picture's size warning, shown under the scene with what the layers couldn't draw. */
+	private sizeWarning = "";
+	/** The layers last drawn, to draw them again only when they change. */
+	private drawnLayers = "";
 	/** What's being traced: its outline, and its points. */
 	private traceSvg!: SVGSVGElement;
 	private traceEl!: HTMLElement;
@@ -246,6 +277,7 @@ export class SceneViewer extends Component {
 			cls: "lm-picture",
 			attr: { src: this.options.app.vault.getResourcePath(file), alt: "", draggable: "false" },
 		});
+		this.layersEl = this.stageEl.createDiv({ cls: "lm-layers" });
 		this.shapesEl = shapesSvg(this.stageEl);
 		this.marksEl = this.stageEl.createDiv({ cls: "lm-marks" });
 		this.traceSvg = shapesSvg(this.stageEl);
@@ -305,11 +337,9 @@ export class SceneViewer extends Component {
 		this.stageEl.setCssProps({ "--lm-picture-width": `${this.picture.width}px`, "--lm-picture-height": `${this.picture.height}px` });
 		const recorded = this.options.scene.size;
 		if (recorded && (recorded.width !== this.picture.width || recorded.height !== this.picture.height)) {
-			this.showNotice(
-				`The picture is ${this.picture.width} x ${this.picture.height}, but the scene was made for ${recorded.width} x ${recorded.height}, so its landmarks may sit in the wrong places.`,
-				false
-			);
+			this.sizeWarning = `The picture is ${this.picture.width} x ${this.picture.height}, but the scene was made for ${recorded.width} x ${recorded.height}, so its landmarks may sit in the wrong places.`;
 		}
+		this.drawLayers();
 		const start = this.options.camera;
 		if (start) {
 			this.moved = true;
@@ -326,12 +356,77 @@ export class SceneViewer extends Component {
 		this.noticeEl.toggleClass("lm-viewer-notice-error", error);
 	}
 
+	/** Whether this viewer shows that scene, outside the editor. */
+	showing(path: string, index: number): boolean {
+		return !this.options.editing && this.options.sourcePath === path && this.sceneIndex === index && this.rootEl?.isConnected === true;
+	}
+
+	/**
+	 * Brings a landmark into view: centred, at the zoom shown, with the viewer scrolled
+	 * into sight in its note and the landmark's popup open.
+	 */
+	focusLandmark(ref: LandmarkRef): void {
+		const landmark = this.landmark(ref);
+		if (!landmark || !this.picture) return;
+		const at = anchorOf(landmark.shape);
+		const view = this.view();
+		const { zoom } = this.camera;
+		this.moved = true;
+		this.apply({ x: view.width / 2 - at.x * zoom, y: view.height / 2 - at.y * zoom, zoom });
+		this.rootEl.scrollIntoView({ block: "nearest" });
+		this.openPopup(ref);
+	}
+
+	/** Draws the layers again now, as while a grid is being lined up. */
+	refreshLayers(): void {
+		this.drawLayers();
+	}
+
+	/**
+	 * Shows a grid's two line-up handles, or none: dragging one says where it was let
+	 * go, and where it is on the way. See grid.ts, lineUpHandles.
+	 */
+	showGridHandles(handles: { origin: Point; next: Point } | null, moved: ((which: GridHandle, at: Point, done: boolean) => void) | null = null): void {
+		if (!this.stageEl) return;
+		this.gridHandleMoved = moved;
+		if (!handles) {
+			this.gridHandlesEl?.remove();
+			this.gridHandlesEl = null;
+			return;
+		}
+		this.gridHandlesEl ??= this.stageEl.createDiv({ cls: "lm-marks lm-grid-handles" });
+		for (const which of ["origin", "next"] as const) {
+			let el = this.gridHandlesEl.querySelector<HTMLElement>(`[data-grid-handle="${which}"]`);
+			if (!el) {
+				el = this.gridHandlesEl.createDiv({
+					cls: `lm-handle lm-grid-handle is-${which}`,
+					attr: {
+						"data-grid-handle": which,
+						"aria-label": which === "origin" ? "Drag to line the grid up" : "Drag to the next cell to size the grid",
+					},
+				});
+			}
+			placeMark(el, handles[which]);
+		}
+	}
+
+	/** Draws the layers again, and says what couldn't be drawn. */
+	private drawLayers(): void {
+		if (!this.picture || !this.layersEl) return;
+		const { scene, app, sourcePath } = this.options;
+		this.drawnLayers = layersKey(scene);
+		const problems = drawLayers(this.layersEl, scene, this.picture, app, sourcePath, measuring().units);
+		const notes = [this.sizeWarning, ...problems].filter((n) => n);
+		this.showNotice(notes.join(" "), false);
+	}
+
 	/** Draws the scene's landmarks again: after an edit, or with another selected. */
 	showLandmarks(scene: Scene, selected: LandmarkRef | null = null, notes?: SceneNoteList): void {
 		this.options.scene = scene;
 		this.options.selected = selected;
 		if (notes) this.options.notes = notes;
 		if (!this.marksEl) return;
+		if (layersKey(scene) !== this.drawnLayers) this.drawLayers();
 		// A drag under way is the editor's to finish: drawing now would drop the mark from under it.
 		if (this.press?.drag && this.press.moved) return;
 		this.drawMarks();
@@ -408,6 +503,7 @@ export class SceneViewer extends Component {
 	/** Units or decimals changed in settings: figures are written again. */
 	private measuringChanged(): void {
 		this.drawTracing();
+		this.drawLayers();
 		const popup = this.popupRef;
 		if (popup && !this.options.editing) {
 			this.closePopup();
@@ -648,12 +744,18 @@ export class SceneViewer extends Component {
 				const at = toPicture(this.camera, point);
 				if (at.x < 0 || at.y < 0 || at.x > this.picture.width || at.y > this.picture.height) return;
 				this.addedAt = Date.now();
-				editing.add({ kind: "point", at: onPicture(at, this.picture) });
+				editing.add({ kind: "point", at: this.snapped(onPicture(at, this.picture)) });
 			} else editing.select(null);
 			return;
 		}
 		if (ref && !sameRef(ref, this.popupRef)) this.openPopup(ref);
 		else this.closePopup();
+	}
+
+	/** A point on the grid, when the editor snaps to it; kept on the picture. */
+	private snapped(at: Point): Point {
+		const editing = this.options.editing;
+		return editing ? onPicture(editing.snap(at), this.picture) : at;
 	}
 
 	/** Whether the editor lets this landmark be dragged: not on a locked layer. */
@@ -680,7 +782,7 @@ export class SceneViewer extends Component {
 	private dragged(press: Press, point: Point): LandmarkShape | null {
 		const shape = press.ref ? this.landmark(press.ref)?.shape : null;
 		if (!shape) return null;
-		const at = onPicture(toPicture(this.camera, point), this.picture);
+		const at = this.snapped(onPicture(toPicture(this.camera, point), this.picture));
 		const { part } = press;
 		if (part.kind === "point") return withPoint(shape, part.index, at);
 		if (part.kind === "side") return withPointAdded(shape, part.after, at);
@@ -698,7 +800,7 @@ export class SceneViewer extends Component {
 		if (!this.picture) return;
 		const at = toPicture(this.camera, point);
 		if (at.x < 0 || at.y < 0 || at.x > this.picture.width || at.y > this.picture.height) return;
-		const here = onPicture(at, this.picture);
+		const here = this.snapped(onPicture(at, this.picture));
 		if (this.tracing && (this.tracing.kind !== kind || this.tracing.purpose !== purpose)) this.tracing = null;
 		if (!this.tracing && purpose === "measure") this.measured = null;
 		const tracing = (this.tracing ??= { kind, purpose, points: [], pointer: null });
@@ -960,11 +1062,14 @@ export class SceneViewer extends Component {
 			if (event.button !== 0 && event.pointerType === "mouse") return;
 			const start = this.local(event);
 			this.pointers.set(event.pointerId, start);
-			const ref = this.refOf(event);
+			const gridHandle = this.gridHandleMoved
+				? (((event.target as Element | null)?.closest?.(".lm-grid-handle")?.getAttribute("data-grid-handle") as GridHandle | null) ?? null)
+				: null;
+			const ref = gridHandle ? null : this.refOf(event);
 			const part = this.partOf(event);
 			this.press =
 				this.pointers.size === 1
-					? { id: event.pointerId, start, ref, part, alt: event.altKey, moved: false, drag: this.drags(ref, part), shape: null }
+					? { id: event.pointerId, start, ref, part, alt: event.altKey, moved: false, drag: gridHandle !== null || this.drags(ref, part), shape: null, gridHandle }
 					: null;
 			// Keeps the drag when the pointer leaves the scene. A pointer that can't be
 			// captured still drags while it's over it.
@@ -994,6 +1099,10 @@ export class SceneViewer extends Component {
 				previous = press.start;
 			}
 			this.pointers.set(event.pointerId, point);
+			if (press?.gridHandle && this.pointers.size === 1) {
+				this.gridHandleMoved?.(press.gridHandle, onPicture(toPicture(this.camera, point), this.picture), false);
+				return;
+			}
 			if (press?.drag && press.ref && this.pointers.size === 1) {
 				press.shape = this.dragged(press, point);
 				if (press.shape) this.showShape(press.ref, press.shape);
@@ -1018,7 +1127,9 @@ export class SceneViewer extends Component {
 			const press = this.press?.id === event.pointerId ? this.press : null;
 			if (press) {
 				this.press = null;
-				if (event.type === "pointerup") {
+				if (press.gridHandle) {
+					if (press.moved) this.gridHandleMoved?.(press.gridHandle, onPicture(toPicture(this.camera, this.local(event)), this.picture), true);
+				} else if (event.type === "pointerup") {
 					if (press.drag && press.moved && press.shape && press.ref) this.options.editing?.reshape(press.ref, press.shape);
 					else if (!press.moved && press.alt && press.part.kind === "point" && press.ref) this.removePoint(press.ref, press.part.index);
 					else if (!press.moved) this.clicked(press.ref, this.local(event));

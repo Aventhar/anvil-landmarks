@@ -45,10 +45,21 @@ from `Aventhar/anvil-landmarks`. Built so far:
   of time (a watch of 4 h). A scene picks its modes, and measured lines and paths say
   how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units and modes with
   Export and Import in Settings.
+- **Layers**: pictures and drawings laid over the picture, and **grids**, square or
+  hex (flat or pointy), as many as a scene needs. A grid's size is in pixels or in a
+  length that follows the scale (`5 ft`, `6 mi`), with its colour, line width,
+  heavier lines every few squares, and coordinates (A1, or 0101 for hexes). In the
+  editor, drag two handles to line a grid up with one printed in the picture, and
+  turn on the magnet to snap points to it. Grids come from presets: six built in, and
+  your own in Settings, shared with Export and Import.
+- **The scene sidebar** (command: **Show scene sidebar**): the scene in the note
+  you're reading, beside it. Switch views, show and hide layers, change a grid, set a
+  **default view** to go back to, start measuring, and find a landmark by name to
+  centre the scene on it. Changes go straight into the note, and the last few can be
+  undone from the sidebar.
 - **Sample scenes**, from Settings.
 
-Not yet: layers aren't shown over the picture. The plan, step by step, is in
-[DESIGN.md](DESIGN.md).
+The plan, step by step, is in [DESIGN.md](DESIGN.md).
 
 ## Samples
 

@@ -1,0 +1,180 @@
+/**
+ * A grid's settings as fields: its cells, size, which way hexes point, where it's lined
+ * up, and how it's drawn. Shared by the scene editor, the scene sidebar and the grid
+ * preset dialog, so a grid is set up the same way wherever it is.
+ */
+
+import { Notice, Setting } from "obsidian";
+import { Grid, GridStyle } from "./scene/types";
+import { readGrid, readPoint } from "./scene/values";
+import { num } from "./scene/write";
+
+/** What the fields change, in place. */
+export interface GridTarget {
+	grid: Grid;
+	style: GridStyle;
+	opacity: number;
+}
+
+export interface GridFieldOptions {
+	/** Show where it's lined up: layers have an offset, presets don't. */
+	offset: boolean;
+	/** Called after each change; `redraw` when the fields themselves need drawing again. */
+	changed: (redraw: boolean) => void;
+}
+
+/** "5 ft", "70": a grid's size as the size field shows it. */
+export function sizeText(grid: Grid): string {
+	return `${num(grid.size)}${grid.unit ? ` ${grid.unit}` : ""}`;
+}
+
+export function gridFields(el: HTMLElement, target: GridTarget, options: GridFieldOptions): void {
+	const { grid, style } = target;
+	const { changed } = options;
+
+	new Setting(el)
+		.setName("Cells")
+		.addDropdown((d) =>
+			d
+				.addOptions({ square: "Squares", hex: "Hexes" })
+				.setValue(grid.kind)
+				.onChange((value) => {
+					grid.kind = value as Grid["kind"];
+					changed(true);
+				})
+		);
+
+	new Setting(el)
+		.setName("Size")
+		.setDesc(
+			grid.kind === "square"
+				? "Across a square: 70 for picture pixels, or a length such as 5 ft, measured by the scene's scale."
+				: "Across a hex, from one flat side to the other: 70 for picture pixels, or a length such as 6 mi, measured by the scene's scale."
+		)
+		.addText((t) => {
+			t.setValue(sizeText(grid)).setPlaceholder("5 ft");
+			t.inputEl.addEventListener("change", () => {
+				const read = readGrid(`${grid.kind} ${t.getValue().trim()}`);
+				if ("problem" in read || !/^\s*\d/.test(t.getValue())) {
+					new Notice("A size is a number of pixels, such as 70, or a length, such as 5 ft.");
+					t.setValue(sizeText(grid));
+					return;
+				}
+				grid.size = read.value.size;
+				grid.unit = read.value.unit;
+				changed(false);
+			});
+		});
+
+	if (grid.kind === "hex") {
+		new Setting(el)
+			.setName("Hexes point")
+			.setDesc("Flat: a flat side at the top, in columns. Pointy: a point at the top, in rows.")
+			.addDropdown((d) =>
+				d
+					.addOptions({ flat: "Flat side up", pointy: "Point up" })
+					.setValue(grid.orientation)
+					.onChange((value) => {
+						grid.orientation = value as Grid["orientation"];
+						changed(false);
+					})
+			);
+	}
+
+	if (options.offset) {
+		new Setting(el)
+			.setName("Lined up at")
+			.setDesc(
+				`Where a ${grid.kind === "square" ? "square's corner" : "hex's centre"} sits on the picture, in pixels: to line ` +
+					"the grid up with one printed on it. Or drag the handles on the picture."
+			)
+			.addText((t) => {
+				t.setValue(`${num(grid.offset.x)}, ${num(grid.offset.y)}`).setPlaceholder("0, 0");
+				t.inputEl.addEventListener("change", () => {
+					const read = readPoint(t.getValue().trim() || "0, 0");
+					if ("problem" in read) {
+						new Notice(`Where it's lined up ${read.problem}`);
+						t.setValue(`${num(grid.offset.x)}, ${num(grid.offset.y)}`);
+						return;
+					}
+					grid.offset = read.value;
+					changed(false);
+				});
+			});
+	}
+
+	new Setting(el)
+		.setName("Colour")
+		.setDesc(style.color ? "Its lines and coordinates." : "Mid grey, which shows on light and dark pictures alike, until you pick one.")
+		.addColorPicker((c) =>
+			c.setValue(style.color.startsWith("#") ? style.color : "#6e6e6e").onChange((value) => {
+				style.color = value;
+				changed(false);
+			})
+		)
+		.addExtraButton((b) =>
+			b
+				.setIcon("rotate-ccw")
+				.setTooltip("Back to mid grey")
+				.setDisabled(!style.color)
+				.onClick(() => {
+					style.color = "";
+					changed(true);
+				})
+		);
+
+	new Setting(el)
+		.setName("Line width")
+		.setDesc("On screen, the same at any zoom.")
+		.addSlider((s) =>
+			s
+				.setLimits(0.5, 5, 0.5)
+				.setValue(style.weight)
+				.onChange((value) => {
+					style.weight = value;
+					changed(false);
+				})
+		);
+
+	new Setting(el)
+		.setName("Opacity")
+		.addSlider((s) =>
+			s
+				.setLimits(0, 1, 0.05)
+				.setValue(target.opacity)
+				.onChange((value) => {
+					target.opacity = value;
+					changed(false);
+				})
+		);
+
+	if (grid.kind === "square") {
+		new Setting(el)
+			.setName("Heavier lines every")
+			.setDesc("How many squares between heavier lines, as on graph paper. Empty for none.")
+			.addText((t) => {
+				t.setValue(style.major ? String(style.major) : "").setPlaceholder("5");
+				t.inputEl.addEventListener("change", () => {
+					const value = t.getValue().trim();
+					const n = Number(value);
+					if (value && (!Number.isInteger(n) || n < 2)) {
+						new Notice("Heavier lines come every 2 or more squares.");
+						t.setValue(style.major ? String(style.major) : "");
+						return;
+					}
+					style.major = value ? n : null;
+					changed(false);
+				});
+			});
+	}
+
+	new Setting(el)
+		.setName("Coordinates")
+		.setDesc(grid.kind === "square" ? "A1, B1… in each square." : "0101, 0201… in each hex, column then row.")
+		.addToggle((t) =>
+			t.setValue(style.labels).onChange((value) => {
+				style.labels = value;
+				changed(false);
+			})
+		);
+}

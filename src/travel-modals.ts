@@ -7,7 +7,8 @@
 import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, normalizePath } from "obsidian";
 import { TravelModeDef, readSpeed, timeUnitsFor } from "./measure/travel";
 import { UnitDef, Units } from "./measure/units";
-import { Choice, Definitions, Incoming, SECTIONS, Section, applyImport, exportText, planImport, readExchange } from "./measure/exchange";
+import { describePreset, readGridPreset } from "./grid-presets";
+import { Choice, Definition, Definitions, Incoming, SECTIONS, Section, applyImport, exportText, planImport, readExchange } from "./measure/exchange";
 import { readIcon } from "./scene/values";
 import { readTravelMode, readUnitDef } from "./settings";
 import { freePath } from "./anvil-folder";
@@ -201,7 +202,7 @@ export class ImportFileModal extends FuzzySuggestModal<TFile> {
  * changes.
  */
 export async function importFile(app: App, file: TFile, mine: Definitions, apply: (definitions: Definitions) => Promise<void>): Promise<void> {
-	const read = readExchange(await app.vault.read(file), readUnitDef, readTravelMode);
+	const read = readExchange(await app.vault.read(file), { unit: readUnitDef, mode: readTravelMode, grid: readGridPreset });
 	if ("problem" in read) {
 		new Notice(`${file.name} ${read.problem}`);
 		return;
@@ -280,7 +281,8 @@ class ImportChoicesModal extends Modal {
 }
 
 /** "3 mi", "30 mi per day, 8 h a day": what a definition says, for choosing between two. */
-function describe(item: UnitDef | TravelModeDef): string {
+function describe(item: Definition): string {
+	if ("grid" in item) return describePreset(item);
 	if ("speed" in item) return `${item.speed}${item.hoursPerDay ? `, ${item.hoursPerDay} h a day` : ""}`;
 	return item.equals ? `${item.equals.amount} ${item.equals.unit}` : "a unit of its own";
 }

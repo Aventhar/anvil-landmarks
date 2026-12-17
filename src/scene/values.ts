@@ -106,21 +106,35 @@ export function readCalibration(value: unknown): Read<Calibration> {
 	return bad("should be a line's two ends and its real length, such as 120,40 820,40 = 200 m.");
 }
 
-/** "square 70", "hex 70", optionally "offset 10,5". */
+/**
+ * "square 70", "square 5 ft", "hex 1 mi pointy", optionally "offset 10,5": the kind,
+ * the size in pixels or in a unit, which way hexes point (flat unless it says), and
+ * where the grid starts.
+ */
 export function readGrid(value: unknown): Read<Grid> {
-	const text = typeof value === "string" ? value.trim().toLowerCase() : "";
-	const match = new RegExp(String.raw`^(square|hex)\s+(${NUMBER})(?:\s+offset\s+(.+))?$`).exec(text);
-	const size = positive(match?.[2]);
-	if (match && size !== null) {
-		let offset: Point = { x: 0, y: 0 };
-		if (match[3]) {
-			const read = readPoint(match[3]);
-			if ("problem" in read) return bad(`has an offset that ${read.problem}`);
-			offset = read.value;
-		}
-		return ok({ kind: match[1] as Grid["kind"], size, offset });
+	let rest = typeof value === "string" ? value.trim() : "";
+	const head = new RegExp(String.raw`^(square|hex)\s+(${NUMBER})\s*`, "i").exec(rest);
+	const size = positive(head?.[2]);
+	if (!head || size === null) {
+		return bad("should be square or hex and a cell size, such as square 70, square 5 ft or hex 1 mi offset 10,5.");
 	}
-	return bad("should be square or hex and a cell size in pixels, such as square 70 or hex 70 offset 10,5.");
+	rest = rest.slice(head[0].length);
+	let offset: Point = { x: 0, y: 0 };
+	const at = /\s*\boffset\s+(.+)$/i.exec(rest);
+	if (at) {
+		const read = readPoint(at[1]);
+		if ("problem" in read) return bad(`has an offset that ${read.problem}`);
+		offset = read.value;
+		rest = rest.slice(0, at.index);
+	}
+	let orientation: Grid["orientation"] = "flat";
+	const turn = /\s*\b(flat|pointy)$/i.exec(rest);
+	if (turn) {
+		orientation = turn[1].toLowerCase() as Grid["orientation"];
+		rest = rest.slice(0, turn.index);
+	}
+	const unit = rest.trim();
+	return ok({ kind: head[1].toLowerCase() as Grid["kind"], size, unit: unit.toLowerCase() === "px" ? "" : unit, orientation, offset });
 }
 
 /**

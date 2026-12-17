@@ -7,6 +7,8 @@
 
 import {
 	BlockLandmark,
+	DEFAULT_GRID_STYLE,
+	GridStyle,
 	Layer,
 	LayerContent,
 	Problem,
@@ -41,12 +43,28 @@ const SCENE_KEYS = new Set([
 	"travel",
 	"height",
 	"layers",
+	"default",
 	"landmarks",
 	"views",
 ]);
 const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "height"]);
 const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id"]);
-const LAYER_KEYS = new Set(["name", "image", "drawing", "at", "size", "scale", "opacity", "hidden", "locked"]);
+const LAYER_KEYS = new Set([
+	"name",
+	"image",
+	"drawing",
+	"grid",
+	"color",
+	"weight",
+	"major",
+	"labels",
+	"at",
+	"size",
+	"scale",
+	"opacity",
+	"hidden",
+	"locked",
+]);
 const STUDY_MODES: StudyMode[] = ["reveal", "where", "what"];
 
 type Record_ = Record<string, unknown>;
@@ -184,18 +202,28 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 		size: check.optional(record, "size", readSize),
 		scale: check.optional(record, "scale", readScale),
 		calibrated: check.optional(record, "calibrated", readCalibration),
-		grid: check.optional(record, "grid", readGrid),
 		units: text(record.units),
 		travel: names(record.travel),
 		height: check.number(record, "height"),
 		layers: [],
+		defaultLayers: null,
 		landmarks: [],
 		views: {},
 	};
 
-	scene.layers = readLayers(record.layers, check);
-	scene.landmarks = readLandmarks(record.landmarks, check);
+	scene.layers = readLayers(record.layers, check, "layers");
+	// A grid written for the whole scene, as the first versions did, is a grid layer on top.
+	const grid = check.optional(record, "grid", readGrid);
 	scene.views = readViews(record.views, check);
+	if (grid) {
+		let name = "Grid";
+		for (let n = 2; scene.layers.some((l) => l.name === name); n++) name = `Grid ${n}`;
+		scene.layers.push({ ...BLANK_LAYER, name, content: { kind: "grid", grid, style: { ...DEFAULT_GRID_STYLE } } });
+		// It showed in every view, so every view shows it.
+		for (const view of Object.keys(scene.views)) scene.views[view].push(name);
+	}
+	if (record.default !== undefined && record.default !== null) scene.defaultLayers = readLayers(record.default, check, "default");
+	scene.landmarks = readLandmarks(record.landmarks, check);
 	crossCheck(scene, check);
 	return scene;
 }
@@ -207,10 +235,43 @@ function listOf(value: unknown, key: string, check: Checker): unknown[] {
 	return [];
 }
 
-function readLayers(value: unknown, check: Checker): Layer[] {
+const BLANK_LAYER: Omit<Layer, "name" | "content"> = { at: { x: 0, y: 0 }, size: null, scale: null, opacity: 1, hidden: false, locked: false };
+
+/** Whether text reads as a CSS colour: #3a5a8a, a name such as black, or rgb(…) and hsl(…). */
+export function isColor(text: string): boolean {
+	return /^#[0-9a-f]{3,8}$/i.test(text) || /^[a-z]+$/i.test(text) || /^(rgb|hsl)a?\(.*\)$/i.test(text);
+}
+
+/** A grid layer's style: its colour, line weight, heavier lines and coordinates. What can't be read is the default. */
+function readGridStyle(item: Record_, where: string, check: Checker): GridStyle {
+	const style: GridStyle = { ...DEFAULT_GRID_STYLE };
+	const color = text(item.color);
+	if (color) {
+		if (isColor(color)) style.color = color;
+		else check.warn(`${where}, color`, "should be a colour, such as #3a5a8a or black. It's ignored for now.");
+	}
+	if (item.weight !== undefined && item.weight !== null) {
+		const n = Number(item.weight);
+		if (Number.isFinite(n) && n > 0 && n <= 20) style.weight = n;
+		else check.warn(`${where}, weight`, "should be a line width in pixels, from 0.5 to 20. It's ignored for now.");
+	}
+	if (item.major !== undefined && item.major !== null) {
+		const n = Number(item.major);
+		if (Number.isInteger(n) && n >= 2) style.major = n;
+		else check.warn(`${where}, major`, "should be how many cells between heavier lines, 2 or more. It's ignored for now.");
+	}
+	if (item.labels !== undefined && item.labels !== null) {
+		const on = yesNo(item.labels);
+		if (on === null) check.warn(`${where}, labels`, "should be true or false. It's ignored for now.");
+		style.labels = on ?? false;
+	}
+	return style;
+}
+
+function readLayers(value: unknown, check: Checker, key: string): Layer[] {
 	const layers: Layer[] = [];
-	listOf(value, "layers", check).forEach((item, index) => {
-		const where = `layers, item ${index + 1}`;
+	listOf(value, key, check).forEach((item, index) => {
+		const where = `${key}, item ${index + 1}`;
 		if (!isRecord(item)) {
 			check.warn(where, "should be a layer's settings, starting with its name. It's skipped.");
 			return;
@@ -227,11 +288,20 @@ function readLayers(value: unknown, check: Checker): Layer[] {
 		}
 		const image = text(item.image);
 		const drawing = text(item.drawing);
-		if (image && drawing) {
-			check.warn(where, "names both an image and a drawing. A layer holds one: it's skipped.");
+		const hasGrid = item.grid !== undefined && item.grid !== null;
+		if ([image, drawing, hasGrid].filter(Boolean).length > 1) {
+			check.warn(where, "names more than one of an image, a drawing and a grid. A layer holds one: it's skipped.");
 			return;
 		}
-		const content: LayerContent = image ? { kind: "image", file: image } : drawing ? { kind: "drawing", file: drawing } : { kind: "group" };
+		let content: LayerContent = image ? { kind: "image", file: image } : drawing ? { kind: "drawing", file: drawing } : { kind: "group" };
+		if (hasGrid) {
+			const grid = readGrid(item.grid);
+			if ("problem" in grid) {
+				check.warn(`${where}, grid`, `${grid.problem} The layer is skipped.`);
+				return;
+			}
+			content = { kind: "grid", grid: grid.value, style: readGridStyle(item, where, check) };
+		}
 		let opacity = 1;
 		if (item.opacity !== undefined && item.opacity !== null) {
 			const n = Number(item.opacity);
