@@ -17,7 +17,7 @@ describe("the look", () => {
 		expect(look).toEqual({ pin: "large", color: "#c0392b", labels: "pointed", lift: false, labelColor: "", labelBackground: "none", labelFont: "Cinzel", labelSize: 14 });
 		expect(warnings).toHaveLength(2);
 		expect(warnings[0]).toMatch(/^look, glow/);
-		expect(warnings[1]).toMatch(/^look, label-color: should be a colour/);
+		expect(warnings[1]).toMatch(/^look, label-color: should be a color/);
 		expect(readLook("big", () => undefined)).toBeNull();
 	});
 
@@ -38,7 +38,7 @@ describe("the look", () => {
 		expect(fontCss('Old "Map"')).toBe('"Old Map", var(--font-interface)');
 	});
 
-	it("goes round the block with landmarks' colours, and onto notes", () => {
+	it("goes round the block with landmarks' colors, and onto notes", () => {
 		const source = ["picture: p.png", "look:", "  pin: small", "  labels: pointed", "  label-color: \"#222\"", "landmarks:", "  - at: 1, 2", "    label: Inn", "    color: crimson"].join("\n");
 		const { block, problems } = readSceneBlock(source);
 		expect(problems).toEqual([]);
@@ -71,12 +71,12 @@ describe("built-in units, your way", () => {
 	afterEach(() => setUnitTweaks({}));
 
 	it("rename a unit and keep its old spellings", () => {
-		setUnitTweaks({ metre: { name: "meter", plural: "", hidden: false } });
+		setUnitTweaks({ meter: { name: "metre", plural: "", hidden: false } });
 		const units = new Units();
-		expect(units.find("m")?.def.name).toBe("meter");
-		expect(units.find("meters")?.def.name).toBe("meter");
-		expect(units.find("metres")?.def.name).toBe("meter");
-		expect(units.find("Metre")?.def.name).toBe("meter");
+		expect(units.find("m")?.def.name).toBe("metre");
+		expect(units.find("metres")?.def.name).toBe("metre");
+		expect(units.find("meters")?.def.name).toBe("metre");
+		expect(units.find("Meter")?.def.name).toBe("metre");
 	});
 
 	it("leave a hidden unit out of the menus, but still read it", () => {
@@ -100,9 +100,16 @@ describe("built-in units, your way", () => {
 	});
 
 	it("are read from settings only for built-in units", () => {
-		expect(readUnitTweaks({ metre: { name: "meter", hidden: "yes" }, day: { hidden: true, name: "sol" }, league: { name: "x" }, mile: {} })).toEqual({
-			metre: { name: "meter", plural: "", hidden: false },
+		expect(readUnitTweaks({ meter: { name: "metre", hidden: "yes" }, day: { hidden: true, name: "sol" }, league: { name: "x" }, mile: {} })).toEqual({
+			meter: { name: "metre", plural: "", hidden: false },
 			day: { name: "sol", plural: "", hidden: false },
+		});
+	});
+
+	it("saved under the old British names, are read as today's", () => {
+		expect(readUnitTweaks({ kilometre: { hidden: true }, metre: { name: "metre" } })).toEqual({
+			kilometer: { name: "", plural: "", hidden: true },
+			meter: { name: "metre", plural: "", hidden: false },
 		});
 	});
 });

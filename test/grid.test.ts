@@ -109,17 +109,17 @@ describe("columnLetters", () => {
 });
 
 describe("snapToGrid", () => {
-	it("snaps to square corners and centres", () => {
+	it("snaps to square corners and centers", () => {
 		const g = grid({ offset: { x: 5, y: 5 } });
 		expect(snapToGrid(g, 10, { x: 6, y: 4 })).toEqual({ x: 5, y: 5 });
 		expect(snapToGrid(g, 10, { x: 9, y: 11 })).toEqual({ x: 10, y: 10 });
 		expect(snapToGrid(g, 10, { x: 14, y: 14 })).toEqual({ x: 15, y: 15 });
 	});
 
-	it("snaps to hex centres and corners", () => {
+	it("snaps to hex centers and corners", () => {
 		const g = grid({ kind: "hex", offset: { x: 50, y: 50 } });
 		expect(snapToGrid(g, 20, { x: 51, y: 49 })).toEqual({ x: 50, y: 50 });
-		// A flat hex's corner, straight to the right of its centre.
+		// A flat hex's corner, straight to the right of its center.
 		const radius = 20 / Math.sqrt(3);
 		const corner = snapToGrid(g, 20, { x: 50 + radius - 1, y: 50.5 });
 		expect(corner.x).toBeCloseTo(50 + radius, 1);

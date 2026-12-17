@@ -15,7 +15,7 @@ layers:
     locked: true
 landmarks:
   - at: 10, 20
-    label: Harbour
+    label: Harbor
   - area: 0,0 10,0 10,10
     label: Old Town
   - at: 30, 40

@@ -43,23 +43,23 @@ from `Aventhar/anvil-landmarks`. Built so far:
   editor, draw a line along something you know and type its length (`25 m`). Units:
   mm to nautical miles built in, and your own in Settings (a league of 3 mi, or a
   unit of its own for an invented world). Settings list the built-in units, to write
-  them your way (meter for metre) or leave some out of the menus.
+  them your way (metre for meter) or leave some out of the menus.
 - **Travel time**: travel modes in Settings (On foot at 3 mph, 8 hours a day; a horse
   at 30 mi a day; a riverboat at 5 knots; your own, in any units), and your own units
   of time (a watch of 4 h). A scene picks its modes, and measured lines and paths say
   how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units and modes with
   Export and Import in Settings.
-- **Look**: pin size and colour, when labels show (always, when pointed at, or
-  never), the lift when pointed at, and labels' colour, background, font and size,
+- **Look**: pin size and color, when labels show (always, when pointed at, or
+  never), the lift when pointed at, and labels' color, background, font and size,
   with the fonts from Anvil-Tools' Import fonts tool offered. Set for every scene in
-  Settings, changed for one scene in the editor (`look:` in its block), and a colour
+  Settings, changed for one scene in the editor (`look:` in its block), and a color
   of its own for any landmark (`color:`, or `landmark-color` on a note).
 - **Shown at some zooms only**: a landmark or a layer can show only from one zoom to
   another (`zoom: 150% to 400%`, `from 150%`, `up to 80%`), so street names come in
   as you zoom in and region names go away.
 - **Layers**: pictures and drawings laid over the picture, and **grids**, square,
   hex (flat or pointy) or dots, as many as a scene needs. A grid's size is in pixels or in a
-  length that follows the scale (`5 ft`, `6 mi`), with its colour, line width,
+  length that follows the scale (`5 ft`, `6 mi`), with its color, line width,
   heavier lines (or bigger dots) every few squares, and coordinates (A1, or 0101 for hexes). In the
   editor, drag two handles to line a grid up with one printed in the picture, and
   turn on the magnet to snap points to it. Grids come from presets: seven built in, and
@@ -72,7 +72,7 @@ from `Aventhar/anvil-landmarks`. Built so far:
 - **The scene sidebar** (command: **Show scene sidebar**): the scene in the note
   you're reading, beside it. Switch views, show and hide layers and overlays, change
   a grid, set a **default view** to go back to, start measuring, and find a landmark
-  by name to centre the scene on it. Changes go straight into the note, and the last few can be
+  by name to center the scene on it. Changes go straight into the note, and the last few can be
   undone from the sidebar.
 - **Study mode**: test yourself on a scene's landmarks, from the toolbar's
   graduation cap or the scene sidebar. **Reveal** covers everything to check one at a
@@ -122,7 +122,7 @@ What they share:
   the other steps aside, so it never happens twice. Folding a note's properties as it
   opens, for example, belongs to Anvil-Tools' Fold properties.
 - **They look and feel alike.** Settings, dialogs and wording follow the same rules,
-  colours always come from your theme, and everything works on phones and tablets
+  colors always come from your theme, and everything works on phones and tablets
   unless it says **Desktop only**.
 - **Each stands alone.** The plugins talk through small published interfaces, never
   each other's insides. Install one, two or all of them in any order. When one is

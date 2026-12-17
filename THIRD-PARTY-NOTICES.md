@@ -1,7 +1,7 @@
 # Third-party notices
 
 Anvil-Landmarks is MIT-licensed (see `LICENSE`). The released `main.js` also contains
-the data below, under its own licence.
+the data below, under its own license.
 
 ## Unicode emoji data
 

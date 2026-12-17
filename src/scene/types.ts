@@ -56,13 +56,13 @@ export interface Grid {
 	unit: string;
 	/** Which way hexes point. Squares ignore it. */
 	orientation: HexOrientation;
-	/** Where a cell's corner (a hex's centre) sits, in picture pixels, to line up with a grid in the picture. */
+	/** Where a cell's corner (a hex's center) sits, in picture pixels, to line up with a grid in the picture. */
 	offset: Point;
 }
 
 /** How a grid layer is drawn. Its opacity is the layer's. */
 export interface GridStyle {
-	/** A CSS colour, or "" for mid grey. */
+	/** A CSS color, or "" for mid gray. */
 	color: string;
 	/** Line width on screen, in pixels, the same at any zoom. */
 	weight: number;
@@ -108,7 +108,7 @@ export interface BlockLandmark {
 	id: string;
 	/** The zooms it shows at, or null for all. */
 	zoom: ZoomRange | null;
-	/** Its pin's and outline's colour, or "" for the scene's. */
+	/** Its pin's and outline's color, or "" for the scene's. */
 	color: string;
 }
 
@@ -189,7 +189,7 @@ export interface SceneWindow {
 	format: number;
 	/** The note holding the scene, as written: "[[Saltmarsh]]". */
 	show: string;
-	/** A landmark to centre on, by id or label, or "". */
+	/** A landmark to center on, by id or label, or "". */
 	focus: string;
 	/** 1 is 100%, or null to fit. */
 	zoom: number | null;

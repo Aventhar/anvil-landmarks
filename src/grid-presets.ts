@@ -13,7 +13,7 @@ export interface GridPreset {
 	name: string;
 	/** The grid as a block writes it, without an offset: "hex 6 mi", "square 70". */
 	grid: string;
-	/** A CSS colour, or "" for mid grey. */
+	/** A CSS color, or "" for mid gray. */
 	color: string;
 	weight: number;
 	/** 0 to 1. */

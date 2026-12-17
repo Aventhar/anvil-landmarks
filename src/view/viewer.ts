@@ -167,7 +167,7 @@ const MEASURES: Array<{ kind: MeasureKind; icon: string; title: string }> = [
 	{ kind: "ruler", icon: "ruler", title: "A straight line" },
 	{ kind: "path", icon: "spline", title: "A path, point by point" },
 	{ kind: "area", icon: "pentagon", title: "An area" },
-	{ kind: "radius", icon: "circle-dot", title: "A radius, from a centre" },
+	{ kind: "radius", icon: "circle-dot", title: "A radius, from a center" },
 ];
 
 export interface ViewerOptions {
@@ -585,7 +585,7 @@ export class SceneViewer extends Component {
 	}
 
 	/**
-	 * Brings a landmark into view: centred, at the zoom shown, with the viewer scrolled
+	 * Brings a landmark into view: centered, at the zoom shown, with the viewer scrolled
 	 * into sight in its note and the landmark's popup open.
 	 */
 	focusLandmark(ref: LandmarkRef): void {

@@ -6,7 +6,7 @@ and five craters you can see with binoculars. Each mare also answers to its Engl
 name: "Sea of Tranquillity" counts as right for Mare Tranquillitatis.
 
 In **study mode** the labels hide and the scene asks instead: where is Mare Crisium?
-what's this crater? Nothing here was set up for studying; any scene with labelled
+what's this crater? Nothing here was set up for studying; any scene with labeled
 landmarks can be studied.
 
 - **Scale**: the Moon's disc is 1590 pixels across and the Moon is 3,475 km wide, so

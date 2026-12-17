@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.3.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.4.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The emoji the glyph picker offers: Unicode's list, read once when first needed, and
  * the skin tones the ones with people and hands can take.
@@ -74,7 +74,7 @@ export function skinToneOf(char: string): number {
 	return 0;
 }
 
-/** Without variation selector 16 (the colourful form) or skin tones: what lookups compare. */
+/** Without variation selector 16 (the colorful form) or skin tones: what lookups compare. */
 const bare = (char: string): string => char.replace(/\uFE0F|\uD83C[\uDFFB-\uDFFF]/g, "");
 
 /** An emoji's name, with its skin tone if it has one ("waving hand: medium skin tone"), or "" if it isn't in the list. */

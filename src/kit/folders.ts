@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.3.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.4.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The Anvil folder: one folder in the vault that every Anvil plugin keeps the files it
  * makes in, each kind in a subfolder named for it. Anvil-Tools owns the setting; the
@@ -22,6 +22,8 @@ export const ANVIL_SUBFOLDERS = {
 	fonts: "Fonts",
 	/** Pictures layouts use (Anvil-Layouts). */
 	images: "Images",
+	/** The suite's palette of named colors, `palette.json` (anvil-kit's palette store). */
+	palettes: "Palettes",
 	/** Raster pictures used as glyphs and icons, such as PNG icon sets (Inline glyphs, landmarks). */
 	raster: "Raster",
 	/** Sample notes and their files (Anvil-Layouts). */

@@ -46,7 +46,7 @@ Very different jobs reduce to the same three parts:
 | Design review | Screenshot or mockup | Version 1 / version 2 | Comments, open or resolved |
 | Making and repair | Schematic, sewing pattern, PCB | Annotations per step | Components, steps, measurements |
 | Science | Micrograph, gel, star field | Channels, stains | Features, at pixel positions |
-| Stories and comics | Page or character art | Inks / colours / notes | Panels, items, lore |
+| Stories and comics | Page or character art | Inks / colors / notes | Panels, items, lore |
 | Tours and teaching | A painting, a building, a slide | Highlights per stop | Stops, visited in order |
 
 So the core abstraction is **a scene: a picture, a stack of layers, and landmarks that
@@ -109,7 +109,7 @@ views:
 
 - **Files resolve like links**: by name, or by path when names repeat. A file can be
   anywhere in the vault. A scene's own pictures (its picture, picture layers, frames
-  and overlays) are the user's content, kept wherever they organise them; pickers for
+  and overlays) are the user's content, kept wherever they organize them; pickers for
   them search the whole vault. The Anvil folder holds only what's part of the plugin:
   drawings, icon sets, and picture and vector icons (see Working with the suite).
 - **People never have to type the block.** Every change (dragging a landmark, adding a
@@ -172,7 +172,7 @@ A scene's scale says how many picture pixels make one unit: `70 px = 5 ft`.
 
 - **Built in**: mm, cm, m, km, in, ft, yd, mi and nautical miles, all converting to one
   another. Pixels are always available. Settings list them, and each can be written
-  your way (meter for metre) or left out of the units offered; their symbols and
+  your way (metre for meter) or left out of the units offered; their symbols and
   sizes are fixed, as scenes are written with them, and the built-in names still
   read. The built-in units of time can be renamed the same way.
 - **Custom units**, defined in settings: a name, a plural, a symbol, and what it equals:
@@ -201,7 +201,7 @@ A scene's scale says how many picture pixels make one unit: `70 px = 5 ft`.
 
 ### Travel time
 
-How long a path takes, for each way of travelling the user defines.
+How long a path takes, for each way of traveling the user defines.
 
 - **Travel modes**, defined in settings: a name, an icon, and a speed in any units:
   `On foot: 3 mph`, `Horse: 30 mi per day`, `Riverboat: 5 knots`, `Cart: 2 hexes per
@@ -310,7 +310,7 @@ Each of these is one feature among equals. None leads the README or the settings
 
 ### Study mode
 
-Any scene with labelled landmarks can be studied, with no extra setup:
+Any scene with labeled landmarks can be studied, with no extra setup:
 
 - Point landmarks hide their labels. Area landmarks become covers over that part of the
   picture, which handles diagrams with labels printed into the image: draw a rectangle
@@ -344,16 +344,16 @@ act as covers, from the first version. Sessions are session-only. Spaced repetit
   out rather than read from a file. A scene can have several (squares for a room,
   hexes for the region). Each has a cell size in picture pixels or in a length that
   follows the scale (`grid: square 5 ft`, `grid: hex 6 mi pointy offset 10,5`), flat
-  or pointy hexes, a colour (mid grey until one is picked, as it must show on light
+  or pointy hexes, a color (mid gray until one is picked, as it must show on light
   and dark pictures alike), a line width that stays the same on screen at any zoom,
   heavier lines (or bigger dots) every N squares, and coordinates (A1 in squares, 0101 in hexes). A
   scene's top-level `grid:`, as the first versions wrote it, is read as a grid layer
   named Grid, on top and in every view.
 - **Lining a grid up** with one printed in the picture: two handles in the editor,
-  one on a cell's corner (a hex's centre), one on the next cell along. A grid in
+  one on a cell's corner (a hex's center), one on the next cell along. A grid in
   pixels takes its size from them; a grid in a length sets the scene's scale instead,
   so measurements match the printed grid.
-- **Snapping** to the top visible grid's corners and centres while placing and
+- **Snapping** to the top visible grid's corners and centers while placing and
   tracing in the editor, switched on with the magnet.
 - **Grid presets**: built in (squares of 5 ft and 70 px, 1 cm graph paper, hexes of
   1 and 6 miles and 70 px, 5 mm dot paper) and your own, kept in settings and shared in the same
@@ -373,9 +373,9 @@ Tools: freehand, line and path, rectangle, ellipse, polygon, arrow, text, and er
   apps, and one drawing can be reused in several scenes. New drawings go in a new
   Anvil subfolder, `Drawings`.
 - Shapes Landmarks draws carry `data-lm-*` attributes, so it can edit them again. A
-  drawing changed in another app still shows. Landmarks edits what it recognises and
+  drawing changed in another app still shows. Landmarks edits what it recognizes and
   leaves the rest alone.
-- Colours and strokes are the user's content, so they're stored in the file, not taken
+- Colors and strokes are the user's content, so they're stored in the file, not taken
   from the theme (see SUITE.md: tokens style the interface, never the user's content).
 
 ## Viewing
@@ -422,13 +422,13 @@ All through the registry and published contracts, as SUITE.md requires.
 - **Anvil-Layouts.** Popups draw a note landmark's note with its layout
   (`AnvilLayoutsApi.render`). The other way round is the larger prize (notes.md 99):
   - **A scene block in Layouts**, showing a window onto a scene inside a layout: a
-    place's card with its own spot on the map, centred on its landmark; a character
+    place's card with its own spot on the map, centered on its landmark; a character
     sheet with where they live; a lair's floor plan in a statblock. Note landmarks
     already keep `landmark-on` and `landmark-at` as properties, which Layouts already
     reads, so "this note's place" needs no new data, only `render` below. So windows
     (step 10) are built as that call from the start: Landmarks' own window blocks
     and Layouts' scene block draw through the same `render(el, spec, …)`.
-  - **Shared parts, moving into anvil-kit**: the colour picker and the suite's
+  - **Shared parts, moving into anvil-kit**: the color picker and the suite's
     palette (below); one importer for "keep mine, take theirs, keep both", which both
     plugins have built; the picture picker; and the sidebar section contract, so the
     scene sidebar can become one Anvil panel with a section for the focused note's
@@ -437,11 +437,11 @@ All through the registry and published contracts, as SUITE.md requires.
     landmarks show only at some zooms; frames on picture blocks; choosing a picture's
     crop by panning and zooming it; lengths in a layout's fields shown in the vault's
     units, through `units()` below.
-- **The palette.** Colours in the look and on landmarks come from the suite's
+- **The palette.** Colors in the look and on landmarks come from the suite's
   palette, shared with Anvil-Layouts and kept by anvil-kit (SUITE.md, Data), picked
-  with the kit's colour picker. A block writes a palette colour as
-  `var(--anvil-color-<id>, <colour>)`, as every Anvil plugin does, so a scene shared
-  with another vault keeps its colours. *Planned: after anvil-kit 1.4.0 and
+  with the kit's color picker. A block writes a palette color as
+  `var(--anvil-color-<id>, <color>)`, as every Anvil plugin does, so a scene shared
+  with another vault keeps its colors. *Planned: after anvil-kit 1.4.0 and
   Anvil-Layouts 2.3.0.*
 - **Contract** (`anvil-kit/src/contracts/landmarks.ts`), version 1, kept small:
   - `scenes()`: every note holding a scene
@@ -627,9 +627,9 @@ export. An exported file can be shared on its own: everything the scene needs is
    add one, Alt-click a point to take it out, and drag the shape itself to move it
    (before it's selected, a press on it pans, so big areas don't get in the way).
    Arrow keys nudge the whole shape. Note landmarks' areas and paths edit the same way.
-   Colours per landmark came with the look settings in step 10.*
+   Colors per landmark came with the look settings in step 10.*
 7. **Calibrating, units and measuring**: ruler, path, area and radius; custom units.
-   *Built: `src/measure/units.ts` (built-in units through the metre, the user's own
+   *Built: `src/measure/units.ts` (built-in units through the meter, the user's own
    from settings, families that convert within themselves) and `measure.ts` (a scene's
    ruler, figures, number formatting). The scene toolbar's **Measure** button measures
    a straight line, a path (each leg and the total while tracing), an area (area and
@@ -658,7 +658,7 @@ export. An exported file can be shared on its own: everything the scene needs is
    the same skipped, and each that differs under the same name is the user's choice
    (keep mine, take the file's, keep both).*
 9. **Study mode**: reveal, where is it, what is it. *Built: `src/study/study.ts` picks
-   what's asked (labelled landmarks shown, in the whole scene, a view or a layer),
+   what's asked (labeled landmarks shown, in the whole scene, a view or a layer),
    checks answers (case, accents and punctuation ignored; other names count), offers
    four choices and runs a session; `src/study/study-panel.ts` is the panel over the
    picture, opened from the toolbar's Study button or the scene sidebar. Labels hide
@@ -683,7 +683,7 @@ export. An exported file can be shared on its own: everything the scene needs is
     - **The scene sidebar**: a panel in Obsidian's right sidebar that follows the
       scene in the focused note, as Outline follows its note: layers (order, show and
       hide, opacity, lock) and the view switcher, the grid, the measuring tools and
-      unit, and a searchable list of landmarks that centres the scene on one and opens
+      unit, and a searchable list of landmarks that centers the scene on one and opens
       its popup. It works on mobile as a drawer, where there's no editor. Built as
       sections in a panel, with the section contract in anvil-kit, so
       it can become a sidebar for the whole suite later: one Anvil panel whose
@@ -706,18 +706,18 @@ export. An exported file can be shared on its own: everything the scene needs is
       zoom. In the editor they're listed under Overlays, set in their own fields,
       and dragged on the canvas; elsewhere clicks go through them to the picture.
       The scene sidebar shows and hides them. Not yet: views choosing overlays.*
-    - **Look settings**, as in Anvil-Layouts' editor: pin size and colour, when
+    - **Look settings**, as in Anvil-Layouts' editor: pin size and color, when
       labels show (always, when pointed at or selected, never), and the hover lift
-      on or off. Labels' colour, background, font and size, with the fonts imported
+      on or off. Labels' color, background, font and size, with the fonts imported
       by Anvil-Tools offered. *Built: `src/look.ts` reads and writes a look and
       turns it into `--lm-look-*` properties and classes on each viewer;
       `src/look-fields.ts` draws its fields for Settings (the vault's look, a Look
       card) and the editor (a scene's, under Look in its settings). A scene's
       `look:` sets any of `pin` (small, medium, large), `color`, `labels` (always,
-      pointed, never), `lift`, `label-color`, `label-background` (a colour or none),
+      pointed, never), `lift`, `label-color`, `label-background` (a color or none),
       `label-font` and `label-size`; what it leaves out follows the vault's, and
       what that leaves out, the theme. A landmark's own `color:` (`landmark-color`
-      on a note) colours its pin and outline. Study mode's answers show their
+      on a note) colors its pin and outline. Study mode's answers show their
       labels whatever the look says.*
     - **Shown at some zooms only**: see Landmarks. *Built: `zoom:` on landmarks and
       layers, `landmark-zoom` on note landmarks, read by `readZoomRange` in
@@ -733,7 +733,7 @@ export. An exported file can be shared on its own: everything the scene needs is
     features land, since each version installs the samples tagged with it.*
 12. **Bases view.**
 13. **Every icon kind**, through the glyph picker, which moved to anvil-kit in 1.2.0.
-14. **Drawing layers**, saved as SVG. Colours from a simple picker with the
+14. **Drawing layers**, saved as SVG. Colors from a simple picker with the
     user's recent ones, line weight, fill and stroke; straight lines, freehand, and
     paths that close by snapping to their first point; circles, ellipses, squares,
     rectangles, triangles and hexagons, rotatable; snapping to the grid.

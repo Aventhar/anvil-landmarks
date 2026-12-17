@@ -5,6 +5,17 @@
  * Plain code, no Obsidian, so it's tested on its own.
  */
 
+/**
+ * Built-in names before 0.6.0, which spelled the metric lengths the British way. Saved
+ * changes to built-in units are kept by name, so these are read as today's.
+ */
+export const OLD_BUILT_IN_NAMES: Record<string, string> = {
+	millimetre: "millimeter",
+	centimetre: "centimeter",
+	metre: "meter",
+	kilometre: "kilometer",
+};
+
 /** A unit as settings keep it. */
 export interface UnitDef {
 	/** "league": how it's named, and how a scene may write it. */
@@ -27,19 +38,19 @@ export interface Unit {
 	builtIn: boolean;
 }
 
-const real = (name: string, plural: string, symbol: string, metres: number): UnitDef => ({
+const real = (name: string, plural: string, symbol: string, meters: number): UnitDef => ({
 	name,
 	plural,
 	symbol,
-	equals: symbol === "m" ? null : { amount: metres, unit: "m" },
+	equals: symbol === "m" ? null : { amount: meters, unit: "m" },
 });
 
-/** The built-in units, all converting to one another through the metre. */
+/** The built-in units, all converting to one another through the meter. */
 export const BUILT_IN_UNITS: UnitDef[] = [
-	real("millimetre", "millimetres", "mm", 0.001),
-	real("centimetre", "centimetres", "cm", 0.01),
-	real("metre", "metres", "m", 1),
-	real("kilometre", "kilometres", "km", 1000),
+	real("millimeter", "millimeters", "mm", 0.001),
+	real("centimeter", "centimeters", "cm", 0.01),
+	real("meter", "meters", "m", 1),
+	real("kilometer", "kilometers", "km", 1000),
 	real("inch", "inches", "in", 0.0254),
 	real("foot", "feet", "ft", 0.3048),
 	real("yard", "yards", "yd", 0.9144),
@@ -49,14 +60,14 @@ export const BUILT_IN_UNITS: UnitDef[] = [
 
 /** Other ways the built-in lengths are written. */
 const LENGTH_SPELLINGS: Record<string, string> = {
-	meter: "m",
-	meters: "m",
-	millimeter: "mm",
-	millimeters: "mm",
-	centimeter: "cm",
-	centimeters: "cm",
-	kilometer: "km",
-	kilometers: "km",
+	metre: "m",
+	metres: "m",
+	millimetre: "mm",
+	millimetres: "mm",
+	centimetre: "cm",
+	centimetres: "cm",
+	kilometre: "km",
+	kilometres: "km",
 	nm: "nmi",
 	'"': "in",
 	"'": "ft",
@@ -71,11 +82,11 @@ export interface UnitBase {
 	hidden?: Set<string>;
 }
 
-/** Lengths, through the metre, as they're built in. */
+/** Lengths, through the meter, as they're built in. */
 export const LENGTHS: UnitBase = { defs: BUILT_IN_UNITS, spellings: LENGTH_SPELLINGS, root: "m" };
 
 /**
- * A built-in unit as the user has it: written their way ("meter", "meters"), or left
+ * A built-in unit as the user has it: written their way ("metre", "metres"), or left
  * out of the menus. Its symbol and size stay, as scenes are written with them. Kept
  * by the unit's built-in name.
  */
@@ -130,7 +141,7 @@ function tweaked(base: UnitBase): UnitBase {
 	return { ...base, defs, spellings, hidden };
 }
 
-/** Lengths, through the metre, with the user's changes. */
+/** Lengths, through the meter, with the user's changes. */
 export function lengths(): UnitBase {
 	return tweaked(LENGTHS);
 }

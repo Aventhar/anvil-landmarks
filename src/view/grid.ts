@@ -3,8 +3,8 @@
  * coordinates for the cells, and points to snap to. Plain code, no Obsidian, so it's
  * tested on its own; the viewer draws what this works out.
  *
- * A square grid's offset is a cell's corner; a hex grid's is a cell's centre. A hex's
- * size is across its flat sides: from a cell's centre to its neighbour's, so a "1 mile
+ * A square grid's offset is a cell's corner; a hex grid's is a cell's center. A hex's
+ * size is across its flat sides: from a cell's center to its neighbor's, so a "1 mile
  * hex" is a mile across.
  */
 
@@ -44,8 +44,8 @@ function hexLayout(grid: Grid, s: number): { dx: number; dy: number; shift: "col
 	return grid.orientation === "flat" ? { dx: 1.5 * radius, dy: s, shift: "column", radius } : { dx: s, dy: 1.5 * radius, shift: "row", radius };
 }
 
-/** The centre of hex cell (col, row), from the grid's offset. */
-function hexCentre(grid: Grid, s: number, col: number, row: number): Point {
+/** The center of hex cell (col, row), from the grid's offset. */
+function hexCenter(grid: Grid, s: number, col: number, row: number): Point {
 	const { dx, dy, shift } = hexLayout(grid, s);
 	const odd = (n: number): number => (((n % 2) + 2) % 2 === 1 ? 0.5 : 0);
 	return shift === "column"
@@ -54,12 +54,12 @@ function hexCentre(grid: Grid, s: number, col: number, row: number): Point {
 }
 
 /** A hex's corners, going round. */
-function hexCorners(grid: Grid, s: number, centre: Point): Point[] {
+function hexCorners(grid: Grid, s: number, center: Point): Point[] {
 	const { radius } = hexLayout(grid, s);
 	const start = grid.orientation === "flat" ? 0 : 30;
 	return [0, 1, 2, 3, 4, 5].map((k) => {
 		const angle = ((start + 60 * k) * Math.PI) / 180;
-		return { x: centre.x + radius * Math.cos(angle), y: centre.y + radius * Math.sin(angle) };
+		return { x: center.x + radius * Math.cos(angle), y: center.y + radius * Math.sin(angle) };
 	});
 }
 
@@ -143,7 +143,7 @@ export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: n
 		const upper = grid.orientation === "flat" ? [3, 4, 5] : [2, 3, 4];
 		for (let col = cols[0]; col <= cols[1]; col++) {
 			for (let row = rows[0]; row <= rows[1]; row++) {
-				const corners = hexCorners(grid, s, hexCentre(grid, s, col, row));
+				const corners = hexCorners(grid, s, hexCenter(grid, s, col, row));
 				const [a, b, c] = upper;
 				const d = corners[(c + 1) % 6];
 				const path = [corners[a], corners[b], corners[c], d];
@@ -155,20 +155,20 @@ export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: n
 
 	let labelNote = "";
 	if (style.labels) {
-		const centres: Array<{ col: number; row: number; at: Point }> = [];
+		const centers: Array<{ col: number; row: number; at: Point }> = [];
 		for (let col = cols[0]; col <= cols[1]; col++) {
 			for (let row = rows[0]; row <= rows[1]; row++) {
-				const at = grid.kind !== "hex" ? { x: grid.offset.x + (col + 0.5) * s, y: grid.offset.y + (row + 0.5) * s } : hexCentre(grid, s, col, row);
-				if (inside(at)) centres.push({ col, row, at });
+				const at = grid.kind !== "hex" ? { x: grid.offset.x + (col + 0.5) * s, y: grid.offset.y + (row + 0.5) * s } : hexCenter(grid, s, col, row);
+				if (inside(at)) centers.push({ col, row, at });
 			}
 		}
-		if (centres.length > MAX_LABELS) {
+		if (centers.length > MAX_LABELS) {
 			labelNote = "Too many cells to write their coordinates.";
-		} else if (centres.length) {
-			const firstCol = Math.min(...centres.map((c) => c.col));
-			const firstRow = Math.min(...centres.map((c) => c.row));
-			const width = Math.max(2, String(Math.max(...centres.map((c) => Math.max(c.col - firstCol, c.row - firstRow) + 1))).length);
-			for (const { col, row, at } of centres) {
+		} else if (centers.length) {
+			const firstCol = Math.min(...centers.map((c) => c.col));
+			const firstRow = Math.min(...centers.map((c) => c.row));
+			const width = Math.max(2, String(Math.max(...centers.map((c) => Math.max(c.col - firstCol, c.row - firstRow) + 1))).length);
+			for (const { col, row, at } of centers) {
 				const text =
 					grid.kind !== "hex"
 						? `${columnLetters(col - firstCol)}${row - firstRow + 1}`
@@ -182,7 +182,7 @@ export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: n
 	return { lines: lines.join(""), major: major.join(""), labels, fontSize: s * (grid.kind !== "hex" ? 0.16 : 0.15), labelNote };
 }
 
-/** The grid point nearest a point: a cell's corner or its centre. */
+/** The grid point nearest a point: a cell's corner or its center. */
 export function snapToGrid(grid: Grid, s: number, point: Point): Point {
 	if (!(s > 0)) return point;
 	const candidates: Point[] = [];
@@ -196,7 +196,7 @@ export function snapToGrid(grid: Grid, s: number, point: Point): Point {
 		const half = s / 2;
 		const fx = Math.round((point.x - grid.offset.x) / half);
 		const fy = Math.round((point.y - grid.offset.y) / half);
-		// Corners and centres are the points on a half-cell lattice whose two indexes are both even or both odd.
+		// Corners and centers are the points on a half-cell lattice whose two indexes are both even or both odd.
 		for (const ix of [fx - 1, fx, fx + 1]) {
 			for (const iy of [fy - 1, fy, fy + 1]) {
 				if (((ix + iy) % 2 + 2) % 2 === 0) candidates.push({ x: grid.offset.x + ix * half, y: grid.offset.y + iy * half });
@@ -208,8 +208,8 @@ export function snapToGrid(grid: Grid, s: number, point: Point): Point {
 		const row = Math.round((point.y - grid.offset.y) / dy);
 		for (let c = col - 1; c <= col + 1; c++) {
 			for (let rr = row - 1; rr <= row + 1; rr++) {
-				const centre = hexCentre(grid, s, c, rr);
-				candidates.push(centre, ...hexCorners(grid, s, centre));
+				const center = hexCenter(grid, s, c, rr);
+				candidates.push(center, ...hexCorners(grid, s, center));
 			}
 		}
 	}
@@ -227,7 +227,7 @@ export function snapToGrid(grid: Grid, s: number, point: Point): Point {
 
 /**
  * The two handles for lining a grid up with one in the picture: its origin (a
- * square's corner, a hex's centre), and the next cell along, whose distance from it
+ * square's corner, a hex's center), and the next cell along, whose distance from it
  * is the size: across for squares and pointy hexes, down for flat hexes.
  */
 export function lineUpHandles(grid: Grid, s: number): { origin: Point; next: Point } {

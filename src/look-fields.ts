@@ -33,8 +33,8 @@ const LABEL_NAMES: Record<LabelsShown, string> = { always: "Always", pointed: "W
 
 /** What the theme gives, for each field left unset all the way down. */
 const THEME = {
-	color: "the theme's accent colour",
-	labelColor: "the theme's text colour",
+	color: "the theme's accent color",
+	labelColor: "the theme's text color",
 	labelBackground: "the theme's background",
 	labelFont: "the theme's interface font",
 	labelSize: "the theme's small text",
@@ -90,7 +90,7 @@ export function lookRows(options: LookFieldsOptions): LookRow[] {
 				});
 			},
 		},
-		colorRow("color", "Colour", "Pins, dots, and areas' and paths' outlines:"),
+		colorRow("color", "Color", "Pins, dots, and areas' and paths' outlines:"),
 		{
 			name: "Labels",
 			desc: "When landmarks' labels show. Pointed at also covers focused, selected and open; popups always show the name.",
@@ -129,7 +129,7 @@ export function lookRows(options: LookFieldsOptions): LookRow[] {
 				});
 			},
 		},
-		colorRow("labelColor", "Label colour", "Labels' text:"),
+		colorRow("labelColor", "Label color", "Labels' text:"),
 		{
 			name: "Label background",
 			desc:

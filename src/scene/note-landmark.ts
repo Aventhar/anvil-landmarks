@@ -143,7 +143,7 @@ export function noteNameFor(label: string): string {
 	return name || "Landmark";
 }
 
-/** A note landmark's colour, or "" when it has none or it isn't one. */
+/** A note landmark's color, or "" when it has none or it isn't one. */
 function colorProperty(value: unknown): string {
 	const color = text(value);
 	return isColor(color) ? color : "";

@@ -7,7 +7,7 @@
 
 import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { DECIMALS, Decimals } from "./measure/measure";
-import { BUILT_IN_UNITS, UnitDef, UnitTweaks, builtInTimes } from "./measure/units";
+import { BUILT_IN_UNITS, OLD_BUILT_IN_NAMES, UnitDef, UnitTweaks, builtInTimes } from "./measure/units";
 import { TravelModeDef, defaultTravelModes } from "./measure/travel";
 import { GridPreset, readGridPreset } from "./grid-presets";
 import { Look, blankLook, readSavedLook } from "./look";
@@ -59,7 +59,7 @@ export interface LandmarksData {
 	decimals: Decimals;
 	/** The user's own units of time. */
 	timeUnits: UnitDef[];
-	/** Ways of travelling, for travel times. */
+	/** Ways of traveling, for travel times. */
 	travel: TravelModeDef[];
 	/** The user's own grid presets, offered after the built-in ones. */
 	gridPresets: GridPreset[];
@@ -130,7 +130,8 @@ export function readUnitTweaks(saved: unknown): UnitTweaks {
 	if (typeof saved !== "object" || saved === null || Array.isArray(saved)) return tweaks;
 	const lengths = new Set(BUILT_IN_UNITS.map((d) => d.name));
 	const known = new Set([...lengths, ...builtInTimes().defs.map((d) => d.name)]);
-	for (const [unit, value] of Object.entries(saved as Record<string, unknown>)) {
+	for (const [savedAs, value] of Object.entries(saved as Record<string, unknown>)) {
+		const unit = OLD_BUILT_IN_NAMES[savedAs] ?? savedAs;
 		if (!known.has(unit) || typeof value !== "object" || value === null) continue;
 		const record = value as Record<string, unknown>;
 		const tweak = { name: text(record.name), plural: text(record.plural), hidden: lengths.has(unit) && record.hidden === true };

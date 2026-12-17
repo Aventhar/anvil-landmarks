@@ -67,7 +67,7 @@ describe("overlays", () => {
 			"    image: other.png",
 			"  - name: Odd",
 			"    image: odd.png",
-			"    at: centre",
+			"    at: center",
 		]);
 		expect(s.overlays.map((o) => o.name)).toEqual(["Rose", "Odd"]);
 		expect(s.overlays[1].corner).toBe("top right");

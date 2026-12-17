@@ -125,7 +125,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: "Landmarks in every scene",
-						desc: "Left as the theme's, each follows your theme. A scene can change any of these for itself, under Look in the scene editor's scene settings, and a landmark can have a colour of its own.",
+						desc: "Left as the theme's, each follows your theme. A scene can change any of these for itself, under Look in the scene editor's scene settings, and a landmark can have a color of its own.",
 					},
 					...lookRows({
 						app: this.app,
@@ -195,7 +195,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 					{
 						name: "Add a travel mode",
 						desc:
-							"A way of travelling, with a speed in any units: 3 mph, 30 mi per day, 5 knots. " +
+							"A way of traveling, with a speed in any units: 3 mph, 30 mi per day, 5 knots. " +
 							"Scenes choose which modes they show, and measured paths say how long each takes.",
 						render: (setting) => {
 							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editMode(null)));
@@ -466,7 +466,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		return { units, timeUnits, travel, grids: gridPresets };
 	}
 
-	/** What the Anvil-Tools folder row says, with why it's greyed out when it is. */
+	/** What the Anvil-Tools folder row says, with why it's grayed out when it is. */
 	private useToolsFolderDesc(): string {
 		const unavailable = this.plugin.toolsFolderUnavailable();
 		const base =

@@ -213,7 +213,7 @@ export class SceneEditor extends Component {
 		}
 		const snap = (this.snapButton = tools.createEl("button", {
 			cls: "lm-editor-tool lm-editor-snap clickable-icon",
-			attr: { "aria-label": "Snap to the grid: points put down land on a grid's corners and centres", "aria-pressed": "false" },
+			attr: { "aria-label": "Snap to the grid: points put down land on a grid's corners and centers", "aria-pressed": "false" },
 		}));
 		setIcon(snap, "magnet");
 		snap.addEventListener("click", () => {
@@ -1363,7 +1363,7 @@ export class SceneEditor extends Component {
 			.setHeading()
 			.setDesc(
 				draft.scale
-					? "How long measured lines and paths take, for each way of travelling this scene uses. Modes are defined in Settings."
+					? "How long measured lines and paths take, for each way of traveling this scene uses. Modes are defined in Settings."
 					: "Travel times need a scale. Modes are defined in Settings."
 			);
 		const items = (): Array<{ name: string; speed: string }> => draft.travel.map(readTravelItem);
@@ -1696,11 +1696,11 @@ export class SceneEditor extends Component {
 			this.changed(true, false);
 		});
 		new Setting(el)
-			.setName("Colour")
+			.setName("Color")
 			.setDesc(
 				landmark.color
 					? `Its own: ${landmark.color}, for its pin${landmark.shape.kind === "point" ? "" : " and outline"}.`
-					: `The scene's colour, from its look. Pick one to make this landmark stand out.`
+					: `The scene's color, from its look. Pick one to make this landmark stand out.`
 			)
 			.addColorPicker((c) =>
 				c.setValue(landmark.color.startsWith("#") ? landmark.color : "#888888").onChange((value) => {
@@ -1711,7 +1711,7 @@ export class SceneEditor extends Component {
 			.addExtraButton((b) =>
 				b
 					.setIcon("rotate-ccw")
-					.setTooltip("Back to the scene's colour")
+					.setTooltip("Back to the scene's color")
 					.setDisabled(!landmark.color)
 					.onClick(() => {
 						landmark.color = "";

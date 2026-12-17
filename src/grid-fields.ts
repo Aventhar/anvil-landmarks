@@ -87,7 +87,7 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		new Setting(el)
 			.setName("Lined up at")
 			.setDesc(
-				`Where a ${grid.kind === "square" ? "square's corner" : grid.kind === "dots" ? "dot" : "hex's centre"} sits on the picture, in pixels: to line ` +
+				`Where a ${grid.kind === "square" ? "square's corner" : grid.kind === "dots" ? "dot" : "hex's center"} sits on the picture, in pixels: to line ` +
 					"the grid up with one printed on it. Or drag the handles on the picture."
 			)
 			.addText((t) => {
@@ -106,8 +106,8 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 	}
 
 	new Setting(el)
-		.setName("Colour")
-		.setDesc(style.color ? "Its lines and coordinates." : "Mid grey, which shows on light and dark pictures alike, until you pick one.")
+		.setName("Color")
+		.setDesc(style.color ? "Its lines and coordinates." : "Mid gray, which shows on light and dark pictures alike, until you pick one.")
 		.addColorPicker((c) =>
 			c.setValue(style.color.startsWith("#") ? style.color : "#6e6e6e").onChange((value) => {
 				style.color = value;
@@ -117,7 +117,7 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		.addExtraButton((b) =>
 			b
 				.setIcon("rotate-ccw")
-				.setTooltip("Back to mid grey")
+				.setTooltip("Back to mid gray")
 				.setDisabled(!style.color)
 				.onClick(() => {
 					style.color = "";

@@ -1,6 +1,6 @@
 /**
- * How landmarks look: pin size and colour, when labels show, the lift when pointed at,
- * and the labels' colour, background, font and size. Settings hold the vault's look;
+ * How landmarks look: pin size and color, when labels show, the lift when pointed at,
+ * and the labels' color, background, font and size. Settings hold the vault's look;
  * a scene's `look:` changes any of it for that scene, and a landmark's `color:` its
  * own pin and outline. What's left empty follows the theme. See DESIGN.md, step 10.
  * Plain code, no Obsidian.
@@ -35,7 +35,7 @@ export interface Look {
 	/** Pins grow a little and lift when pointed at. */
 	lift: boolean | null;
 	labelColor: string;
-	/** A colour, or "none" for labels with no background. */
+	/** A color, or "none" for labels with no background. */
 	labelBackground: string;
 	/** A family, or var(--font-…) for one of Obsidian's font settings. */
 	labelFont: string;
@@ -158,10 +158,10 @@ export function readLookValue(field: keyof Look, raw: unknown): Read<unknown> {
 		}
 		case "labelBackground":
 			if (value.toLowerCase() === "none") return { value: "none" };
-			return isColor(value) ? { value } : { problem: "should be a colour, such as #1e1e1e or white, or none." };
+			return isColor(value) ? { value } : { problem: "should be a color, such as #1e1e1e or white, or none." };
 		case "color":
 		case "labelColor":
-			return isColor(value) ? { value } : { problem: "should be a colour, such as #c0392b or teal." };
+			return isColor(value) ? { value } : { problem: "should be a color, such as #c0392b or teal." };
 		case "labelFont":
 			return value && !/[;{}<>]/.test(value) ? { value } : { problem: "should be a font's name, such as Georgia." };
 	}

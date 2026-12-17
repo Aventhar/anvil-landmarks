@@ -251,13 +251,13 @@ function listOf(value: unknown, key: string, check: Checker): unknown[] {
 const BLANK_LAYER: Omit<Layer, "name" | "content"> = { at: { x: 0, y: 0 }, size: null, scale: null, opacity: 1, hidden: false, locked: false, zoom: null };
 
 
-/** A grid layer's style: its colour, line weight, heavier lines and coordinates. What can't be read is the default. */
+/** A grid layer's style: its color, line weight, heavier lines and coordinates. What can't be read is the default. */
 function readGridStyle(item: Record_, where: string, check: Checker): GridStyle {
 	const style: GridStyle = { ...DEFAULT_GRID_STYLE };
 	const color = text(item.color);
 	if (color) {
 		if (isColor(color)) style.color = color;
-		else check.warn(`${where}, color`, "should be a colour, such as #3a5a8a or black. It's ignored for now.");
+		else check.warn(`${where}, color`, "should be a color, such as #3a5a8a or black. It's ignored for now.");
 	}
 	if (item.weight !== undefined && item.weight !== null) {
 		const n = Number(item.weight);
@@ -431,12 +431,12 @@ function crossCheck(scene: Scene, check: Checker): void {
 	}
 }
 
-/** A landmark's colour, or "" when it has none or it isn't one. */
+/** A landmark's color, or "" when it has none or it isn't one. */
 function colorOf(value: unknown, where: string, check: Checker): string {
 	const color = text(value);
 	if (!color) return "";
 	if (isColor(color)) return color;
-	check.warn(where, "should be a colour, such as #c0392b or teal. It's ignored for now.");
+	check.warn(where, "should be a color, such as #c0392b or teal. It's ignored for now.");
 	return "";
 }
 

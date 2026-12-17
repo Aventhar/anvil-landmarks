@@ -104,8 +104,8 @@ async function float(
 
 	// macOS takes the window full screen on its own schedule — sometimes before it can
 	// be caught, sometimes a moment after. So for a few seconds, any move to full
-	// screen is undone as it lands, and the window centred again once it is back.
-	const centre = (): void => {
+	// screen is undone as it lands, and the window centered again once it is back.
+	const center = (): void => {
 		if (target.isDestroyed() || origin.isDestroyed() || target.isFullScreen()) return;
 		const area = origin.getBounds();
 		const width = Math.min(size.width, area.width - 80);
@@ -122,17 +122,17 @@ async function float(
 	};
 
 	target.on("enter-full-screen", leave);
-	target.on("leave-full-screen", centre);
+	target.on("leave-full-screen", center);
 	leave();
-	centre();
+	center();
 
 	await pause(4000);
 	if (target.isDestroyed()) return;
 	// After this, full screen is the user's own choice again.
 	target.removeListener("enter-full-screen", leave);
-	target.removeListener("leave-full-screen", centre);
+	target.removeListener("leave-full-screen", center);
 	leave();
-	centre();
+	center();
 }
 
 function pause(ms: number): Promise<void> {

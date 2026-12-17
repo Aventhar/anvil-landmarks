@@ -129,7 +129,7 @@ export class UnitModal extends Modal {
 }
 
 /**
- * The built-in units, to see, and to write your way: "meter" for "metre", or a unit
+ * The built-in units, to see, and to write your way: "metre" for "meter", or a unit
  * left out of the menus. Their symbols and sizes are fixed, as scenes are written with
  * them; the built-in name and plural still read.
  */
@@ -155,7 +155,7 @@ export class BuiltInUnitsModal extends Modal {
 			cls: "setting-item-description",
 			text: time
 				? "Name a unit your way: a day of travel as a march, say. The built-in names still read, and a day is a travel mode's hours of travel."
-				: "Write a unit your way, such as meter for metre, or leave it out of the units measurements can be shown in. Symbols and sizes are fixed, as scenes are written with them; the built-in names still read.",
+				: "Write a unit your way, such as metre for meter, or leave it out of the units measurements can be shown in. Symbols and sizes are fixed, as scenes are written with them; the built-in names still read.",
 		});
 		const problemEl = this.contentEl.createDiv({ cls: "lm-unit-problem" });
 		let save: ((enabled: boolean) => void) | null = null;

@@ -95,7 +95,7 @@ export function areaText(squarePixels: number, ruler: SceneRuler, decimals: Deci
 	return `${shown} ${unit ? unit.def.symbol : ruler.written}²`;
 }
 
-/** What can be measured: a straight line, a path, an area, or a circle from its centre to its edge. */
+/** What can be measured: a straight line, a path, an area, or a circle from its center to its edge. */
 export type MeasureKind = "ruler" | "path" | "area" | "radius";
 
 export interface Figure {

@@ -27,7 +27,7 @@ describe("shapes", () => {
 
 	it("puts an area's label in its middle, inside it even when it's bent round", () => {
 		expect(anchorOf(square)).toEqual({ x: 50, y: 50 });
-		// A C shape: its centre of mass is in the gap.
+		// A C shape: its center of mass is in the gap.
 		const c: LandmarkShape = {
 			kind: "area",
 			points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 20 }, { x: 20, y: 20 }, { x: 20, y: 80 }, { x: 100, y: 80 }, { x: 100, y: 100 }, { x: 0, y: 100 }],

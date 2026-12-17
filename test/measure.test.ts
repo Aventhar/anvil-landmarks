@@ -71,8 +71,8 @@ describe("measuring", () => {
 	it("measures in the scene's units, converting from the scale's", () => {
 		const scene = { scale: { pixels: 40, amount: 1, unit: "ft" }, units: "" };
 		expect(lengthText(400, sceneRuler(scene, units), "auto")).toBe("10 ft");
-		const inMetres = sceneRuler({ ...scene, units: "m" }, units);
-		expect(lengthText(400, inMetres, 2)).toBe("3.05 m");
+		const inMeters = sceneRuler({ ...scene, units: "m" }, units);
+		expect(lengthText(400, inMeters, 2)).toBe("3.05 m");
 		expect(areaText(1600 * 100, sceneRuler(scene, units), "auto")).toBe("100 ft²");
 		// Shown in another unit on the spot.
 		expect(lengthText(400, sceneRuler(scene, units, "in"), 0)).toBe("120 in");

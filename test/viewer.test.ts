@@ -57,7 +57,7 @@ describe("the camera", () => {
 	const picture = { width: 2000, height: 1000 };
 	const view = { width: 800, height: 600 };
 
-	it("fits the whole picture, centred, with a margin", () => {
+	it("fits the whole picture, centered, with a margin", () => {
 		const camera = fit(picture, view);
 		expect(camera.zoom).toBeCloseTo(768 / 2000);
 		expect(camera.x).toBeCloseTo(16);

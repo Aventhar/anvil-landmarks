@@ -56,7 +56,7 @@ export function insidePolygon(point: Point, points: Point[]): boolean {
 	return inside;
 }
 
-/** An area's centre of mass, or the average of its points when it has no size. */
+/** An area's center of mass, or the average of its points when it has no size. */
 function centroid(points: Point[]): Point {
 	let area = 0;
 	let x = 0;
@@ -75,7 +75,7 @@ function centroid(points: Point[]): Point {
 
 /**
  * The middle of the widest stretch inside an area along a level line: for an outline
- * bent round so its centre of mass falls outside it, like an L or a C.
+ * bent round so its center of mass falls outside it, like an L or a C.
  */
 function widestInside(points: Point[], y: number): Point | null {
 	const crossings: number[] = [];
@@ -121,15 +121,15 @@ export function midway(points: Point[]): Point {
 export function anchorOf(shape: LandmarkShape): Point {
 	if (shape.kind === "point") return shape.at;
 	if (shape.kind === "path") return midway(shape.points);
-	const centre = centroid(shape.points);
-	if (insidePolygon(centre, shape.points)) return centre;
+	const center = centroid(shape.points);
+	if (insidePolygon(center, shape.points)) return center;
 	const box = bounds(shape.points);
-	// Try level lines through the centre, then spread out, until one is inside.
+	// Try level lines through the center, then spread out, until one is inside.
 	for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
-		const across = widestInside(shape.points, t === 0.5 ? centre.y : box.y + box.height * t);
+		const across = widestInside(shape.points, t === 0.5 ? center.y : box.y + box.height * t);
 		if (across) return across;
 	}
-	return centre;
+	return center;
 }
 
 /** A shape moved by an offset, kept on the picture as a whole: it stops at the edge rather than changing. */

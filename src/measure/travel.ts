@@ -1,5 +1,5 @@
 /**
- * Travel time: how long a length takes for each way of travelling the user defines.
+ * Travel time: how long a length takes for each way of traveling the user defines.
  * Speeds are written as people say them (3 mph, 30 mi per day, 5 knots, 2 hexes per
  * watch), and times in the largest sensible units (2 days 3 h). See DESIGN.md,
  * "Travel time". Plain code, no Obsidian, so it's tested on its own.
@@ -16,7 +16,7 @@ export interface TravelModeDef {
 	icon: string;
 	/** As written: "3 mph", "30 mi per day". */
 	speed: string;
-	/** Hours of travel in a day, or null for travelling round the clock. */
+	/** Hours of travel in a day, or null for traveling round the clock. */
 	hoursPerDay: number | null;
 }
 

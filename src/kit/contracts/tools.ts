@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.3.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.4.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * What Anvil-Tools offers the rest of the suite.
  *
@@ -37,7 +37,7 @@ export interface FontToInstall {
 	/** "400", or "100 900" for a variable font. */
 	weight: string;
 	style: "normal" | "italic";
-	/** What its licence allows, if known: installable, editable, preview, restricted. */
+	/** What its license allows, if known: installable, editable, preview, restricted. */
 	embedding?: string;
 	/** A name for the file, such as "Lora-Bold.woff2". */
 	fileName: string;

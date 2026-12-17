@@ -22,16 +22,16 @@ export interface ZoomLimits {
 /** Room left around a fitted picture, in screen pixels. */
 export const FIT_MARGIN = 16;
 
-/** The camera that shows the whole picture, centred. */
+/** The camera that shows the whole picture, centered. */
 export function fit(picture: Size, view: Size, margin = FIT_MARGIN): Camera {
 	const width = Math.max(view.width - 2 * margin, 1);
 	const height = Math.max(view.height - 2 * margin, 1);
 	const zoom = Math.min(width / picture.width, height / picture.height);
-	return centred(picture, view, zoom);
+	return centered(picture, view, zoom);
 }
 
-/** The picture at this zoom, centred in the view. */
-export function centred(picture: Size, view: Size, zoom: number): Camera {
+/** The picture at this zoom, centered in the view. */
+export function centered(picture: Size, view: Size, zoom: number): Camera {
 	return {
 		x: (view.width - picture.width * zoom) / 2,
 		y: (view.height - picture.height * zoom) / 2,

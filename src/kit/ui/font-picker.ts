@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.3.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.4.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Choosing a font from everywhere one can come from: Obsidian's font settings, the
  * Import fonts tool, fonts loaded in Obsidian (its own, themes', snippets', other plugins'),
@@ -67,7 +67,7 @@ function canAskForComputerFonts(win: Window): boolean {
 export class FontPickerModal extends SuggestModal<FontChoice> {
 	constructor(
 		app: App,
-		/** Families of Anvil-Tools' Import fonts tool, labelled as such. Empty without it. */
+		/** Families of Anvil-Tools' Import fonts tool, labeled as such. Empty without it. */
 		private anvilFamilies: () => string[],
 		private onPick: (value: string) => void,
 		private initialQuery = ""
