@@ -24,6 +24,8 @@ export interface WindowHost {
 	openInTab(file: TFile, index: number): Promise<void>;
 	/** Null on mobile, where scenes aren't edited. */
 	editScene: ((target: SceneTarget) => void) | null;
+	/** Opens the scene sidebar on a scene. */
+	showSidebar(target: SceneTarget): void;
 }
 
 /** The first scene in a note, and which scene block it is. */
@@ -86,6 +88,7 @@ export function drawWindow(host: WindowHost, el: HTMLElement, spec: SceneWindowS
 				start: { focus, zoom: spec.zoom ?? null, study: spec.study ?? null },
 				openInTab: () => void host.openInTab(file, found.index),
 				edit: host.editScene ? () => host.editScene?.(target) : undefined,
+				sidebar: () => host.showSidebar(target),
 			})
 		);
 		if (problems.length) {

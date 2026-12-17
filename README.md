@@ -103,8 +103,8 @@ from `Aventhar/anvil-landmarks`. Built so far:
   scene's views; `study: where` (or `reveal`, `what`) opens study mode, for a
   self-test at the end of a lesson; `height` sets how tall it is. A window shows the
   first scene in its note.
-- **The scene sidebar** (command: **Show scene sidebar**): the scene in the note
-  you're reading, beside it. Switch views, show and hide layers and overlays, change
+- **The scene sidebar** (the toolbar's sidebar button, or the command **Show scene
+  sidebar**): the scene in the note you're reading, beside it. Switch views, show and hide layers and overlays, change
   a grid, set a **default view** to go back to, start measuring, and find a landmark
   by name to center the scene on it. Changes go straight into the note, and the last few can be
   undone from the sidebar.

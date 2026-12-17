@@ -183,6 +183,8 @@ export interface ViewerOptions {
 	openInTab?: () => void;
 	/** Shown as a toolbar button when given: desktop only, where scenes are edited. */
 	edit?: () => void;
+	/** Shown as a toolbar button when given: opens the scene sidebar on this scene. */
+	sidebar?: () => void;
 	/** In the scene editor: landmarks are selected and dragged rather than opened. */
 	editing?: ViewerEditing;
 	/** The landmark selected in the editor, drawn as selected. */
@@ -396,6 +398,7 @@ export class SceneViewer extends Component {
 				else this.startStudy();
 			});
 		}
+		if (this.options.sidebar) button("panel-right", "Scene sidebar: views, layers and landmarks", this.options.sidebar);
 		if (this.options.edit) button("pencil", "Edit scene", this.options.edit);
 		if (this.options.openInTab) button("external-link", "Open in its own tab", this.options.openInTab);
 	}

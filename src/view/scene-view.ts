@@ -31,7 +31,8 @@ export class SceneView extends ItemView {
 	constructor(
 		leaf: WorkspaceLeaf,
 		private noteIndex: NoteLandmarkIndex,
-		private edit?: (file: TFile, index: number) => void
+		private edit?: (file: TFile, index: number) => void,
+		private sidebar?: (file: TFile, index: number) => void
 	) {
 		super(leaf);
 	}
@@ -136,6 +137,7 @@ export class SceneView extends ItemView {
 				inTab: true,
 				camera,
 				edit: edit ? () => edit(file, index) : undefined,
+				sidebar: this.sidebar ? () => this.sidebar?.(file, index) : undefined,
 				notes: index === 0 ? this.noteIndex.on(file.path).landmarks : [],
 			})
 		);

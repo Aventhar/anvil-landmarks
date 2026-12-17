@@ -75,7 +75,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		const edit = canEdit ? (file: TFile, index: number) => void this.editScene({ file, index }) : undefined;
 
 		this.noteIndex = this.addChild(new NoteLandmarkIndex(this.app));
-		this.registerView(SCENE_VIEW_TYPE, (leaf) => new SceneView(leaf, this.noteIndex, edit));
+		this.registerView(SCENE_VIEW_TYPE, (leaf) => new SceneView(leaf, this.noteIndex, edit, (file, index) => void this.showSidebar({ file, index })));
 		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
 		const presets = (): GridPreset[] => this.data.gridPresets;
 		this.registerView(
@@ -117,6 +117,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 						inTab: false,
 						openInTab: () => void this.blockTarget(source, el, ctx).then((t) => t && this.openInTab(t.file, t.index)),
 						edit: canEdit ? () => void this.blockTarget(source, el, ctx).then((t) => t && this.editScene(t)) : undefined,
+						sidebar: () => void this.blockTarget(source, el, ctx).then((t) => t && this.showSidebar(t)),
 					})
 				);
 				ctx.addChild(child);
@@ -183,8 +184,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		return this.tools?.fonts().map((f) => f.family) ?? [];
 	}
 
-	/** Opens the scene sidebar in the right sidebar, or brings it forward. */
-	async showSidebar(): Promise<void> {
+	/** Opens the scene sidebar in the right sidebar, or brings it forward; on a scene, when given one. */
+	async showSidebar(target?: SceneTarget): Promise<void> {
 		const { workspace } = this.app;
 		let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(SIDEBAR_VIEW_TYPE)[0] ?? null;
 		if (!leaf) {
@@ -192,6 +193,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			await leaf?.setViewState({ type: SIDEBAR_VIEW_TYPE, active: true });
 		}
 		if (leaf) await workspace.revealLeaf(leaf);
+		if (target && leaf?.view instanceof SceneSidebarView) leaf.view.showScene(target.file, target.index);
 	}
 
 	async save(): Promise<void> {
@@ -432,6 +434,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			noteIndex: this.noteIndex,
 			openInTab: (file, index) => this.openInTab(file, index),
 			editScene: Platform.isMobile ? null : (target) => void this.editScene(target),
+			showSidebar: (target) => void this.showSidebar(target),
 		};
 	}
 

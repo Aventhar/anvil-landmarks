@@ -147,6 +147,11 @@ export class SceneSidebarView extends ItemView {
 		}
 	}
 
+	/** Shows a scene asked for by name, such as the one whose toolbar button opened the sidebar. */
+	showScene(file: TFile, index: number): void {
+		this.show(file, index);
+	}
+
 	private show(file: TFile | null, index: number): void {
 		if (file === this.file && index === this.index) return;
 		this.file = file;

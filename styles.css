@@ -1065,6 +1065,23 @@ button.anvil-color-swatch:focus-visible {
 	box-shadow: none;
 }
 
+/*
+ * In Live Preview, Obsidian puts its "Edit this block" button in the block's top right
+ * corner (4px in, 28px wide). Keep that corner clear: the toolbar over the picture moves
+ * left of it, and a strip along the top leaves room at its end.
+ */
+.cm-embed-block.cm-lang-anvil-landmarks {
+	--lm-edit-button-room: calc(var(--anvil-space-1) + 28px + var(--anvil-space-2));
+}
+
+.cm-embed-block.cm-lang-anvil-landmarks .anvil-landmarks .lm-area > .lm-toolbar {
+	right: calc(var(--lm-edit-button-room) + var(--anvil-space-2));
+}
+
+.cm-embed-block.cm-lang-anvil-landmarks .anvil-landmarks .lm-strip:first-child {
+	padding-right: var(--lm-edit-button-room);
+}
+
 .anvil-landmarks .lm-strip .lm-readout {
 	padding: 0;
 	background-color: transparent;
