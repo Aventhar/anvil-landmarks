@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	DEFAULT_STYLE,
+	withRecentColor,
+	textBox,
 	DrawShape,
 	draggedBox,
 	drawingSvg,
@@ -116,5 +118,69 @@ describe("drawing colors", () => {
 		expect(plainColor("var(--anvil-color-rust, #a33b2a)")).toBe("#a33b2a");
 		expect(plainColor("var(--x, rgb(1, 2, 3))")).toBe("rgb(1, 2, 3)");
 		expect(plainColor("#123")).toBe("#123");
+	});
+});
+
+describe("recent colors", () => {
+	it("puts the color used first, once, whatever its case", () => {
+		expect(withRecentColor(["#112233", "#AABBCC", "red"], "#aabbcc")).toEqual(["#aabbcc", "#112233", "red"]);
+	});
+
+	it("drops the oldest past the limit", () => {
+		expect(withRecentColor(["a", "b", "c"], "d", 3)).toEqual(["d", "a", "b"]);
+	});
+
+	it("doesn't keep no color", () => {
+		expect(withRecentColor(["red"], "  ")).toEqual(["red"]);
+	});
+});
+
+describe("text in a drawing", () => {
+	const text: DrawShape = {
+		kind: "text",
+		points: [{ x: 100, y: 50 }],
+		closed: false,
+		rotation: 30,
+		style: { stroke: "#ffffff", width: 3, fill: "#222222" },
+		text: { value: "Old <mill> & weir\nNorth bank", size: 20, font: "serif" },
+	};
+
+	it("is written as text, a line to a tspan, escaped", () => {
+		const svg = drawingSvg({ size: { width: 400, height: 300 }, shapes: [text], foreign: "" });
+		expect(svg).toContain('<text x="100" y="50" font-size="20" font-family="serif" fill="#222222" stroke="#ffffff" stroke-width="3"');
+		expect(svg).toContain('transform="rotate(30 100 50)"');
+		expect(svg).toContain(">Old &lt;mill&gt; &amp; weir</tspan>");
+		expect(svg).toContain('<tspan x="100" dy="24">North bank</tspan>');
+	});
+
+	it("reads back as it was, beside what another app drew", () => {
+		const svg = drawingSvg({ size: { width: 400, height: 300 }, shapes: [text], foreign: '  <text x="1" y="2">Theirs</text>' });
+		const read = readDrawing(svg, { width: 1, height: 1 });
+		expect(read.shapes).toEqual([text]);
+		expect(read.foreign).toBe('  <text x="1" y="2">Theirs</text>');
+	});
+
+	it("is hit anywhere in its box, turned with it", () => {
+		const flat = { ...text, rotation: 0 };
+		const box = textBox(flat);
+		expect(box.lines).toEqual(["Old <mill> & weir", "North bank"]);
+		expect(box.h).toBeCloseTo(48);
+		expect(hitsShape(flat, { x: 110, y: 60 }, 1)).toBe(true);
+		expect(hitsShape(flat, { x: 90, y: 60 }, 1)).toBe(false);
+		// Turned 90°, it hangs down from its corner, to the left.
+		const down = { ...text, rotation: 90 };
+		expect(hitsShape(down, { x: 90, y: 60 }, 1)).toBe(true);
+		expect(outline(down).points[0]).toEqual({ x: 100, y: 50 });
+	});
+
+	it("moves by its corner", () => {
+		expect(movedShape(text, 5, -5).points).toEqual([{ x: 105, y: 45 }]);
+	});
+
+	it("isn't read without words, or with an unknown font", () => {
+		const blank = drawingSvg({ size: { width: 10, height: 10 }, shapes: [{ ...text, text: { value: "  ", size: 20, font: "serif" } }], foreign: "" });
+		expect(readDrawing(blank, { width: 1, height: 1 }).shapes).toEqual([]);
+		const odd = drawingSvg({ size: { width: 10, height: 10 }, shapes: [text], foreign: "" }).replace("&quot;serif&quot;", "&quot;Papyrus&quot;");
+		expect(readDrawing(odd, { width: 1, height: 1 }).shapes[0].text?.font).toBe("sans-serif");
 	});
 });

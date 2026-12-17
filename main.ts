@@ -84,7 +84,17 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		const edit = canEdit ? (file: TFile, index: number) => void this.editScene({ file, index }) : undefined;
 
 		this.noteIndex = this.addChild(new NoteLandmarkIndex(this.app));
-		this.registerView(SCENE_VIEW_TYPE, (leaf) => new SceneView(leaf, this.noteIndex, edit, (file, index) => void this.showSidebar({ file, index })));
+		this.registerView(
+			SCENE_VIEW_TYPE,
+			(leaf) =>
+				new SceneView(
+					leaf,
+					this.noteIndex,
+					edit,
+					(file, index) => void this.showSidebar({ file, index }),
+					(file, index) => new ExportSceneModal(this.exchangeHost(), file, index).open()
+				)
+		);
 		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
 		const presets = (): GridPreset[] => this.data.gridPresets;
 		this.registerView(

@@ -26,7 +26,7 @@ export interface EditorPlugin {
 	/** Which notes are landmarks on which scene. */
 	noteIndex: NoteLandmarkIndex;
 	/** Settings, for grid presets, and saving them, and the vault's look. */
-	data: { gridPresets: GridPreset[]; look: Look };
+	data: { gridPresets: GridPreset[]; look: Look; recentColors: string[] };
 	save(): Promise<void>;
 	/** The Import fonts tool's families, for the label font. */
 	fontFamilies(): string[];

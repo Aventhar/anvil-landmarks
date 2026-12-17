@@ -5,6 +5,7 @@
  * Plain code, no Obsidian.
  */
 
+import { RECENT_COLORS } from "./drawing/model";
 import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { DECIMALS, Decimals } from "./measure/measure";
 import { BUILT_IN_UNITS, OLD_BUILT_IN_NAMES, UnitDef, UnitTweaks, builtInTimes } from "./measure/units";
@@ -67,10 +68,12 @@ export interface LandmarksData {
 	look: Look;
 	/** The user's changes to built-in units, by the unit's built-in name. */
 	builtInUnits: UnitTweaks;
+	/** The colors last used in drawings, newest first. */
+	recentColors: string[];
 }
 
 export function defaultData(): LandmarksData {
-	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), gridPresets: [], look: blankLook(), builtInUnits: {} };
+	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), gridPresets: [], look: blankLook(), builtInUnits: {}, recentColors: [] };
 }
 
 /** Saved settings as this version reads them: anything missing or unknown gets its default. */
@@ -92,6 +95,9 @@ export function migrateData(saved: unknown): LandmarksData {
 	data.look = readSavedLook(record.look);
 	data.builtInUnits = readUnitTweaks(record.builtInUnits);
 	if (Array.isArray(record.gridPresets)) data.gridPresets = record.gridPresets.map(readGridPreset).filter((p): p is GridPreset => p !== null);
+	if (Array.isArray(record.recentColors)) {
+		data.recentColors = record.recentColors.filter((c): c is string => typeof c === "string" && c.trim() !== "").slice(0, RECENT_COLORS);
+	}
 	return data;
 }
 

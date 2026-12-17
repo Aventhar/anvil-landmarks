@@ -186,8 +186,10 @@ describe("settings", () => {
 			gridPresets: [],
 			look: blankLook(),
 			builtInUnits: {},
+			recentColors: [],
 		});
 		expect(migrateData({ travel: [] }).travel).toEqual([]);
+		expect(migrateData({ recentColors: ["#a83232", 4, "", "teal"] }).recentColors).toEqual(["#a83232", "teal"]);
 		expect(migrateData({ gridPresets: [{ name: "Wilds", grid: "HEX 6 mi offset 3,4", opacity: 2, major: 5 }, { name: "Bad", grid: "circle 5" }] }).gridPresets).toEqual([
 			{ name: "Wilds", grid: "hex 6 mi flat", color: "", weight: 1, opacity: 0.4, major: 5, labels: false, rule: "straight" },
 		]);

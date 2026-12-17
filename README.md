@@ -48,9 +48,12 @@ from `Aventhar/anvil-landmarks`. Built so far:
   **Make it a note** turns a block landmark into a note of its own.
 - **Drawing layers** (desktop, in the editor): add a drawing from the Layers heading,
   then draw on it with lines (click point by point; click the first again to close),
-  freehand, rectangles, ellipses, triangles and hexagons (Shift for even sides). Set
-  the line color, width and fill; pick a shape to move it, turn it or delete it.
-  Drawings are saved as SVG files in the Anvil folder's Drawings, so other apps can
+  freehand, rectangles, ellipses, triangles and hexagons (Shift for even sides), and
+  text (click where it starts, then type; it can have an outline so it reads on a busy
+  picture). Set the line color, width and fill, with the colors you used last a click
+  away; pick a shape to move it, turn it or delete it. Text uses the kinds of font
+  every device has (sans-serif, serif, monospace, handwriting), because a drawing is a
+  picture file other apps open too. Drawings are saved as SVG files in the Anvil folder's Drawings, so other apps can
   open them, and what they add is kept.
 - **Measuring**: the toolbar's ruler measures a line, a path, an area or a radius,
   in the scene's units, shown in another on the spot. Path and area landmarks show
@@ -140,7 +143,8 @@ from `Aventhar/anvil-landmarks`. Built so far:
   landmarks show too. Drag a note's landmark to move it (its `landmark-at` is
   rewritten), and the toolbar's **Add a landmark note** button makes a new note where
   you click, already placed on the scene.
-- **Exporting and importing scenes**: the command **Export scene** writes one
+- **Exporting and importing scenes**: **Export scene** (a command, and in a scene
+  tab's ⋯ menu) writes one
   `.scene.json` file to the Anvil folder's Exports with the scene, its pictures,
   drawings and icon pictures, the units and travel modes it uses, and optionally the
   rest of its note and its landmark notes. **Import scene** brings one into any vault,

@@ -23,9 +23,10 @@ import { gridText, iconText, scaleText } from "../scene/write";
 import { viewSizeText, readViewSize, readIcon, readScale } from "../scene/values";
 import { findPicture } from "../view/picture";
 import { CanvasTool, GridHandle, SceneViewer, SketchHost, SketchTool } from "../view/viewer";
-import { DEFAULT_STYLE, DrawStyle, Drawing, drawingSvg, emptyDrawing, movedShape, DrawShape } from "../drawing/model";
+import { DEFAULT_STYLE, DEFAULT_TEXT, DrawStyle, Drawing, TextSpec, drawingSvg, emptyDrawing, movedShape, DrawShape, withRecentColor } from "../drawing/model";
 import {
 	DRAW_TOOLS,
+	TextModal,
 	Drawings,
 	copyDrawings,
 	drawingFields,
@@ -108,7 +109,7 @@ export interface EditorHost {
 	/** Which notes are landmarks on which scene. */
 	noteIndex: NoteLandmarkIndex;
 	/** Settings, for grid presets, and saving a new one, and the vault's look. */
-	data: { gridPresets: GridPreset[]; look: Look };
+	data: { gridPresets: GridPreset[]; look: Look; recentColors: string[] };
 	save(): Promise<void>;
 	/** The Import fonts tool's families, for the label font. */
 	fontFamilies(): string[];
@@ -169,6 +170,8 @@ export class SceneEditor extends Component {
 	private drawToolsEl!: HTMLElement;
 	/** How new shapes are drawn: the last line, width and fill set. */
 	private drawStyle: DrawStyle = { ...DEFAULT_STYLE };
+	/** The size and font new text takes. */
+	private drawText: TextSpec = { ...DEFAULT_TEXT };
 	/** The shape picked on the canvas, in the selected drawing layer. */
 	private pickedShape: number | null = null;
 	/** A picked shape as it was when a drag began, so the drag moves it from there. */
@@ -679,6 +682,17 @@ export class SceneEditor extends Component {
 					if (dx || dy) this.changed(true, false);
 				}
 				this.viewer?.refreshLayers();
+			},
+			placeText: (at) => {
+				new TextModal(this.app, (value) => {
+					const c = current();
+					if (!c) return;
+					const style: DrawStyle = { stroke: "", width: 3, fill: this.drawStyle.stroke || "#000000" };
+					c.drawing.shapes.push({ kind: "text", points: [at], closed: false, rotation: 0, style, text: { ...this.drawText, value } });
+					this.changed(true, false);
+					this.pickShape(c.drawing.shapes.length - 1);
+					this.viewer?.refreshLayers();
+				}).open();
 			},
 		};
 	}
@@ -1880,6 +1894,7 @@ export class SceneEditor extends Component {
 				drawing: this.drawingOf(layer),
 				picked: this.pickedShape,
 				style: this.drawStyle,
+				text: this.drawText,
 				changed: (step, redraw) => {
 					if (step) this.changed(false, false);
 					this.viewer?.refreshLayers();
@@ -1887,6 +1902,11 @@ export class SceneEditor extends Component {
 				},
 				deletePicked: () => this.deletePickedShape(),
 				draw: () => this.setSketchTool("freehand"),
+				recent: this.host.data.recentColors,
+				usedColor: (color) => {
+					this.host.data.recentColors = withRecentColor(this.host.data.recentColors, color);
+					void this.host.save();
+				},
 			});
 		}
 

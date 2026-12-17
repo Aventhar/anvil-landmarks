@@ -4,7 +4,7 @@
  * renamed, and redraws when it changes, keeping where you were looking.
  */
 
-import { ItemView, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
 import { Scene } from "../scene/types";
@@ -32,9 +32,23 @@ export class SceneView extends ItemView {
 		leaf: WorkspaceLeaf,
 		private noteIndex: NoteLandmarkIndex,
 		private edit?: (file: TFile, index: number) => void,
-		private sidebar?: (file: TFile, index: number) => void
+		private sidebar?: (file: TFile, index: number) => void,
+		private exportScene?: (file: TFile, index: number) => void
 	) {
 		super(leaf);
+	}
+
+	/** The tab's own menu: the scene's actions, export among them. */
+	onPaneMenu(menu: Menu, source: string): void {
+		const file = this.app.vault.getFileByPath(this.state.note);
+		const { index } = this.state;
+		if (file) {
+			const { edit, sidebar, exportScene } = this;
+			if (edit) menu.addItem((item) => item.setSection("action").setTitle("Edit scene").setIcon("pencil").onClick(() => edit(file, index)));
+			if (sidebar) menu.addItem((item) => item.setSection("action").setTitle("Scene sidebar").setIcon("panel-right").onClick(() => sidebar(file, index)));
+			if (exportScene) menu.addItem((item) => item.setSection("action").setTitle("Export scene").setIcon("package").onClick(() => exportScene(file, index)));
+		}
+		super.onPaneMenu(menu, source);
 	}
 
 	getViewType(): string {

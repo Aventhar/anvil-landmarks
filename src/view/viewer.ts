@@ -18,7 +18,7 @@
 import { BoxKind, DrawShape, DrawStyle, Drawing, draggedBox, isBoxKind, outline, shapeAt, shapePath, thinned } from "../drawing/model";
 import { fittedSize, setSize } from "./fit-size";
 import { cellsText, gridCount, ruleGrid } from "../measure/grid-rules";
-import { App, Component, Keymap, MarkdownRenderer, Menu, TFile, setIcon } from "obsidian";
+import { App, Component, Keymap, MarkdownRenderer, Menu, TAbstractFile, TFile, setIcon } from "obsidian";
 import { Calibration, Corner, LandmarkShape, Point, Scene, Size } from "../scene/types";
 import { measuring, onMeasuringChange } from "../measure/current";
 import { MeasureKind, figures, figuresText, formatNumber, lengthText, sceneRuler } from "../measure/measure";
@@ -112,7 +112,7 @@ const CLOSE_NEAR = 10;
 export type CanvasTool = "select" | "point" | "area" | "path" | "draw";
 
 /** What drawing does on a drawing layer: pick shapes to move, or draw one of a kind. */
-export type SketchTool = "pick" | "path" | "freehand" | BoxKind;
+export type SketchTool = "pick" | "path" | "freehand" | "text" | BoxKind;
 
 /**
  * Drawing on the editor's selected drawing layer. Points cross between the picture and
@@ -132,6 +132,8 @@ export interface SketchHost {
 	add(shape: DrawShape): void;
 	/** The picked shape moved by (dx, dy) in the drawing, so far; `done` when let go. */
 	move(index: number, dx: number, dy: number, done: boolean): void;
+	/** A click with the text tool: asks for the words, then adds them there (in the drawing). */
+	placeText(at: Point): void;
 }
 
 /** What the scene editor does with the canvas. */
@@ -376,6 +378,15 @@ export class SceneViewer extends Component {
 		this.overlaysEl = this.areaEl.createDiv({ cls: "lm-overlays" });
 		this.drawToolbar(this.areaEl);
 		root.toggleClass("lm-viewer-editing", this.options.editing !== undefined);
+		// A layer's file made or changed (a drawing saved, a picture replaced): draw it again.
+		const layerFileChanged = (file: TAbstractFile): void => {
+			if (!(file instanceof TFile) || !this.picture) return;
+			const { scene, app, sourcePath } = this.options;
+			const uses = scene.layers.some((l) => "file" in l.content && findPicture(app, l.content.file, sourcePath) === file);
+			if (uses) this.refreshLayers();
+		};
+		this.registerEvent(this.options.app.vault.on("create", layerFileChanged));
+		this.registerEvent(this.options.app.vault.on("modify", layerFileChanged));
 		this.applyLook();
 		this.readoutEl = this.areaEl.createDiv({ cls: "lm-readout", attr: { "aria-hidden": "true" } });
 		this.placeToolbar();
@@ -1212,7 +1223,7 @@ export class SceneViewer extends Component {
 	private sketchDown(event: PointerEvent, point: Point): boolean {
 		const sketch = this.sketchHost();
 		const tool = sketch?.tool();
-		if (!sketch || !tool || tool === "path" || !this.picture || this.measureKind || this.tracing) return false;
+		if (!sketch || !tool || tool === "path" || tool === "text" || !this.picture || this.measureKind || this.tracing) return false;
 		const at = toPicture(this.camera, point);
 		if (tool === "pick") {
 			const drawing = sketch.drawing();
@@ -1281,12 +1292,17 @@ export class SceneViewer extends Component {
 	private sketchClick(point: Point): void {
 		const sketch = this.sketchHost();
 		if (!sketch || !this.picture) return;
-		if (sketch.tool() !== "path") {
-			if (sketch.tool() === "pick") sketch.select(null);
+		const tool = sketch.tool();
+		if (tool !== "path" && tool !== "text") {
+			if (tool === "pick") sketch.select(null);
 			return;
 		}
 		const at = toPicture(this.camera, point);
 		if (at.x < 0 || at.y < 0 || at.x > this.picture.width || at.y > this.picture.height) return;
+		if (tool === "text") {
+			sketch.placeText(sketch.toDrawing(this.snapped(onPicture(at, this.picture))));
+			return;
+		}
 		const here = this.snapped(onPicture(at, this.picture));
 		const path = (this.sketchPath ??= { points: [], pointer: null });
 		const near = (p: Point, distance: number): boolean => {

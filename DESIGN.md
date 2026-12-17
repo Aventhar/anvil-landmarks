@@ -823,13 +823,21 @@ export. An exported file can be shared on its own: everything the scene needs is
     shows the unsaved drawing as a data URL. Each shape is a `<path>` with
     `data-lm-shape`; anything else in the file is kept, under the shapes. Palette
     colors are written as their values. Box shapes snap their corners to the grid;
-    lines snap each point. Later: a color picker with recent colors, text.*
+    lines snap each point. Recent colors: the last 8 used in drawings, kept in
+    settings, show as small swatches before each drawing color (`withRecentColor`).
+    Text: a click with the text tool asks for the words; it's a `<text>` with a
+    `<tspan>` a line, its color the fill and an outline the stroke (`paint-order`),
+    turned about its top left corner, `data-lm-shape` carrying its words, size and
+    font. Its font is one of the generic families: a drawing shows as a picture, which
+    can't use fonts the app loaded, and other apps open it too. A viewer draws its
+    layers again when one of their files is made or changed, so a saved drawing shows
+    at once.*
 15. **Exporting and importing scenes.** *Built: `src/exchange/scene-package.ts`
     (the format, what a scene carries, where imports land; tested on its own) and
     `src/exchange/scene-exchange.ts` (commands **Export scene** and **Import scene**
     and their dialogs). Format 1 as planned under "Exporting and importing scenes";
     units and modes import as a units import does, keeping yours where they differ.
-    Later: export from the scene's own menu.*
+    A scene tab's ⋯ menu offers Export scene, beside Edit scene and Scene sidebar.*
 16. **Grid rules** for measuring on the grid layer (drawn from step 10): straight,
     diagonal steps, alternating diagonals, hex steps.
     *Built: `rule:` on a grid layer (`straight`, `steps`, `alternate`; also read as

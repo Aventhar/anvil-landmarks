@@ -1418,6 +1418,29 @@ button.lm-color-swatch:focus-visible {
 	height: 100%;
 }
 
+/* The colors last used in drawings, before a drawing color's own swatch. */
+.lm-recent-colors {
+	display: flex;
+	gap: 4px;
+	align-items: center;
+}
+
+button.lm-recent-color {
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	box-shadow: none;
+	cursor: pointer;
+	background: var(--lm-recent-color);
+}
+
+button.lm-recent-color:hover,
+button.lm-recent-color:focus-visible {
+	border-color: var(--interactive-accent);
+}
+
 /* ------------------------------------------------------------ scene editor -- */
 /*
  * The scene editor, laid out as Anvil-Layouts' layout editor is: four panes in a 2x2

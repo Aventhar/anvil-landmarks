@@ -17,7 +17,8 @@ import { Point, Size } from "../scene/types";
 export type PointsKind = "path" | "freehand";
 /** Shapes drawn by dragging out a box, then turned about their middle. */
 export type BoxKind = "rect" | "ellipse" | "triangle" | "hexagon";
-export type DrawKind = PointsKind | BoxKind;
+/** Text, placed by a click: its top left corner is its one point. */
+export type DrawKind = PointsKind | BoxKind | "text";
 
 export const BOX_KINDS: readonly BoxKind[] = ["rect", "ellipse", "triangle", "hexagon"];
 export const isBoxKind = (kind: string): kind is BoxKind => (BOX_KINDS as readonly string[]).includes(kind);
@@ -37,10 +38,44 @@ export interface DrawShape {
 	points: Point[];
 	/** A path that closes back to its first point. Box shapes are always closed. */
 	closed: boolean;
-	/** Degrees clockwise about the box's middle. Box shapes only. */
+	/** Degrees clockwise about the box's middle; text turns about its top left corner. Box shapes and text. */
 	rotation: number;
+	/**
+	 * A text shape's color is its fill; its stroke is an outline around the letters,
+	 * as wide as its width.
+	 */
 	style: DrawStyle;
+	/** Text only: what it says (lines split by newlines), its size in drawing pixels, its font. */
+	text?: TextSpec;
 }
+
+/**
+ * A drawing is a picture file, shown as one: its text can use only the fonts a device
+ * has, so it picks from the generic families, which every device and app has.
+ */
+export const TEXT_FONTS = ["sans-serif", "serif", "monospace", "cursive"] as const;
+export type TextFont = (typeof TEXT_FONTS)[number];
+
+export interface TextSpec {
+	value: string;
+	size: number;
+	font: TextFont;
+}
+
+export const DEFAULT_TEXT: TextSpec = { value: "", size: 32, font: "sans-serif" };
+
+/** Whether a shape turns: box shapes and text. */
+export const turns = (shape: DrawShape): boolean => isBoxKind(shape.kind) || shape.kind === "text";
+
+/** Text's lines, and the box they take, roughly: wide enough to hit and to outline when picked. */
+export function textBox(shape: DrawShape): { lines: string[]; x: number; y: number; w: number; h: number } {
+	const { value, size } = shape.text ?? DEFAULT_TEXT;
+	const lines = value.split("\n");
+	const at = shape.points[0] ?? { x: 0, y: 0 };
+	const longest = Math.max(1, ...lines.map((l) => [...l].length));
+	return { lines, x: at.x, y: at.y, w: longest * size * 0.6, h: lines.length * size * 1.2 };
+}
+
 
 export interface Drawing {
 	/** The drawing's size: the picture's, so a point in it is a point on the picture. */
@@ -85,6 +120,16 @@ export function boxOf(shape: DrawShape): { x: number; y: number; w: number; h: n
  * An ellipse is a many-sided polygon close enough to tell.
  */
 export function outline(shape: DrawShape): { points: Point[]; closed: boolean } {
+	if (shape.kind === "text") {
+		const { x, y, w, h } = textBox(shape);
+		const corners = [
+			{ x, y },
+			{ x: x + w, y },
+			{ x: x + w, y: y + h },
+			{ x, y: y + h },
+		];
+		return { points: corners.map((p) => turn(p, { x, y }, shape.rotation)), closed: true };
+	}
 	if (!isBoxKind(shape.kind)) return { points: shape.points, closed: shape.closed };
 	const { x, y, w, h, middle } = boxOf(shape);
 	let points: Point[];
@@ -140,18 +185,37 @@ export function shapePath(shape: DrawShape): string {
 
 /** Escapes text for an attribute in double quotes. */
 const attr = (text: string): string => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** Escapes text between tags. */
+const escapeText = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const unattr = (text: string): string => text.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 
 /** What's kept of a shape in `data-lm-shape`: rounded, without anything left at its default. */
 function shapeData(shape: DrawShape): string {
 	const data: Record<string, unknown> = { kind: shape.kind, points: shape.points.map((p) => [round(p.x), round(p.y)]) };
 	if (shape.closed && !isBoxKind(shape.kind)) data.closed = true;
-	if (shape.rotation && isBoxKind(shape.kind)) data.rotation = round(shape.rotation);
+	if (shape.rotation && turns(shape)) data.rotation = round(shape.rotation);
+	if (shape.kind === "text" && shape.text) Object.assign(data, { text: shape.text.value, size: round(shape.text.size), font: shape.text.font });
 	return JSON.stringify(data);
+}
+
+/** Text as a <text> element, a <tspan> a line, with its outline drawn under the letters. */
+function textElement(shape: DrawShape): string {
+	const { lines, x, y } = textBox(shape);
+	const { size, font } = shape.text ?? DEFAULT_TEXT;
+	const { stroke, width, fill } = shape.style;
+	const [rx, ry] = [round(x), round(y)];
+	const turned = shape.rotation ? ` transform="rotate(${round(shape.rotation)} ${rx} ${ry})"` : "";
+	const outlined = stroke ? ` stroke="${attr(stroke)}" stroke-width="${round(width)}" stroke-linejoin="round" paint-order="stroke"` : "";
+	const spans = lines.map((line, i) => `<tspan x="${rx}" dy="${round(i ? size * 1.2 : size * 0.9)}">${escapeText(line) || " "}</tspan>`).join("");
+	return (
+		`<text x="${rx}" y="${ry}" font-size="${round(size)}" font-family="${font}" fill="${attr(fill || "none")}"${outlined}${turned} ` +
+		`xml:space="preserve" data-lm-shape="${attr(shapeData(shape))}">${spans}</text>`
+	);
 }
 
 /** One shape as a <path> element. */
 export function shapeElement(shape: DrawShape): string {
+	if (shape.kind === "text") return textElement(shape);
 	const { stroke, width, fill } = shape.style;
 	const closed = isBoxKind(shape.kind) || shape.closed;
 	return (
@@ -192,25 +256,38 @@ function readShape(tag: string): DrawShape | null {
 	if (!parsed || typeof parsed !== "object") return null;
 	const record = parsed as Record<string, unknown>;
 	const kind = record.kind;
-	if (kind !== "path" && kind !== "freehand" && !(BOX_KINDS as readonly unknown[]).includes(kind)) return null;
+	if (kind !== "path" && kind !== "freehand" && kind !== "text" && !(BOX_KINDS as readonly unknown[]).includes(kind)) return null;
 	const raw = Array.isArray(record.points) ? record.points : [];
 	const points = raw
 		.filter((p): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n)))
 		.map(([x, y]) => ({ x, y }));
 	const box = isBoxKind(kind as DrawKind);
 	if (points.length < (box ? 2 : 1)) return null;
+	const text = kind === "text" ? readText(record) : undefined;
+	if (kind === "text" && !text) return null;
 	const width = Number(attribute(tag, "stroke-width") ?? DEFAULT_STYLE.width);
 	const color = (name: string): string => {
 		const value = attribute(tag, name)?.trim() ?? "";
 		return value === "none" ? "" : value;
 	};
+	const turned = box || kind === "text";
 	return {
 		kind: kind as DrawKind,
-		points,
+		points: kind === "text" ? points.slice(0, 1) : points,
 		closed: box || record.closed === true,
-		rotation: box && typeof record.rotation === "number" && Number.isFinite(record.rotation) ? record.rotation : 0,
+		rotation: turned && typeof record.rotation === "number" && Number.isFinite(record.rotation) ? record.rotation : 0,
 		style: { stroke: color("stroke"), width: Number.isFinite(width) && width > 0 ? width : DEFAULT_STYLE.width, fill: color("fill") },
+		...(text ? { text } : {}),
 	};
+}
+
+/** Text's words, size and font from its `data-lm-shape`, or null without words. */
+function readText(record: Record<string, unknown>): TextSpec | null {
+	const value = typeof record.text === "string" ? record.text : "";
+	if (!value.trim()) return null;
+	const size = typeof record.size === "number" && Number.isFinite(record.size) && record.size > 0 ? record.size : DEFAULT_TEXT.size;
+	const font = (TEXT_FONTS as readonly unknown[]).includes(record.font) ? (record.font as TextFont) : DEFAULT_TEXT.font;
+	return { value, size, font };
 }
 
 /**
@@ -233,9 +310,9 @@ export function readDrawing(svg: string, fallback: Size): Drawing {
 	};
 	const body = svg.slice(open.index + open[0].length, close);
 	const shapes: DrawShape[] = [];
-	// Only the paths Landmarks wrote, which are always one tag that closes itself.
-	const foreign = body.replace(/<path\b[^>]*\bdata-lm-shape\s*=[^>]*\/>/gi, (tag) => {
-		const shape = readShape(tag);
+	// Only what Landmarks wrote: paths, always one tag that closes itself, and text.
+	const foreign = body.replace(/<path\b[^>]*\bdata-lm-shape\s*=[^>]*\/>|(<text\b[^>]*\bdata-lm-shape\s*=[^>]*>)[\s\S]*?<\/text>/gi, (tag, textTag?: string) => {
+		const shape = readShape(textTag ?? tag);
 		if (!shape) return tag;
 		shapes.push(shape);
 		return "";
@@ -270,6 +347,7 @@ function inside(p: Point, points: Point[]): boolean {
 export function hitsShape(shape: DrawShape, p: Point, tolerance: number): boolean {
 	const { points, closed } = outline(shape);
 	if (!points.length) return false;
+	if (shape.kind === "text") return inside(p, points) || points.some((a, i) => segmentDistance(p, a, points[(i + 1) % points.length]) <= tolerance);
 	if (closed && shape.style.fill && points.length > 2 && inside(p, points)) return true;
 	const reach = tolerance + shape.style.width / 2;
 	if (points.length === 1) return Math.hypot(p.x - points[0].x, p.y - points[0].y) <= reach;
@@ -326,4 +404,18 @@ export function draggedBox(from: Point, to: Point, even: boolean, kind: BoxKind)
  */
 export function plainColor(value: string): string {
 	return value.replace(/var\(\s*--[\w-]+\s*,\s*([^()]*(?:\([^()]*\))?[^()]*)\)/g, (_, fallback: string) => fallback.trim()).trim();
+}
+
+/** How many recent colors are kept. */
+export const RECENT_COLORS = 8;
+
+/**
+ * The recent colors with one just used put first: once each (case aside), the oldest
+ * dropping off past `max`. No color ("") isn't kept.
+ */
+export function withRecentColor(recent: readonly string[], color: string, max = RECENT_COLORS): string[] {
+	const used = color.trim();
+	if (!used) return recent.slice(0, max);
+	const key = used.toLowerCase();
+	return [used, ...recent.filter((c) => c.toLowerCase() !== key)].slice(0, max);
 }
