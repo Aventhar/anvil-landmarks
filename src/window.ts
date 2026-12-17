@@ -29,7 +29,7 @@ export interface WindowHost {
 }
 
 /** The first scene in a note, and which scene block it is. */
-async function firstScene(app: App, file: TFile): Promise<{ scene: Scene; index: number } | null> {
+export async function firstScene(app: App, file: TFile): Promise<{ scene: Scene; index: number } | null> {
 	const text = await app.vault.cachedRead(file);
 	for (const fence of findSceneFences(text)) {
 		const { block } = readSceneBlock(fence.source);

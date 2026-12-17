@@ -119,6 +119,12 @@ from `Aventhar/anvil-landmarks`. Built so far:
   time; **Where is it?** names a place for you to click; **What is it?** lights one up
   for you to type or pick its name. Study everything, one view or one layer, then see
   your score and go again on the ones you missed.
+- **A Bases view**: in a base, add a **Landmarks scene** view to see its results as
+  landmarks on a scene. The base's filters decide what shows (unwatered plants, open
+  comments, places not yet visited). Its options pick the scene (left empty, the one
+  most results are on), a property for labels, and whether the scene's own landmarks
+  show too. The toolbar's **Add a landmark note** button makes a new note where you
+  click, already placed on the scene.
 - **Sample scenes**, from Settings.
 
 The plan, step by step, is in [DESIGN.md](DESIGN.md).

@@ -188,6 +188,11 @@ export interface ViewerOptions {
 	edit?: () => void;
 	/** Shown as a toolbar button when given: opens the scene sidebar on this scene. */
 	sidebar?: () => void;
+	/**
+	 * Shown as a toolbar button when given: the next click on the picture makes a note
+	 * landmark there (in a Bases view), called with the point on the picture.
+	 */
+	addNote?: (at: Point) => void;
 	/** In the scene editor: landmarks are selected and dragged rather than opened. */
 	editing?: ViewerEditing;
 	/** The landmark selected in the editor, drawn as selected. */
@@ -293,6 +298,9 @@ export class SceneViewer extends Component {
 	private camera: Camera = { x: 0, y: 0, zoom: 1 };
 	/** Whether the user has moved the view since it was fitted, so a resize refits only if not. */
 	private moved = false;
+	/** Waiting for a click to add a note landmark (in a Bases view). */
+	private addingNote = false;
+	private addNoteButton: HTMLElement | null = null;
 	/** In a note: sized from its view size or its picture's shape, following the note's size. */
 	private sized = false;
 	/** What the last fitting was worked from, to skip fitting again for nothing. */
@@ -435,6 +443,9 @@ export class SceneViewer extends Component {
 				if (this.studyPanel?.open) this.studyPanel.close();
 				else this.startStudy();
 			});
+		}
+		if (this.options.addNote) {
+			this.addNoteButton = button("map-pin-plus", "Add a landmark note: then click where it goes", () => this.armAddNote(!this.addingNote));
 		}
 		if (this.options.sidebar) button("panel-right", "Scene sidebar: views, layers and landmarks", this.options.sidebar);
 		if (this.options.edit) button("pencil", "Edit scene", this.options.edit);
@@ -1053,9 +1064,23 @@ export class SceneViewer extends Component {
 		this.popupEl.setCssProps({ "--lm-popup-x": `${at.x}px`, "--lm-popup-y": `${at.y}px` });
 	}
 
+	/** Waits for a click on the picture to add a note landmark there, or stops waiting. */
+	private armAddNote(on: boolean): void {
+		this.addingNote = on;
+		this.addNoteButton?.toggleClass("is-active", on);
+		this.rootEl.toggleClass("is-adding", on);
+	}
+
 	/** A click (a press that didn't move) on a landmark, or on the picture. */
 	private clicked(ref: LandmarkRef | null, point: Point): void {
 		const { editing } = this.options;
+		if (this.addingNote && this.picture) {
+			const at = toPicture(this.camera, point);
+			if (at.x < 0 || at.y < 0 || at.x > this.picture.width || at.y > this.picture.height) return;
+			this.armAddNote(false);
+			this.options.addNote?.({ x: Math.round(at.x), y: Math.round(at.y) });
+			return;
+		}
 		const measure = this.tracing && this.tracing.purpose !== "add" ? this.tracing : null;
 		if (measure || this.measureKind) {
 			this.traceAt(measure?.kind ?? this.measureKind ?? "ruler", point, measure?.purpose ?? "measure");
@@ -1520,6 +1545,11 @@ export class SceneViewer extends Component {
 
 		this.registerDomEvent(viewport, "keydown", (event: KeyboardEvent) => {
 			if (this.tracingKey(event) || this.landmarkKey(event)) return;
+			if (event.key === "Escape" && this.addingNote) {
+				event.preventDefault();
+				this.armAddNote(false);
+				return;
+			}
 			if (event.key === "Escape" && this.studyPanel?.open && !this.measureKind) {
 				event.preventDefault();
 				this.studyPanel.close();

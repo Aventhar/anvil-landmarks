@@ -1109,6 +1109,11 @@ button.anvil-color-swatch:focus-visible {
 }
 
 /* A toolbar button whose mode is on, such as Measure. */
+/* Waiting for a click to add a note landmark: a crosshair over the picture. */
+.anvil-landmarks .lm-viewer.is-adding .lm-viewport {
+	cursor: crosshair;
+}
+
 .anvil-landmarks .lm-tool.is-active {
 	background-color: var(--interactive-accent);
 	color: var(--text-on-accent);
@@ -1297,6 +1302,27 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks.lm-scene-view {
 	padding: 0;
 	overflow: hidden;
+}
+
+/* A Landmarks view in a base: the scene fills it, with a line under it for results
+   that aren't on the scene. */
+.anvil-landmarks.lm-base-view {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-height: 320px;
+	overflow: hidden;
+}
+
+.anvil-landmarks.lm-base-view .lm-viewer-tab {
+	flex: 1;
+	min-height: 0;
+}
+
+.anvil-landmarks .lm-base-note {
+	padding: var(--anvil-space-2) var(--anvil-space-3);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
 }
 
 /* A setting that can't be used now, such as following Anvil-Tools while it's off. */

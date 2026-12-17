@@ -25,6 +25,7 @@ import { bakeColorIn, setPaletteColors } from "./src/palette-colors";
 import { onApi, publishApi } from "./src/kit/registry";
 import { AnvilLandmarksApi, LANDMARKS_API_VERSION, LANDMARKS_PLUGIN_ID } from "./src/kit/contracts/landmarks";
 import { WindowHost, drawWindow } from "./src/window";
+import { BASES_VIEW_ID, SceneBaseView, sceneBaseOptions } from "./src/bases/scene-base-view";
 import { SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
 import { freePath, movedPath, nested } from "./src/anvil-folder";
 import { SampleReport } from "./src/samples-modal";
@@ -103,6 +104,14 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		this.settingTab = new LandmarksSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
 		this.setUpTools();
+		// A view for Bases: the base's results, as landmarks on a scene. False when
+		// Bases is turned off, which is fine: there's nothing to show them in.
+		this.registerBasesView(BASES_VIEW_ID, {
+			name: "Landmarks scene",
+			icon: "map",
+			factory: (controller, containerEl) => new SceneBaseView(controller, containerEl, this.windowHost()),
+			options: () => sceneBaseOptions(),
+		});
 
 		this.registerMarkdownCodeBlockProcessor(SCENE_BLOCK_LANGUAGE, (source, el, ctx) => {
 			el.addClass("anvil-landmarks");

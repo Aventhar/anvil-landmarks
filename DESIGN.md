@@ -782,7 +782,15 @@ export. An exported file can be shared on its own: everything the scene needs is
     study, design review), installed from Settings like Anvil-Layouts' samples. Their
     notes describe each scene as the first release will show it; keep them in step as
     features land, since each version installs the samples tagged with it.*
-12. **Bases view.**
+12. **Bases view.** *Built: `src/bases/scene-base-view.ts`, registered as
+    "Landmarks scene" when Bases is on. Options: the scene (left empty, the one most
+    results are on), a label property, and whether the scene's own landmarks show too.
+    Only results that are note landmarks on that scene show; a line under the view
+    counts the rest. The toolbar's map-pin-plus button makes a note at the next click
+    through `createFileForView`. What to show is worked out in `src/bases/base-plan.ts`,
+    tested on its own. Later: dragging in the view, and icon properties. A position
+    property other than `landmark-at` isn't planned: one name keeps notes readable
+    everywhere.*
 13. **Every icon kind**, through the glyph picker, which moved to anvil-kit in 1.2.0.
 14. **Drawing layers**, saved as SVG. Colors from a simple picker with the
     user's recent ones, line weight, fill and stroke; straight lines, freehand, and
