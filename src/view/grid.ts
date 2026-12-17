@@ -1,5 +1,5 @@
 /**
- * Grid layers: square and hex grids worked out over a picture, as lines to draw,
+ * Grid layers: square, hex and dot grids worked out over a picture, as lines to draw,
  * coordinates for the cells, and points to snap to. Plain code, no Obsidian, so it's
  * tested on its own; the viewer draws what this works out.
  *
@@ -65,7 +65,7 @@ function hexCorners(grid: Grid, s: number, centre: Point): Point[] {
 
 /** The range of cell indexes that cover the picture, with a cell to spare each side. */
 function cellRange(grid: Grid, s: number, picture: Size): { cols: [number, number]; rows: [number, number] } {
-	const { dx, dy } = grid.kind === "square" ? { dx: s, dy: s } : hexLayout(grid, s);
+	const { dx, dy } = grid.kind !== "hex" ? { dx: s, dy: s } : hexLayout(grid, s);
 	return {
 		cols: [Math.floor(-grid.offset.x / dx) - 1, Math.ceil((picture.width - grid.offset.x) / dx) + 1],
 		rows: [Math.floor(-grid.offset.y / dy) - 1, Math.ceil((picture.height - grid.offset.y) / dy) + 1],
@@ -115,8 +115,19 @@ export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: n
 	const labels: Array<{ at: Point; text: string }> = [];
 	const inside = (p: Point): boolean => p.x >= 0 && p.y >= 0 && p.x <= w && p.y <= h;
 
-	if (grid.kind === "square") {
-		const heavy = (k: number): boolean => style.major !== null && ((k % style.major) + style.major) % style.major === 0;
+	const heavy = (k: number): boolean => style.major !== null && ((k % style.major) + style.major) % style.major === 0;
+	if (grid.kind === "dots") {
+		// A dot where squares' corners would be: each a line of no length, drawn round.
+		for (let col = cols[0]; col <= cols[1]; col++) {
+			const x = grid.offset.x + col * s;
+			if (x < 0 || x > w) continue;
+			for (let row = rows[0]; row <= rows[1]; row++) {
+				const y = grid.offset.y + row * s;
+				if (y < 0 || y > h) continue;
+				(heavy(col) && heavy(row) ? major : lines).push(`M${r(x)} ${r(y)}h0`);
+			}
+		}
+	} else if (grid.kind === "square") {
 		for (let k = cols[0]; k <= cols[1]; k++) {
 			const x = grid.offset.x + k * s;
 			if (x < 0 || x > w) continue;
@@ -147,7 +158,7 @@ export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: n
 		const centres: Array<{ col: number; row: number; at: Point }> = [];
 		for (let col = cols[0]; col <= cols[1]; col++) {
 			for (let row = rows[0]; row <= rows[1]; row++) {
-				const at = grid.kind === "square" ? { x: grid.offset.x + (col + 0.5) * s, y: grid.offset.y + (row + 0.5) * s } : hexCentre(grid, s, col, row);
+				const at = grid.kind !== "hex" ? { x: grid.offset.x + (col + 0.5) * s, y: grid.offset.y + (row + 0.5) * s } : hexCentre(grid, s, col, row);
 				if (inside(at)) centres.push({ col, row, at });
 			}
 		}
@@ -159,22 +170,28 @@ export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: n
 			const width = Math.max(2, String(Math.max(...centres.map((c) => Math.max(c.col - firstCol, c.row - firstRow) + 1))).length);
 			for (const { col, row, at } of centres) {
 				const text =
-					grid.kind === "square"
+					grid.kind !== "hex"
 						? `${columnLetters(col - firstCol)}${row - firstRow + 1}`
 						: `${digits(col - firstCol + 1, width)}${digits(row - firstRow + 1, width)}`;
 				// Squares: in the top-left corner. Hexes: near the top, as printed hex maps have them.
-				const place = grid.kind === "square" ? { x: at.x - s * 0.42, y: at.y - s * 0.3 } : { x: at.x, y: at.y - s * 0.3 };
+				const place = grid.kind !== "hex" ? { x: at.x - s * 0.42, y: at.y - s * 0.3 } : { x: at.x, y: at.y - s * 0.3 };
 				labels.push({ at: place, text });
 			}
 		}
 	}
-	return { lines: lines.join(""), major: major.join(""), labels, fontSize: s * (grid.kind === "square" ? 0.16 : 0.15), labelNote };
+	return { lines: lines.join(""), major: major.join(""), labels, fontSize: s * (grid.kind !== "hex" ? 0.16 : 0.15), labelNote };
 }
 
 /** The grid point nearest a point: a cell's corner or its centre. */
 export function snapToGrid(grid: Grid, s: number, point: Point): Point {
 	if (!(s > 0)) return point;
 	const candidates: Point[] = [];
+	if (grid.kind === "dots") {
+		// Dots only: the nearest one.
+		const col = Math.round((point.x - grid.offset.x) / s);
+		const row = Math.round((point.y - grid.offset.y) / s);
+		return { x: Math.round((grid.offset.x + col * s) * 100) / 100, y: Math.round((grid.offset.y + row * s) * 100) / 100 };
+	}
 	if (grid.kind === "square") {
 		const half = s / 2;
 		const fx = Math.round((point.x - grid.offset.x) / half);

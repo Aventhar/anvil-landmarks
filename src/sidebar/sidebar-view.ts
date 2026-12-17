@@ -28,6 +28,7 @@ import { currentText } from "../editor/save";
 import { GridPreset, freeLayerName, presetLayer } from "../grid-presets";
 import { presetMenu } from "../grid-modals";
 import { GridTarget, gridFields } from "../grid-fields";
+import { zoomField } from "../zoom-field";
 import { Change, changeScene, copyLayers, revertToDefault, showView, undoChange } from "./changes";
 
 export const SIDEBAR_VIEW_TYPE = "anvil-landmarks-sidebar";
@@ -468,6 +469,7 @@ function drawLayerSettings(el: HTMLElement, layer: Layer, context: SectionContex
 				})
 		);
 	}
+	zoomField(el, "layer", layer.zoom, (range) => void context.change(`Change ${name}`, onLayer(name, (l) => (l.zoom = range))));
 	new Setting(el).addButton((b) =>
 		b
 			.setButtonText("Remove the layer")

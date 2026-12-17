@@ -9,7 +9,7 @@
  */
 
 import { SceneFence } from "./fences";
-import { BlockLandmark, Calibration, DEFAULT_GRID_STYLE, Grid, LandmarkIcon, Layer, Point, Scale, Scene, Size } from "./types";
+import { BlockLandmark, Calibration, DEFAULT_GRID_STYLE, Grid, LandmarkIcon, Layer, Point, Scale, Scene, Size, ZoomRange } from "./types";
 
 const RESERVED = /^(true|false|yes|no|on|off|null|~|y|n)$/i;
 const NUMBERISH = /^[-+]?(\.\d+|\d+(\.\d*)?)([eE][-+]?\d+)?$|^0x[0-9a-f]+$|^[-+]?\.?(inf|nan)$/i;
@@ -52,6 +52,14 @@ const calibration = (c: Calibration): string =>
 	yamlString(`${num(c.from.x)},${num(c.from.y)} ${num(c.to.x)},${num(c.to.y)} = ${num(c.amount)} ${c.unit}`);
 const list = (names: string[]): string => `[${names.map(flowString).join(", ")}]`;
 
+/** "150% to 400%", "from 150%", "up to 80%". */
+export function zoomRangeText(r: ZoomRange): string {
+	const pct = (n: number): string => `${num(Math.round(n * 10000) / 100)}%`;
+	if (r.min !== null && r.max !== null) return `${pct(r.min)} to ${pct(r.max)}`;
+	if (r.min !== null) return `from ${pct(r.min)}`;
+	return r.max !== null ? `up to ${pct(r.max)}` : "";
+}
+
 /** "hex 1 mi flat offset 10,5": a hex grid always says which way it points. */
 export function gridText(g: Grid): string {
 	const unit = g.unit ? ` ${g.unit}` : "";
@@ -91,6 +99,7 @@ function layerLines(layer: Layer): string[] {
 	if (layer.opacity !== 1) lines.push(`    opacity: ${num(layer.opacity)}`);
 	if (layer.hidden) lines.push("    hidden: true");
 	if (layer.locked) lines.push("    locked: true");
+	if (layer.zoom) lines.push(`    zoom: ${yamlString(zoomRangeText(layer.zoom))}`);
 	return lines;
 }
 
@@ -103,6 +112,7 @@ function landmarkLines(landmark: BlockLandmark): string[] {
 	if (landmark.icon) lines.push(`    icon: ${yamlString(iconText(landmark.icon))}`);
 	if (landmark.layer) lines.push(`    layer: ${yamlString(landmark.layer)}`);
 	if (landmark.id) lines.push(`    id: ${yamlString(landmark.id)}`);
+	if (landmark.zoom) lines.push(`    zoom: ${yamlString(zoomRangeText(landmark.zoom))}`);
 	return lines;
 }
 

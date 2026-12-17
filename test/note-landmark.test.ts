@@ -22,6 +22,7 @@ describe("reading a note's landmark properties", () => {
 				icon: { kind: "lucide", name: "sprout" },
 				layer: "Beds",
 				id: "",
+				zoom: null,
 				note: "Garden/Tomatoes.md",
 			},
 		});
@@ -101,6 +102,7 @@ landmarks:
 				icon: { kind: "lucide", name: "droplet" },
 				layer: "Beds",
 				id: "",
+				zoom: null,
 				note: "Places/Well.md",
 			},
 			removed: false,

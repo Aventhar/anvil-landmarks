@@ -11,7 +11,9 @@ from `Aventhar/anvil-landmarks`. Built so far:
 - **Viewing**: a scene in a note, or in a tab of its own, with zoom, pan and the
   pointer's position in picture pixels. Touch zoom and pan on mobile. Panning stops
   at the picture's edges. The toolbar sits over the picture, or in a strip above or
-  below it (Settings → **Toolbar**).
+  below it (Settings → **Toolbar**). Settings also choose whether the wheel zooms a
+  scene in a note without Ctrl or ⌘, and what the middle and right buttons do (pan,
+  fit the picture, or nothing).
 - **Landmarks** marked on the picture with an icon and a label, the same size at any
   zoom. Icons can be one of Obsidian's (`lucide:anchor`), an emoji, or your own
   picture (`image:Icons/tower.png`: SVG, PNG, JPEG, GIF, WebP, AVIF or BMP). Click or
@@ -23,7 +25,7 @@ from `Aventhar/anvil-landmarks`. Built so far:
 - **Note landmarks**: any note can place itself on a scene with properties,
   `landmark-on: "[[My map]]"` and `landmark-at: [1240, 860]` (or `landmark-area`,
   `landmark-path`; and optionally
-  `landmark-icon`, `landmark-layer`, `landmark-label`). It shows like any landmark,
+  `landmark-icon`, `landmark-layer`, `landmark-label`, `landmark-zoom`). It shows like any landmark,
   and its popup shows the note. Bases, search and the graph see them as ordinary
   properties.
 - **The scene editor** (desktop): the scene's picture, layers and landmarks, their
@@ -45,12 +47,15 @@ from `Aventhar/anvil-landmarks`. Built so far:
   of time (a watch of 4 h). A scene picks its modes, and measured lines and paths say
   how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units and modes with
   Export and Import in Settings.
-- **Layers**: pictures and drawings laid over the picture, and **grids**, square or
-  hex (flat or pointy), as many as a scene needs. A grid's size is in pixels or in a
+- **Shown at some zooms only**: a landmark or a layer can show only from one zoom to
+  another (`zoom: 150% to 400%`, `from 150%`, `up to 80%`), so street names come in
+  as you zoom in and region names go away.
+- **Layers**: pictures and drawings laid over the picture, and **grids**, square,
+  hex (flat or pointy) or dots, as many as a scene needs. A grid's size is in pixels or in a
   length that follows the scale (`5 ft`, `6 mi`), with its colour, line width,
-  heavier lines every few squares, and coordinates (A1, or 0101 for hexes). In the
+  heavier lines (or bigger dots) every few squares, and coordinates (A1, or 0101 for hexes). In the
   editor, drag two handles to line a grid up with one printed in the picture, and
-  turn on the magnet to snap points to it. Grids come from presets: six built in, and
+  turn on the magnet to snap points to it. Grids come from presets: seven built in, and
   your own in Settings, shared with Export and Import.
 - **The scene sidebar** (command: **Show scene sidebar**): the scene in the note
   you're reading, beside it. Switch views, show and hide layers, change a grid, set a

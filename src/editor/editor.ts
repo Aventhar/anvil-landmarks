@@ -27,6 +27,7 @@ import { gridPixels, lineUpHandles, snapToGrid } from "../view/grid";
 import { GridPreset, freeLayerName, presetFrom, presetLayer } from "../grid-presets";
 import { GridPresetModal, presetMenu } from "../grid-modals";
 import { GridTarget, gridFields } from "../grid-fields";
+import { zoomField } from "../zoom-field";
 import { Camera } from "../view/camera";
 import { LandmarkRef, SceneNoteList } from "../view/landmarks";
 import { NoteLandmarkIndex, NoteProblem } from "../view/note-index";
@@ -1272,6 +1273,10 @@ export class SceneEditor extends Component {
 						})
 				);
 		}
+		zoomField(el, "layer", layer.zoom, (range) => {
+			layer.zoom = range;
+			this.changed(true, false);
+		});
 		new Setting(el)
 			.setName("Hidden")
 			.setDesc("Hidden until shown, or until a view shows it.")
@@ -1422,6 +1427,10 @@ export class SceneEditor extends Component {
 					? `A point at ${Math.round(shape.at.x)}, ${Math.round(shape.at.y)}.`
 					: `${shape.kind === "area" ? "An area" : "A path"} through ${shape.points.length} points. ${figuresText(shape.kind === "path" ? measured.slice(0, 1) : measured)}.${travel ? ` ${travel}.` : ""}`
 			);
+		zoomField(el, "landmark", landmark.zoom, (range) => {
+			landmark.zoom = range;
+			this.changed(true, false);
+		});
 	}
 
 	/** The picture's real size, read from the file. Null when it can't be found or read. */

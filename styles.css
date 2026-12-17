@@ -345,6 +345,16 @@ body {
 	stroke-width: calc(var(--lm-grid-weight, 1) * 2.5);
 }
 
+/* Dots: each a line of no length, drawn round, so it stays the same size on screen. */
+.anvil-landmarks .lm-grid.is-dots .lm-grid-line {
+	stroke-linecap: round;
+	stroke-width: calc(var(--lm-grid-weight, 1) * 3);
+}
+
+.anvil-landmarks .lm-grid.is-dots .lm-grid-line.is-major {
+	stroke-width: calc(var(--lm-grid-weight, 1) * 5);
+}
+
 .anvil-landmarks .lm-grid-labels text {
 	fill: currentColor;
 	font-family: var(--font-interface);
@@ -576,6 +586,15 @@ body {
 	stroke-dasharray: 6 4;
 	pointer-events: none;
 	transition: none;
+}
+
+/* Outside its zoom range: hidden, or in the editor faded, so it can still be edited. */
+.anvil-landmarks .is-zoom-hidden {
+	display: none;
+}
+
+.anvil-landmarks .is-zoom-out {
+	opacity: 0.3;
 }
 
 /*

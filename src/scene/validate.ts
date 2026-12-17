@@ -22,6 +22,7 @@ import {
 	positive,
 	readCalibration,
 	readGrid,
+	readZoomRange,
 	readIcon,
 	readPoint,
 	readPoints,
@@ -48,7 +49,7 @@ const SCENE_KEYS = new Set([
 	"views",
 ]);
 const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "height"]);
-const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id"]);
+const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id", "zoom"]);
 const LAYER_KEYS = new Set([
 	"name",
 	"image",
@@ -64,6 +65,7 @@ const LAYER_KEYS = new Set([
 	"opacity",
 	"hidden",
 	"locked",
+	"zoom",
 ]);
 const STUDY_MODES: StudyMode[] = ["reveal", "where", "what"];
 
@@ -235,7 +237,7 @@ function listOf(value: unknown, key: string, check: Checker): unknown[] {
 	return [];
 }
 
-const BLANK_LAYER: Omit<Layer, "name" | "content"> = { at: { x: 0, y: 0 }, size: null, scale: null, opacity: 1, hidden: false, locked: false };
+const BLANK_LAYER: Omit<Layer, "name" | "content"> = { at: { x: 0, y: 0 }, size: null, scale: null, opacity: 1, hidden: false, locked: false, zoom: null };
 
 /** Whether text reads as a CSS colour: #3a5a8a, a name such as black, or rgb(…) and hsl(…). */
 export function isColor(text: string): boolean {
@@ -323,6 +325,7 @@ function readLayers(value: unknown, check: Checker, key: string): Layer[] {
 			opacity,
 			hidden: flag("hidden"),
 			locked: flag("locked"),
+			zoom: check.optional(item, "zoom", readZoomRange, `${where}, zoom`),
 		});
 	});
 	return layers;
@@ -370,6 +373,7 @@ function readLandmarks(value: unknown, check: Checker): BlockLandmark[] {
 			icon: check.optional(item, "icon", readIcon, `${where}, icon`),
 			layer: text(item.layer),
 			id: id && !landmarks.some((l) => l.id === id) ? id : "",
+			zoom: check.optional(item, "zoom", readZoomRange, `${where}, zoom`),
 		});
 	});
 	return landmarks;

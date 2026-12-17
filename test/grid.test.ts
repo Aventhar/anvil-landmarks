@@ -184,3 +184,23 @@ describe("grid presets", () => {
 		for (const p of BUILT_IN_PRESETS) expect(presetLayer(p, "x").content.kind).toBe("grid");
 	});
 });
+
+describe("dot grids", () => {
+	it("draw a dot at each corner, bigger ones every Nth across and down", () => {
+		const d = drawGrid(grid({ kind: "dots" }), 10, { width: 20, height: 10 }, { major: 2, labels: false });
+		if ("problem" in d) throw new Error(d.problem);
+		expect(d.major).toBe("M0 0h0M20 0h0");
+		expect(d.lines).toContain("M10 0h0");
+		expect(d.lines).toContain("M0 10h0");
+		expect((d.lines + d.major).match(/M/g)).toHaveLength(6);
+	});
+
+	it("snap to the nearest dot only, and label cells like squares", () => {
+		const g = grid({ kind: "dots", offset: { x: 5, y: 5 } });
+		expect(snapToGrid(g, 10, { x: 9, y: 11 })).toEqual({ x: 5, y: 15 });
+		const d = drawGrid(g, 10, { width: 30, height: 20 }, { major: null, labels: true });
+		if ("problem" in d) throw new Error(d.problem);
+		expect(d.labels[0].text).toBe("A1");
+		expect(lineUpHandles(g, 10).next).toEqual({ x: 15, y: 5 });
+	});
+});

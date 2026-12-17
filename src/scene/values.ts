@@ -5,7 +5,7 @@
  */
 
 import { PICTURE_EXTENSIONS, isPicture } from "../kit/pictures";
-import { Calibration, Grid, LandmarkIcon, Point, Scale, Size } from "./types";
+import { Calibration, Grid, LandmarkIcon, Point, Scale, Size, ZoomRange } from "./types";
 
 export type Read<T> = { value: T } | { problem: string };
 
@@ -113,10 +113,10 @@ export function readCalibration(value: unknown): Read<Calibration> {
  */
 export function readGrid(value: unknown): Read<Grid> {
 	let rest = typeof value === "string" ? value.trim() : "";
-	const head = new RegExp(String.raw`^(square|hex)\s+(${NUMBER})\s*`, "i").exec(rest);
+	const head = new RegExp(String.raw`^(square|hex|dots?)\s+(${NUMBER})\s*`, "i").exec(rest);
 	const size = positive(head?.[2]);
 	if (!head || size === null) {
-		return bad("should be square or hex and a cell size, such as square 70, square 5 ft or hex 1 mi offset 10,5.");
+		return bad("should be square, hex or dots and a cell size, such as square 70, square 5 ft, dots 5 mm or hex 1 mi offset 10,5.");
 	}
 	rest = rest.slice(head[0].length);
 	let offset: Point = { x: 0, y: 0 };
@@ -134,7 +134,40 @@ export function readGrid(value: unknown): Read<Grid> {
 		rest = rest.slice(0, turn.index);
 	}
 	const unit = rest.trim();
-	return ok({ kind: head[1].toLowerCase() as Grid["kind"], size, unit: unit.toLowerCase() === "px" ? "" : unit, orientation, offset });
+	const kind = head[1].toLowerCase().replace(/^dot$/, "dots") as Grid["kind"];
+	return ok({ kind, size, unit: unit.toLowerCase() === "px" ? "" : unit, orientation, offset });
+}
+
+/**
+ * "150% to 400%", "from 150%", "up to 80%": the zooms something shows at. The % can
+ * be left off; "150%-400%" reads too.
+ */
+export function readZoomRange(value: unknown): Read<ZoomRange> {
+	const text = typeof value === "string" ? value.trim().toLowerCase() : typeof value === "number" ? `from ${value}` : "";
+	const pct = String.raw`(${NUMBER.replace("-?", "")})\s*%?`;
+	const both = new RegExp(String.raw`^${pct}\s*(?:to|-|–)\s*${pct}$`).exec(text);
+	const from = new RegExp(String.raw`^(?:from|above|over)\s+${pct}$`).exec(text);
+	const upTo = new RegExp(String.raw`^(?:up to|below|under)\s+${pct}$`).exec(text);
+	const fraction = (n: string | undefined): number | null => {
+		const v = positive(n);
+		return v === null ? null : v / 100;
+	};
+	let range: ZoomRange | null = null;
+	if (both) range = { min: fraction(both[1]), max: fraction(both[2]) };
+	else if (from) range = { min: fraction(from[1]), max: null };
+	else if (upTo) range = { min: null, max: fraction(upTo[1]) };
+	if (!range || (both && (range.min === null || range.max === null)) || (from && range.min === null) || (upTo && range.max === null)) {
+		return bad("should be the zooms it shows at, such as 150% to 400%, from 150% or up to 80%.");
+	}
+	if (range.min !== null && range.max !== null && range.min >= range.max) return bad("starts at a higher zoom than it ends.");
+	return ok(range);
+}
+
+/** Whether something with this range shows at a zoom. */
+export function inZoomRange(range: ZoomRange | null, zoom: number): boolean {
+	if (!range) return true;
+	// A little give, so a range ending at 100% still shows at exactly 100%.
+	return (range.min === null || zoom >= range.min - 1e-6) && (range.max === null || zoom <= range.max + 1e-6);
 }
 
 /**

@@ -98,7 +98,7 @@ export function shapeIcon(landmark: BlockLandmark): string {
 
 export function layerIcon(layer: Layer): string {
 	const { content } = layer;
-	if (content.kind === "grid") return content.grid.kind === "hex" ? "hexagon" : "grid";
+	if (content.kind === "grid") return content.grid.kind === "hex" ? "hexagon" : content.grid.kind === "dots" ? "grip" : "grid";
 	return content.kind === "image" ? "image" : content.kind === "drawing" ? "pen-tool" : "folder";
 }
 
@@ -168,6 +168,7 @@ export function addShape(scene: Scene, shape: LandmarkShape, layer = ""): number
 		icon: null,
 		layer: scene.layers.some((l) => l.name === layer) ? layer : "",
 		id: "",
+		zoom: null,
 	});
 	return scene.landmarks.length - 1;
 }

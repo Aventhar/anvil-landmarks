@@ -20,8 +20,8 @@ import { Calibration, LandmarkShape, Point, Scene, Size } from "../scene/types";
 import { measuring, onMeasuringChange } from "../measure/current";
 import { MeasureKind, figures, figuresText, lengthText, sceneRuler } from "../measure/measure";
 import { TravelTime, travelText, travelTimes } from "../measure/travel";
-import { readIcon } from "../scene/values";
-import { ToolbarPlace } from "../settings";
+import { inZoomRange, readIcon } from "../scene/values";
+import { MouseButtons, ToolbarPlace } from "../settings";
 import { landmarkName } from "../editor/draft";
 import {
 	Camera,
@@ -78,6 +78,13 @@ export function setToolbarPlace(place: ToolbarPlace): void {
 	for (const viewer of liveViewers) viewer.placeToolbar();
 }
 
+/** What the wheel and the other mouse buttons do: the settings, shared by every viewer. */
+let mouse: MouseButtons = { wheel: "modifier", middleButton: "pan", rightButton: "none" };
+
+export function setMouseButtons(buttons: MouseButtons): void {
+	mouse = { wheel: buttons.wheel, middleButton: buttons.middleButton, rightButton: buttons.rightButton };
+}
+
 /** One step of the zoom buttons and keys. */
 const STEP = 1.25;
 /** How far, in screen pixels, a press moves before it's a drag rather than a click. */
@@ -126,6 +133,8 @@ interface Press {
 	shape: LandmarkShape | null;
 	/** A grid's line-up handle being dragged, if that's what was pressed. */
 	gridHandle: GridHandle | null;
+	/** Pressed with the middle or right button, set to pan: it only pans, and is never a click. */
+	panOnly: boolean;
 }
 
 /**
@@ -180,6 +189,9 @@ export class SceneViewer extends Component {
 	/** How studying wants each landmark drawn, by ref key, or null when not studying. */
 	private studyLooks: Map<string, StudyLook> | null = null;
 	private studyButton: HTMLElement | null = null;
+
+	/** The zoom layers and landmarks were last shown or hidden for, to do it again only when it changes. */
+	private zoomShown: number | null = null;
 
 	/** Which scene block in its note this viewer shows, from 0, once that's known. */
 	sceneIndex: number | null = null;
@@ -415,6 +427,27 @@ export class SceneViewer extends Component {
 		this.apply({ ...this.camera, x: this.camera.x + view.width / 2 - at.x, y: this.camera.y + view.height / 2 - at.y });
 	}
 
+	/**
+	 * Hides the layers and landmarks whose zoom range leaves out the zoom shown. A
+	 * landmark goes with its layer. In the editor they're faded instead, to stay editable.
+	 */
+	private applyZoomRanges(force = false): void {
+		if (!this.stageEl || !this.marksEl) return;
+		const zoom = this.camera.zoom;
+		if (!force && zoom === this.zoomShown) return;
+		this.zoomShown = zoom;
+		const { scene } = this.options;
+		const cls = this.options.editing ? "is-zoom-out" : "is-zoom-hidden";
+		const layerOut = new Set(scene.layers.filter((l) => !inZoomRange(l.zoom, zoom)).map((l) => l.name));
+		this.layersEl?.querySelectorAll<HTMLElement | SVGElement>("[data-layer]").forEach((el) => {
+			el.classList.toggle(cls, layerOut.has(el.getAttribute("data-layer") ?? ""));
+		});
+		for (const { ref, landmark } of shownLandmarks(scene, this.notes())) {
+			const out = layerOut.has(landmark.layer) || !inZoomRange(landmark.zoom, zoom);
+			this.stageEl.querySelectorAll(`.lm-mark[data-key="${refKey(ref)}"], .lm-shape[data-key="${refKey(ref)}"]`).forEach((el) => el.classList.toggle(cls, out));
+		}
+	}
+
 	/** Whether this viewer shows that scene, outside the editor. */
 	showing(path: string, index: number): boolean {
 		return !this.options.editing && this.options.sourcePath === path && this.sceneIndex === index && this.rootEl?.isConnected === true;
@@ -475,6 +508,7 @@ export class SceneViewer extends Component {
 		const { scene, app, sourcePath } = this.options;
 		this.drawnLayers = layersKey(scene);
 		const problems = drawLayers(this.layersEl, scene, this.picture, app, sourcePath, measuring().units);
+		this.applyZoomRanges(true);
 		const notes = [this.sizeWarning, ...problems].filter((n) => n);
 		this.showNotice(notes.join(" "), false);
 	}
@@ -603,6 +637,7 @@ export class SceneViewer extends Component {
 		if (chosen && this.movable(chosen.ref)) this.drawHandles(chosen.ref, chosen.landmark.shape);
 		this.light(this.litKey);
 		this.applyStudyLooks();
+		this.applyZoomRanges(true);
 		const popup = this.popupRef;
 		if (popup) {
 			if (shown.some((s) => sameRef(s.ref, popup))) this.placePopup();
@@ -1072,6 +1107,7 @@ export class SceneViewer extends Component {
 			"--lm-zoom": String(this.camera.zoom),
 		});
 		this.zoomEl.setText(zoomLabel(this.camera.zoom));
+		this.applyZoomRanges();
 		this.placePopup();
 	}
 
@@ -1114,13 +1150,21 @@ export class SceneViewer extends Component {
 		this.registerDomEvent(viewport, "wheel", (event: WheelEvent) => {
 			if (!this.picture) return;
 			// In a note, a plain wheel scrolls the note. A trackpad pinch arrives with ctrlKey.
-			if (!this.options.inTab && !event.ctrlKey && !event.metaKey) return;
+			if (!this.options.inTab && mouse.wheel !== "always" && !event.ctrlKey && !event.metaKey) return;
 			event.preventDefault();
 			this.zoomBy(wheelFactor(event.deltaY, event.deltaMode), this.local(event));
 		}, { passive: false });
 
 		this.registerDomEvent(viewport, "pointerdown", (event: PointerEvent) => {
-			if (event.button !== 0 && event.pointerType === "mouse") return;
+			const panOnly = event.pointerType === "mouse" && event.button !== 0;
+			if (panOnly) {
+				const setting = event.button === 1 ? mouse.middleButton : event.button === 2 ? mouse.rightButton : "none";
+				if (setting === "fit" && this.picture) {
+					event.preventDefault();
+					this.fitPicture();
+				}
+				if (setting !== "pan" || !this.picture || this.pointers.size > 0) return;
+			}
 			const start = this.local(event);
 			this.pointers.set(event.pointerId, start);
 			const gridHandle = this.gridHandleMoved
@@ -1130,7 +1174,9 @@ export class SceneViewer extends Component {
 			const part = this.partOf(event);
 			this.press =
 				this.pointers.size === 1
-					? { id: event.pointerId, start, ref, part, alt: event.altKey, moved: false, drag: gridHandle !== null || this.drags(ref, part), shape: null, gridHandle }
+					? panOnly
+						? { id: event.pointerId, start, ref: null, part, alt: false, moved: false, drag: false, shape: null, gridHandle: null, panOnly }
+						: { id: event.pointerId, start, ref, part, alt: event.altKey, moved: false, drag: gridHandle !== null || this.drags(ref, part), shape: null, gridHandle, panOnly }
 					: null;
 			// Keeps the drag when the pointer leaves the scene. A pointer that can't be
 			// captured still drags while it's over it.
@@ -1141,6 +1187,15 @@ export class SceneViewer extends Component {
 			}
 			this.lastPinch = null;
 			if (!this.press?.drag) viewport.addClass("is-panning");
+		});
+
+		// A middle press set to pan or fit doesn't start the browser's autoscroll, and a
+		// right press set to pan doesn't open the menu.
+		this.registerDomEvent(viewport, "mousedown", (event: MouseEvent) => {
+			if (event.button === 1 && mouse.middleButton !== "none") event.preventDefault();
+		});
+		this.registerDomEvent(viewport, "contextmenu", (event: MouseEvent) => {
+			if (mouse.rightButton === "pan" && this.picture) event.preventDefault();
 		});
 
 		this.registerDomEvent(viewport, "pointermove", (event: PointerEvent) => {
@@ -1188,7 +1243,9 @@ export class SceneViewer extends Component {
 			const press = this.press?.id === event.pointerId ? this.press : null;
 			if (press) {
 				this.press = null;
-				if (press.gridHandle) {
+				if (press.panOnly) {
+					// Only ever a pan.
+				} else if (press.gridHandle) {
 					if (press.moved) this.gridHandleMoved?.(press.gridHandle, onPicture(toPicture(this.camera, this.local(event)), this.picture), true);
 				} else if (event.type === "pointerup") {
 					if (press.drag && press.moved && press.shape && press.ref) this.options.editing?.reshape(press.ref, press.shape);

@@ -259,6 +259,11 @@ names, settled as the build goes; once released, they don't change.
   its label, icon and link across.
 - Because they're properties, the rest of Obsidian sees them: Bases tables, search,
   the graph, and other plugins.
+- **Shown at some zooms only**: `zoom: 150% to 400%` in the block, or
+  `landmark-zoom` in a note, shows a landmark only from one zoom to another (`from
+  150%`, `up to 80%`). Street names that come in as you zoom in, regions that go
+  away. Layers take `zoom:` too, and a landmark hides with its layer. The editor
+  shows what's out of range faded, so it can still be worked on.
 
 Block landmarks keep small scenes self-contained. Note landmarks are what make the
 plugin more than a viewer.
@@ -330,13 +335,13 @@ act as covers, from the first version. Sessions are session-only. Spaced repetit
   another floor or a historic overlay.
 - **Drawing layers**: lines, shapes, arrows and text, saved as an SVG file.
 - **Landmark groups**: landmarks can belong to a layer, so they hide with it.
-- **Grid layers**: square or hex grids drawn as vector lines over the picture, worked
+- **Grid layers**: square, hex or dot grids drawn as vector lines over the picture, worked
   out rather than read from a file. A scene can have several (squares for a room,
   hexes for the region). Each has a cell size in picture pixels or in a length that
   follows the scale (`grid: square 5 ft`, `grid: hex 6 mi pointy offset 10,5`), flat
   or pointy hexes, a colour (mid grey until one is picked, as it must show on light
   and dark pictures alike), a line width that stays the same on screen at any zoom,
-  heavier lines every N squares, and coordinates (A1 in squares, 0101 in hexes). A
+  heavier lines (or bigger dots) every N squares, and coordinates (A1 in squares, 0101 in hexes). A
   scene's top-level `grid:`, as the first versions wrote it, is read as a grid layer
   named Grid, on top and in every view.
 - **Lining a grid up** with one printed in the picture: two handles in the editor,
@@ -346,7 +351,7 @@ act as covers, from the first version. Sessions are session-only. Spaced repetit
 - **Snapping** to the top visible grid's corners and centres while placing and
   tracing in the editor, switched on with the magnet.
 - **Grid presets**: built in (squares of 5 ft and 70 px, 1 cm graph paper, hexes of
-  1 and 6 miles and 70 px) and your own, kept in settings and shared in the same
+  1 and 6 miles and 70 px, 5 mm dot paper) and your own, kept in settings and shared in the same
   export files as units and travel modes. A grid is added from a preset, and saved as
   one from the editor.
 - **Views**: named sets of visible layers, switched from a menu. A window block can
@@ -374,7 +379,10 @@ Tools: freehand, line and path, rectangle, ellipse, polygon, arrow, text, and er
   picture's edges, and a picture smaller than the view stays wholly inside it. The
   toolbar sits over the picture or in a strip above or below it (a setting, applied
   to every scene on screen at once). Fit, 100% and zoom-to-
-  landmark commands. Keyboard: arrows pan, `+` and `-` zoom, Tab moves between landmarks.
+  landmark commands. Settings choose whether the wheel zooms a scene in a note
+  always or only with Ctrl or ⌘ (so the note still scrolls), and what the middle and
+  right buttons do: pan from anywhere, even over a landmark, fit the picture, or
+  nothing. Keyboard: arrows pan, `+` and `-` zoom, Tab moves between landmarks.
 - **In a note**, the scene shows at a set height, which can be changed. **In its own
   tab**, view type `anvil-landmarks-scene`, it fills the pane for editing.
 - **One stage, one transform.** The picture and image layers are `<img>` elements in a
@@ -656,7 +664,15 @@ export. An exported file can be shared on its own: everything the scene needs is
       icons and areas used. They draw on steps 7 and 10.
     - **Look settings**, as in Anvil-Layouts' editor: pin size and colour, when
       labels show (always, when pointed at or selected, never), and the hover lift
-      on or off.
+      on or off. Labels' colour, background, font and size, with the fonts imported
+      by Anvil-Tools offered.
+    - **Shown at some zooms only**: see Landmarks. *Built: `zoom:` on landmarks and
+      layers, `landmark-zoom` on note landmarks, read by `readZoomRange` in
+      `src/scene/values.ts`; set in the editor, and for layers in the sidebar.*
+    - **More grids**: dot grids. *Built: `dots 5 mm`, a dot at each corner, bigger
+      every N, snapping to the dots.* Later: triangle grids, and grids turned to any
+      angle to match a printed one.
+    - **Mouse buttons**: see Viewing. *Built: three settings under Viewing.*
 11. **Presets and the sample vault**, one sample per use. *Samples started early:
     `examples/Anvil-Landmarks Examples/` holds five scenes (map, floor plan, garden,
     study, design review), installed from Settings like Anvil-Layouts' samples. Their
@@ -664,7 +680,10 @@ export. An exported file can be shared on its own: everything the scene needs is
     features land, since each version installs the samples tagged with it.*
 12. **Bases view.**
 13. **Every icon kind**, through the glyph picker, which moved to anvil-kit in 1.2.0.
-14. **Drawing layers**, saved as SVG.
+14. **Drawing layers**, saved as SVG. Colours from a simple picker with the
+    user's recent ones, line weight, fill and stroke; straight lines, freehand, and
+    paths that close by snapping to their first point; circles, ellipses, squares,
+    rectangles, triangles and hexagons, rotatable; snapping to the grid.
 15. **Exporting and importing scenes.**
 16. **Grid rules** for measuring on the grid layer (drawn from step 10): straight,
     diagonal steps, alternating diagonals, hex steps.

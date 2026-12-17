@@ -1,7 +1,7 @@
 import { App, Plugin, PluginSettingTab, SettingDefinitionItem, SettingGroupItem } from "obsidian";
 import { SampleInstaller, SamplesModal } from "./samples-modal";
 import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
-import { EditorMode, LandmarksData, ToolbarPlace } from "./settings";
+import { EditorMode, LandmarksData, MiddleButton, RightButton, ToolbarPlace, WheelZoom } from "./settings";
 import { DECIMALS } from "./measure/measure";
 
 /** The decimal places as the dropdown names them: words, as numbers would be put first. */
@@ -42,6 +42,9 @@ export class LandmarksSettingTab extends PluginSettingTab {
 	getControlValue(key: string): unknown {
 		if (key === "editorMode") return this.plugin.data.editorMode;
 		if (key === "toolbar") return this.plugin.data.toolbar;
+		if (key === "wheel") return this.plugin.data.wheel;
+		if (key === "middleButton") return this.plugin.data.middleButton;
+		if (key === "rightButton") return this.plugin.data.rightButton;
 		if (key === "folder") return cleanAnvilFolder(this.plugin.data.folder);
 		if (key === "decimals") return DECIMAL_KEYS[DECIMALS.indexOf(this.plugin.data.decimals)];
 		return undefined;
@@ -52,6 +55,9 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		if (key === "folder") return this.plugin.setAnvilFolder(value);
 		if (key === "editorMode") this.plugin.data.editorMode = value as EditorMode;
 		if (key === "toolbar") this.plugin.data.toolbar = value as ToolbarPlace;
+		if (key === "wheel") this.plugin.data.wheel = value as WheelZoom;
+		if (key === "middleButton") this.plugin.data.middleButton = value as MiddleButton;
+		if (key === "rightButton") this.plugin.data.rightButton = value as RightButton;
 		if (key === "decimals") this.plugin.data.decimals = DECIMALS[Math.max(0, DECIMAL_KEYS.indexOf(String(value)))];
 		await this.plugin.save();
 	}
@@ -77,6 +83,35 @@ export class LandmarksSettingTab extends PluginSettingTab {
 								above: "In a strip above it",
 								below: "In a strip below it",
 							},
+						},
+					},
+					{
+						name: "Wheel in notes",
+						desc:
+							"In a note, whether the mouse wheel zooms a scene only with Ctrl or ⌘ held, so " +
+							"the note still scrolls past it, or always. In a scene's own tab the wheel always zooms.",
+						control: {
+							type: "dropdown",
+							key: "wheel",
+							options: { modifier: "Zoom with Ctrl or ⌘", always: "Always zoom" },
+						},
+					},
+					{
+						name: "Middle button",
+						desc: "Dragging with the middle button pans the picture, wherever it starts. Or a middle click fits the whole picture.",
+						control: {
+							type: "dropdown",
+							key: "middleButton",
+							options: { pan: "Pan", fit: "Fit the whole picture", none: "Nothing" },
+						},
+					},
+					{
+						name: "Right button",
+						desc: "Dragging with the right button pans the picture, wherever it starts, in place of the menu.",
+						control: {
+							type: "dropdown",
+							key: "rightButton",
+							options: { none: "Nothing", pan: "Pan" },
 						},
 					},
 				],

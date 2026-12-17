@@ -14,9 +14,16 @@
  * other names are the note's own `aliases`.
  */
 
-import { BlockLandmark, LandmarkShape, Point } from "./types";
-import { readIcon, readPoint, readPoints } from "./values";
-import { iconText, num } from "./write";
+import { BlockLandmark, LandmarkShape, Point, ZoomRange } from "./types";
+import { readIcon, readPoint, readPoints, readZoomRange } from "./values";
+import { iconText, num, zoomRangeText } from "./write";
+
+/** A note's zoom range, or null when it has none or it can't be read: the note still shows. */
+function zoomOf(value: unknown): ZoomRange | null {
+	if (value === undefined || value === null || value === "") return null;
+	const read = readZoomRange(value);
+	return "value" in read ? read.value : null;
+}
 
 /** The property names. Fixed, not settings, so every vault's notes work the same way. */
 export const NOTE_PROPERTIES = {
@@ -27,6 +34,7 @@ export const NOTE_PROPERTIES = {
 	icon: "landmark-icon",
 	layer: "landmark-layer",
 	label: "landmark-label",
+	zoom: "landmark-zoom",
 } as const;
 
 /** Every landmark- property: what taking a note off its scene removes. */
@@ -89,6 +97,7 @@ export function readNoteLandmark(frontmatter: Record<string, unknown>, note: { p
 			icon,
 			layer: text(frontmatter[P.layer]),
 			id: "",
+			zoom: zoomOf(frontmatter[P.zoom]),
 			note: note.path,
 		},
 	};
@@ -114,6 +123,7 @@ export function noteProperties(landmark: BlockLandmark, onScene: string, basenam
 		[P.icon]: landmark.icon ? iconText(landmark.icon) : undefined,
 		[P.layer]: landmark.layer || undefined,
 		[P.label]: landmark.label && landmark.label !== basename ? landmark.label : undefined,
+		[P.zoom]: landmark.zoom ? zoomRangeText(landmark.zoom) : undefined,
 	};
 }
 

@@ -21,12 +21,33 @@ export type ToolbarPlace = "over" | "above" | "below";
 
 const TOOLBAR_PLACES: ToolbarPlace[] = ["over", "above", "below"];
 
+/** When the wheel zooms a scene in a note: with Ctrl or ⌘ held, so the note still scrolls, or always. In its own tab it always zooms. */
+export type WheelZoom = "modifier" | "always";
+/** What dragging with the middle button does: pans, or a click fits the whole picture, or nothing. */
+export type MiddleButton = "pan" | "fit" | "none";
+/** What dragging with the right button does: nothing, leaving the menu, or pans. */
+export type RightButton = "none" | "pan";
+
+const WHEEL_ZOOMS: WheelZoom[] = ["modifier", "always"];
+const MIDDLE_BUTTONS: MiddleButton[] = ["pan", "fit", "none"];
+const RIGHT_BUTTONS: RightButton[] = ["none", "pan"];
+
+/** The mouse settings every viewer follows. */
+export interface MouseButtons {
+	wheel: WheelZoom;
+	middleButton: MiddleButton;
+	rightButton: RightButton;
+}
+
 export const DATA_VERSION = 1;
 
 export interface LandmarksData {
 	dataVersion: number;
 	editorMode: EditorMode;
 	toolbar: ToolbarPlace;
+	wheel: WheelZoom;
+	middleButton: MiddleButton;
+	rightButton: RightButton;
 	/** Follow Anvil-Tools' Anvil folder, as SUITE.md asks of every plugin. On by default. */
 	useToolsFolder: boolean;
 	/** The Anvil folder: Anvil-Tools' while following it, else this plugin's own. */
@@ -44,7 +65,7 @@ export interface LandmarksData {
 }
 
 export function defaultData(): LandmarksData {
-	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), gridPresets: [] };
+	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), gridPresets: [] };
 }
 
 /** Saved settings as this version reads them: anything missing or unknown gets its default. */
@@ -54,6 +75,9 @@ export function migrateData(saved: unknown): LandmarksData {
 	const record = saved as Record<string, unknown>;
 	if (EDITOR_MODES.includes(record.editorMode as EditorMode)) data.editorMode = record.editorMode as EditorMode;
 	if (TOOLBAR_PLACES.includes(record.toolbar as ToolbarPlace)) data.toolbar = record.toolbar as ToolbarPlace;
+	if (WHEEL_ZOOMS.includes(record.wheel as WheelZoom)) data.wheel = record.wheel as WheelZoom;
+	if (MIDDLE_BUTTONS.includes(record.middleButton as MiddleButton)) data.middleButton = record.middleButton as MiddleButton;
+	if (RIGHT_BUTTONS.includes(record.rightButton as RightButton)) data.rightButton = record.rightButton as RightButton;
 	if (typeof record.useToolsFolder === "boolean") data.useToolsFolder = record.useToolsFolder;
 	data.folder = cleanAnvilFolder(record.folder);
 	if (DECIMALS.includes(record.decimals as Decimals)) data.decimals = record.decimals as Decimals;

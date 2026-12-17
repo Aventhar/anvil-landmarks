@@ -36,7 +36,7 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		.setName("Cells")
 		.addDropdown((d) =>
 			d
-				.addOptions({ square: "Squares", hex: "Hexes" })
+				.addOptions({ square: "Squares", hex: "Hexes", dots: "Dots" })
 				.setValue(grid.kind)
 				.onChange((value) => {
 					grid.kind = value as Grid["kind"];
@@ -49,7 +49,9 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		.setDesc(
 			grid.kind === "square"
 				? "Across a square: 70 for picture pixels, or a length such as 5 ft, measured by the scene's scale."
-				: "Across a hex, from one flat side to the other: 70 for picture pixels, or a length such as 6 mi, measured by the scene's scale."
+				: grid.kind === "dots"
+					? "From one dot to the next: 70 for picture pixels, or a length such as 5 mm, measured by the scene's scale."
+					: "Across a hex, from one flat side to the other: 70 for picture pixels, or a length such as 6 mi, measured by the scene's scale."
 		)
 		.addText((t) => {
 			t.setValue(sizeText(grid)).setPlaceholder("5 ft");
@@ -85,7 +87,7 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		new Setting(el)
 			.setName("Lined up at")
 			.setDesc(
-				`Where a ${grid.kind === "square" ? "square's corner" : "hex's centre"} sits on the picture, in pixels: to line ` +
+				`Where a ${grid.kind === "square" ? "square's corner" : grid.kind === "dots" ? "dot" : "hex's centre"} sits on the picture, in pixels: to line ` +
 					"the grid up with one printed on it. Or drag the handles on the picture."
 			)
 			.addText((t) => {
@@ -148,17 +150,18 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 				})
 		);
 
-	if (grid.kind === "square") {
+	if (grid.kind !== "hex") {
+		const dots = grid.kind === "dots";
 		new Setting(el)
-			.setName("Heavier lines every")
-			.setDesc("How many squares between heavier lines, as on graph paper. Empty for none.")
+			.setName(dots ? "Bigger dots every" : "Heavier lines every")
+			.setDesc(dots ? "How many dots between bigger ones, across and down. Empty for none." : "How many squares between heavier lines, as on graph paper. Empty for none.")
 			.addText((t) => {
 				t.setValue(style.major ? String(style.major) : "").setPlaceholder("5");
 				t.inputEl.addEventListener("change", () => {
 					const value = t.getValue().trim();
 					const n = Number(value);
 					if (value && (!Number.isInteger(n) || n < 2)) {
-						new Notice("Heavier lines come every 2 or more squares.");
+						new Notice(dots ? "Bigger dots come every 2 or more dots." : "Heavier lines come every 2 or more squares.");
 						t.setValue(style.major ? String(style.major) : "");
 						return;
 					}
@@ -170,7 +173,7 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 
 	new Setting(el)
 		.setName("Coordinates")
-		.setDesc(grid.kind === "square" ? "A1, B1… in each square." : "0101, 0201… in each hex, column then row.")
+		.setDesc(grid.kind === "hex" ? "0101, 0201… in each hex, column then row." : "A1, B1… in each square.")
 		.addToggle((t) =>
 			t.setValue(style.labels).onChange((value) => {
 				style.labels = value;

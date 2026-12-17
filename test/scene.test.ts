@@ -96,7 +96,8 @@ describe("values", () => {
 			orientation: "pointy",
 			offset: { x: 3, y: 4 },
 		});
-		expect(problem(readGrid("triangle 70"))).toMatch(/square or hex/);
+		expect(problem(readGrid("triangle 70"))).toMatch(/square, hex or dots/);
+		expect(readGrid("dot 5 mm")).toEqual({ value: { kind: "dots", size: 5, unit: "mm", orientation: "flat", offset: { x: 0, y: 0 } } });
 		expect(problem(readGrid("hex 70 offset here"))).toMatch(/offset/);
 	});
 
@@ -146,6 +147,7 @@ describe("a scene block", () => {
 			icon: { kind: "lucide", name: "anchor" },
 			layer: "",
 			id: "",
+			zoom: null,
 		});
 		expect(scene.landmarks[1].shape.kind).toBe("area");
 		expect(scene.landmarks[1].layer).toBe("GM notes");

@@ -6,13 +6,13 @@
 6. add the setting for the plugin folder with the 'folllow -Tools toggle
 7. Control hover and other visual effects with settings similar to those in the -Layouts editor.
 8. A Frame layer with the allows asn image border with alpha to be placed over the picture
-9. Additional overlay layers, possibly dragable visula elemnts (Scale bar, compass rose, legend, other?) - with show/hide capabiity.
+9. Additional overlay layers, possibly dragable visual elemnts (Scale bar, compass rose, legend, other?) - with show/hide capabiity.
 10. automatically create transparent vector 'Grid Layer' Configurable Square or Hex Grid, control grid size, line weight, color and opacity
 11. Obsidian Right Sidebar - controls and fields to manipulate scenes, layer order grid controls - Or could this be a sidebar across the anvil suite that changes based on focused document?
 12. features hide/unhide based on zoom level.
 13. Grid options - Triangular grid, dot grid, others?
 14. free-rotate grid overlays?
 15. Comfigure mouse buton settings for scenes - Including middle button
-16. Drawing tools - Simple configurable color picker, Line weight. Straight line, free draw, snap to point to close shape, Basic Shapes - Circle, elipse square, rectange,triangles, hexagons - rotatable - Fill and stroke. Snap to grid option
+16. Drawing tools - Simple configurable color picker, Line weight. Straight line, free draw, snap to point to close shape, Basic Shapes - Circle, elipse square, rectange,triangles, hexagons - rotatable - Fill and stroke. Snap to grid optionyes 
 17. Configure text lables - Color, background color, font, size, use fonts imported by -Tools
-18. 
+18. See the settings for built-In Units in case user wants to tweak them

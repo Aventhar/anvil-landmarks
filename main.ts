@@ -26,7 +26,7 @@ import { findSceneFences } from "./src/scene/fences";
 import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
 import { Problem } from "./src/scene/types";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
-import { SceneViewer, setToolbarPlace } from "./src/view/viewer";
+import { SceneViewer, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
 import { setMeasuring } from "./src/measure/current";
 import { GridPreset } from "./src/grid-presets";
 import { SIDEBAR_SECTIONS, SIDEBAR_VIEW_TYPE, SceneSidebarView } from "./src/sidebar/sidebar-view";
@@ -61,6 +61,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	async onload(): Promise<void> {
 		this.data = migrateData(await this.loadData());
 		setToolbarPlace(this.data.toolbar);
+		setMouseButtons(this.data);
 		setMeasuring(this.data);
 		// Editing is desktop first: on mobile, scenes are for viewing.
 		const canEdit = !Platform.isMobile;
@@ -159,6 +160,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	async onExternalSettingsChange(): Promise<void> {
 		this.data = migrateData(await this.loadData());
 		setToolbarPlace(this.data.toolbar);
+		setMouseButtons(this.data);
 		setMeasuring(this.data);
 		if (this.settingTab?.containerEl.isShown()) this.settingTab.update();
 	}
@@ -176,6 +178,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 
 	async save(): Promise<void> {
 		setToolbarPlace(this.data.toolbar);
+		setMouseButtons(this.data);
 		setMeasuring(this.data);
 		await this.saveData(this.data);
 	}

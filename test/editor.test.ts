@@ -173,6 +173,9 @@ describe("settings", () => {
 			dataVersion: 1,
 			editorMode: "modal",
 			toolbar: "over",
+			wheel: "modifier",
+			middleButton: "pan",
+			rightButton: "none",
 			useToolsFolder: true,
 			folder: "Anvil",
 			units: [],
@@ -192,6 +195,8 @@ describe("settings", () => {
 		expect(migrateData({ useToolsFolder: "yes" }).useToolsFolder).toBe(true);
 		expect(migrateData({ toolbar: "below" }).toolbar).toBe("below");
 		expect(migrateData({ toolbar: "sideways" }).toolbar).toBe("over");
+		expect(migrateData({ wheel: "always", middleButton: "fit", rightButton: "pan" })).toMatchObject({ wheel: "always", middleButton: "fit", rightButton: "pan" });
+		expect(migrateData({ wheel: "never", middleButton: 1, rightButton: "menu" })).toMatchObject({ wheel: "modifier", middleButton: "pan", rightButton: "none" });
 		expect(migrateData({ editorMode: "window" }).editorMode).toBe("window");
 		expect(migrateData({ editorMode: "popup" }).editorMode).toBe("modal");
 		expect(migrateData({ decimals: 2 }).decimals).toBe(2);

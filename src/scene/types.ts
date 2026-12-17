@@ -30,7 +30,17 @@ export interface Calibration {
 	unit: string;
 }
 
-export type GridKind = "square" | "hex";
+/** Squares, hexes, or dots where squares' corners would be, as on dot paper. */
+export type GridKind = "square" | "hex" | "dots";
+
+/**
+ * The zooms something shows at, as fractions of 100% (1 is the picture's own size):
+ * from `min`, up to `max`, null for no limit. City names from 150%, say.
+ */
+export interface ZoomRange {
+	min: number | null;
+	max: number | null;
+}
 
 /** Which way a hex grid's hexes point: flat sides up, or a point up. */
 export type HexOrientation = "flat" | "pointy";
@@ -94,6 +104,8 @@ export interface BlockLandmark {
 	layer: string;
 	/** A stable name for linking to it, or "". */
 	id: string;
+	/** The zooms it shows at, or null for all. */
+	zoom: ZoomRange | null;
 }
 
 export type LayerContent =
@@ -115,6 +127,8 @@ export interface Layer {
 	opacity: number;
 	hidden: boolean;
 	locked: boolean;
+	/** The zooms it shows at, or null for all. */
+	zoom: ZoomRange | null;
 }
 
 export type StudyMode = "reveal" | "where" | "what";

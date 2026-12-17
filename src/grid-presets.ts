@@ -38,6 +38,7 @@ export const BUILT_IN_PRESETS: readonly GridPreset[] = [
 	preset("Squares, 5 ft", "square 5 ft"),
 	preset("Squares, 70 px", "square 70"),
 	preset("Graph paper, 1 cm", "square 1 cm", { major: 5, weight: 0.5, opacity: 0.3 }),
+	preset("Dot paper, 5 mm", "dots 5 mm", { opacity: 0.6 }),
 	preset("Hexes, 1 mile", "hex 1 mi flat"),
 	preset("Hexes, 6 miles", "hex 6 mi flat", { labels: true }),
 	preset("Hexes, 70 px", "hex 70 pointy"),
@@ -91,6 +92,7 @@ export function presetLayer(p: GridPreset, name: string): Layer {
 		opacity: p.opacity,
 		hidden: false,
 		locked: false,
+		zoom: null,
 	};
 }
 
@@ -111,7 +113,7 @@ export function freeLayerName(base: string, layers: Layer[]): string {
 /** How a preset reads in a list: "hex 6 mi flat, coordinates". */
 export function describePreset(p: GridPreset): string {
 	const parts = [p.grid];
-	if (p.major) parts.push(`heavier every ${p.major}`);
+	if (p.major) parts.push(`${p.grid.startsWith("dots") ? "bigger" : "heavier"} every ${p.major}`);
 	if (p.labels) parts.push("coordinates");
 	return parts.join(", ");
 }

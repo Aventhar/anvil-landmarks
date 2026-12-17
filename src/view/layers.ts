@@ -57,6 +57,7 @@ export function drawLayers(el: HTMLElement, scene: Scene, picture: Size, app: Ap
 				cls: "lm-layer lm-layer-image",
 				attr: { src: app.vault.getResourcePath(file), alt: "", draggable: "false" },
 			});
+			img.setAttribute("data-layer", layer.name);
 			img.setCssProps({ "--lm-layer-x": `${layer.at.x}px`, "--lm-layer-y": `${layer.at.y}px`, "--lm-layer-opacity": String(layer.opacity) });
 			const size = (width: number, height: number): void => img.setCssProps({ "--lm-layer-width": `${width}px`, "--lm-layer-height": `${height}px` });
 			if (layer.size) size(layer.size.width, layer.size.height);
@@ -78,8 +79,9 @@ export function drawLayers(el: HTMLElement, scene: Scene, picture: Size, app: Ap
 		}
 		const doc = el.ownerDocument;
 		const svg = doc.createElementNS(SVG, "svg");
-		svg.setAttribute("class", "lm-layer lm-grid");
+		svg.setAttribute("class", `lm-layer lm-grid is-${content.grid.kind}`);
 		svg.setAttribute("aria-hidden", "true");
+		svg.setAttribute("data-layer", layer.name);
 		const { style } = content;
 		svg.setCssProps({
 			"--lm-layer-opacity": String(layer.opacity),
@@ -103,7 +105,7 @@ export function drawLayers(el: HTMLElement, scene: Scene, picture: Size, app: Ap
 				const text = doc.createElementNS(SVG, "text");
 				text.setAttribute("x", String(Math.round(label.at.x * 100) / 100));
 				text.setAttribute("y", String(Math.round(label.at.y * 100) / 100));
-				if (content.grid.kind === "square") text.setAttribute("class", "is-corner");
+				if (content.grid.kind !== "hex") text.setAttribute("class", "is-corner");
 				text.textContent = label.text;
 				g.appendChild(text);
 			}
