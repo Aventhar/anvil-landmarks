@@ -4,8 +4,9 @@
  * it's tested on its own.
  */
 
-import { NoteLandmark, NOTE_PROPERTIES } from "../scene/note-landmark";
-import { Point } from "../scene/types";
+import { NoteLandmark, NOTE_PROPERTIES, noteProperties } from "../scene/note-landmark";
+import { LandmarkShape, Point } from "../scene/types";
+import { readIcon } from "../scene/values";
 
 /** One of the base's results: its note, the scene it's on (by path, if any), and a label from the view's options. */
 export interface BaseRow {
@@ -13,6 +14,8 @@ export interface BaseRow {
 	scene: string | null;
 	/** From the property the view's options name for labels, or "" for the note's own. */
 	label: string;
+	/** From the property the view's options name for icons, or "" for the note's own. */
+	icon: string;
 }
 
 /**
@@ -32,16 +35,23 @@ export function chooseScene(rows: BaseRow[], chosen: string | null): string | nu
 
 /**
  * The scene's note landmarks that are among the results, in the scene's order, each
- * with its label from the view's options when it has one. The rest of the scene's
- * notes are filtered out, as the base says.
+ * with its label and icon from the view's options when it has them (an icon that
+ * can't be read leaves the note's own). The rest of the scene's notes are filtered
+ * out, as the base says.
  */
 export function baseNotes(sceneNotes: NoteLandmark[], rows: BaseRow[]): NoteLandmark[] {
 	const byPath = new Map(rows.map((row) => [row.path, row]));
 	return sceneNotes
 		.filter((note) => byPath.has(note.note))
 		.map((note) => {
-			const label = byPath.get(note.note)?.label.trim();
-			return label ? { ...note, label } : note;
+			const row = byPath.get(note.note);
+			const label = row?.label.trim();
+			const icon = row?.icon.trim() ? readIcon(row.icon.trim()) : null;
+			return {
+				...note,
+				...(label ? { label } : {}),
+				...(icon && "value" in icon ? { icon: icon.value } : {}),
+			};
 		});
 }
 
@@ -61,4 +71,14 @@ export function labelText(value: string): string {
 	const link = /^\[\[([^\]|]*)(?:\|([^\]]*))?\]\]$/.exec(value.trim());
 	if (!link) return value.trim();
 	return (link[2] ?? link[1].split("/").pop() ?? "").replace(/#.*$/, "").trim();
+}
+
+/**
+ * The properties that say where a note is, for a landmark dragged to a new place: its
+ * new landmark-at, -area or -path, and undefined for the other two, to remove them.
+ */
+export function placeProperties(shape: LandmarkShape): Record<string, unknown> {
+	const all = noteProperties({ shape, label: "", aliases: [], link: "", icon: null, layer: "", id: "", zoom: null, color: "" }, "", "");
+	const P = NOTE_PROPERTIES;
+	return { [P.at]: all[P.at], [P.area]: all[P.area], [P.path]: all[P.path] };
 }

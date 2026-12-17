@@ -7,19 +7,21 @@
  * result that's a note landmark on it shows where its landmark- properties put it;
  * the scene's own block landmarks show too if the options say so. A toolbar button
  * makes a new note at a clicked spot, through Bases' own new-note flow, with
- * landmark-on and landmark-at filled in.
+ * landmark-on and landmark-at filled in, and dragging a note's landmark moves it,
+ * rewriting its place.
  */
 
-import { BasesAllOptions, BasesPropertyId, BasesView, BasesViewConfig, QueryController, TFile, debounce } from "obsidian";
+import { BasesAllOptions, BasesEntry, BasesPropertyId, BasesView, BasesViewConfig, Notice, QueryController, TFile, debounce } from "obsidian";
 import { sceneNoteOf } from "../view/note-index";
 import { SceneViewer } from "../view/viewer";
 import { SceneTarget } from "../editor/save";
 import { WindowHost, firstScene } from "../window";
-import { BaseRow, baseNotes, chooseScene, labelText, newNoteProperties, notShown } from "./base-plan";
+import { BaseRow, baseNotes, chooseScene, labelText, newNoteProperties, notShown, placeProperties } from "./base-plan";
+import { LandmarkShape } from "../scene/types";
 
 export const BASES_VIEW_ID = "anvil-landmarks-scene";
 
-const OPTION = { scene: "scene", label: "label", own: "ownLandmarks" } as const;
+const OPTION = { scene: "scene", label: "label", icon: "icon", own: "ownLandmarks" } as const;
 
 /** The view's options, in the base's view settings. */
 export function sceneBaseOptions(): BasesAllOptions[] {
@@ -32,6 +34,7 @@ export function sceneBaseOptions(): BasesAllOptions[] {
 			filter: (file: TFile) => file.extension === "md",
 		},
 		{ type: "property", key: OPTION.label, displayName: "Label", placeholder: "The note's own" },
+		{ type: "property", key: OPTION.icon, displayName: "Icon", placeholder: "The note's own" },
 		{ type: "toggle", key: OPTION.own, displayName: "Show the scene's own landmarks", default: false },
 	];
 }
@@ -79,20 +82,22 @@ export class SceneBaseView extends BasesView {
 		return file instanceof TFile ? file : null;
 	}
 
-	private rows(label: BasesPropertyId | null): BaseRow[] {
+	private rows(label: BasesPropertyId | null, icon: BasesPropertyId | null): BaseRow[] {
+		const textOf = (entry: BasesEntry, property: BasesPropertyId | null): string => {
+			const value = property ? entry.getValue(property) : null;
+			return value && value.isTruthy() ? value.toString() : "";
+		};
 		return this.data.data.map((entry) => {
 			const cache = this.app.metadataCache.getFileCache(entry.file);
 			const scene = cache ? sceneNoteOf(this.app, entry.file, cache) : null;
-			const value = label ? entry.getValue(label) : null;
-			const text = value && value.isTruthy() ? labelText(value.toString()) : "";
-			return { path: entry.file.path, scene: scene?.path ?? null, label: text };
+			return { path: entry.file.path, scene: scene?.path ?? null, label: labelText(textOf(entry, label)), icon: textOf(entry, icon) };
 		});
 	}
 
 	private async draw(): Promise<void> {
 		const turn = ++this.drawing;
 		const config = this.config;
-		const rows = this.rows(config.getAsPropertyId(OPTION.label));
+		const rows = this.rows(config.getAsPropertyId(OPTION.label), config.getAsPropertyId(OPTION.icon));
 		const chosen = this.chosenScene(config);
 		const path = chooseScene(rows, chosen?.path ?? null);
 		const file = path ? this.app.vault.getFileByPath(path) : null;
@@ -131,6 +136,7 @@ export class SceneBaseView extends BasesView {
 				openInTab: () => void this.host.openInTab(file, found.index),
 				edit: this.host.editScene ? () => this.host.editScene?.(target) : undefined,
 				sidebar: () => this.host.showSidebar(target),
+				moveNote: (note, shape) => void this.moveNote(note, shape),
 				addNote: (at) => {
 					void this.createFileForView(undefined, (frontmatter: Record<string, unknown>) => {
 						Object.assign(frontmatter, newNoteProperties(link, at));
@@ -144,6 +150,24 @@ export class SceneBaseView extends BasesView {
 				cls: "lm-base-note",
 				text: `${hidden === 1 ? "1 result isn't a landmark" : `${hidden} results aren't landmarks`} on ${file.basename}, so ${hidden === 1 ? "it isn't" : "they aren't"} shown.`,
 			});
+		}
+	}
+
+	/** A note landmark dragged to a new place: its landmark-at (or -area, -path) rewritten, nothing else. */
+	private async moveNote(path: string, shape: LandmarkShape): Promise<void> {
+		const file = this.app.vault.getFileByPath(path);
+		if (!file) return;
+		try {
+			await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+				for (const [key, value] of Object.entries(placeProperties(shape))) {
+					if (value === undefined) delete frontmatter[key];
+					else frontmatter[key] = value;
+				}
+			});
+		} catch (error) {
+			console.error(`Anvil-Landmarks: moving the landmark in ${path} failed`, error);
+			new Notice(`Couldn't move ${file.basename}: its properties couldn't be written.`);
+			void this.draw();
 		}
 	}
 }

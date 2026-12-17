@@ -193,6 +193,11 @@ export interface ViewerOptions {
 	 * landmark there (in a Bases view), called with the point on the picture.
 	 */
 	addNote?: (at: Point) => void;
+	/**
+	 * Outside the editor, given: note landmarks can be dragged to a new place, which
+	 * this writes to the note. Areas and paths move whole; landmarks on locked layers stay.
+	 */
+	moveNote?: (note: string, shape: LandmarkShape) => void;
 	/** In the scene editor: landmarks are selected and dragged rather than opened. */
 	editing?: ViewerEditing;
 	/** The landmark selected in the editor, drawn as selected. */
@@ -1115,6 +1120,14 @@ export class SceneViewer extends Component {
 		return this.options.editing !== undefined && !!landmark && !onLockedLayer(this.options.scene, landmark);
 	}
 
+	/** Outside the editor, whether a press on this landmark drags its note to a new place. */
+	private movesNote(ref: LandmarkRef | null, part: Part): boolean {
+		if (!this.options.moveNote || this.options.editing || !ref || ref.kind !== "note" || part.kind !== "whole") return false;
+		if (this.measureKind || this.tracing || this.addingNote || this.studyPanel?.open) return false;
+		const landmark = this.landmark(ref);
+		return !!landmark && !onLockedLayer(this.options.scene, landmark);
+	}
+
 	/**
 	 * What a press drags, in the editor: a point landmark wherever it's pressed; an area
 	 * or path by a handle, or by itself once it's selected, so pressing on a big area
@@ -1127,6 +1140,16 @@ export class SceneViewer extends Component {
 		if (tool === "area" || tool === "path" || this.measureKind || this.tracing) return false;
 		if (part.kind !== "whole" || this.landmark(ref)?.shape.kind === "point") return true;
 		return sameRef(ref, this.options.selected);
+	}
+
+	/** A dragged landmark let go: the editor reshapes it, or outside it, its note is written. */
+	private dropped(ref: LandmarkRef, shape: LandmarkShape): void {
+		if (this.options.editing) {
+			this.options.editing.reshape(ref, shape);
+			return;
+		}
+		const note = ref.kind === "note" ? this.notes()[ref.index] : undefined;
+		if (note) this.options.moveNote?.(note.note, shape);
 	}
 
 	/** A dragged landmark's shape with the pointer at `point`. */
@@ -1432,7 +1455,7 @@ export class SceneViewer extends Component {
 				this.pointers.size === 1
 					? panOnly
 						? { id: event.pointerId, start, ref: null, part, alt: false, moved: false, drag: false, shape: null, gridHandle: null, panOnly }
-						: { id: event.pointerId, start, ref, part, alt: event.altKey, moved: false, drag: gridHandle !== null || this.drags(ref, part), shape: null, gridHandle, panOnly }
+						: { id: event.pointerId, start, ref, part, alt: event.altKey, moved: false, drag: gridHandle !== null || this.drags(ref, part) || this.movesNote(ref, part), shape: null, gridHandle, panOnly }
 					: null;
 			// Keeps the drag when the pointer leaves the scene. A pointer that can't be
 			// captured still drags while it's over it.
@@ -1504,7 +1527,7 @@ export class SceneViewer extends Component {
 				} else if (press.gridHandle) {
 					if (press.moved) this.gridHandleMoved?.(press.gridHandle, onPicture(toPicture(this.camera, this.local(event)), this.picture), true);
 				} else if (event.type === "pointerup") {
-					if (press.drag && press.moved && press.shape && press.ref) this.options.editing?.reshape(press.ref, press.shape);
+					if (press.drag && press.moved && press.shape && press.ref) this.dropped(press.ref, press.shape);
 					else if (!press.moved && press.alt && press.part.kind === "point" && press.ref) this.removePoint(press.ref, press.part.index);
 					else if (!press.moved) this.clicked(press.ref, this.local(event));
 				} else if (press.drag) {

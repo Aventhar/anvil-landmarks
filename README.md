@@ -122,9 +122,10 @@ from `Aventhar/anvil-landmarks`. Built so far:
 - **A Bases view**: in a base, add a **Landmarks scene** view to see its results as
   landmarks on a scene. The base's filters decide what shows (unwatered plants, open
   comments, places not yet visited). Its options pick the scene (left empty, the one
-  most results are on), a property for labels, and whether the scene's own landmarks
-  show too. The toolbar's **Add a landmark note** button makes a new note where you
-  click, already placed on the scene.
+  most results are on), properties for labels and icons, and whether the scene's own
+  landmarks show too. Drag a note's landmark to move it (its `landmark-at` is
+  rewritten), and the toolbar's **Add a landmark note** button makes a new note where
+  you click, already placed on the scene.
 - **Sample scenes**, from Settings.
 
 The plan, step by step, is in [DESIGN.md](DESIGN.md).

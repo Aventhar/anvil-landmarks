@@ -789,8 +789,10 @@ export. An exported file can be shared on its own: everything the scene needs is
     results are on), a label property, and whether the scene's own landmarks show too.
     Only results that are note landmarks on that scene show; a line under the view
     counts the rest. The toolbar's map-pin-plus button makes a note at the next click
-    through `createFileForView`. What to show is worked out in `src/bases/base-plan.ts`,
-    tested on its own. Later: dragging in the view, and icon properties. A position
+    through `createFileForView`. Dragging a note's landmark rewrites its
+    `landmark-at` (areas and paths move whole), and an icon property can stand in for
+    `landmark-icon`. What to show is worked out in `src/bases/base-plan.ts`, tested on
+    its own. A position
     property other than `landmark-at` isn't planned: one name keeps notes readable
     everywhere.*
 13. **Every icon kind**, through the glyph picker, which moved to anvil-kit in 1.2.0.
