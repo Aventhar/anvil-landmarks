@@ -1685,7 +1685,8 @@ button.lm-color-swatch:focus-visible {
 	color: var(--anvil-faint);
 }
 
-.anvil-landmarks .lm-sidebar-subheading {
+.anvil-landmarks .lm-sidebar-subheading,
+.anvil-landmarks .lm-editor-subheading {
 	margin-top: var(--anvil-space-3);
 	color: var(--text-muted);
 	font-size: var(--anvil-text-small);
@@ -1827,6 +1828,11 @@ button.lm-color-swatch:focus-visible {
 	outline-offset: 2px;
 }
 
+/* A locked overlay can be selected, not dragged. */
+.anvil-landmarks .lm-overlays.is-editing .lm-overlay.is-locked {
+	cursor: default;
+}
+
 .anvil-landmarks .lm-overlay.is-dragging {
 	cursor: grabbing;
 	opacity: 0.8;
@@ -1868,4 +1874,9 @@ button.lm-color-swatch:focus-visible {
 .anvil-landmarks .lm-scale-bar-text {
 	text-align: center;
 	font-variant-numeric: tabular-nums;
+}
+
+/* Fields for something locked: shown, dimmed, out of reach until it's unlocked. */
+.anvil-landmarks .lm-fields.is-locked {
+	opacity: 0.5;
 }

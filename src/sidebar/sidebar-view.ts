@@ -30,6 +30,8 @@ import { presetMenu } from "../grid-modals";
 import { GridTarget, gridFields } from "../grid-fields";
 import { zoomField } from "../zoom-field";
 import { Change, changeScene, copyLayers, revertToDefault, showView, undoChange } from "./changes";
+import { deleteView, freeViewName, saveView, shownView } from "../scene/views";
+import { lockedFields } from "../locked-fields";
 
 export const SIDEBAR_VIEW_TYPE = "anvil-landmarks-sidebar";
 
@@ -319,19 +321,57 @@ const viewSection: SidebarSection = {
 	draw(el, context) {
 		const { scene } = context;
 		const names = Object.keys(scene.views);
+		const shown = shownView(scene);
 		if (names.length) {
-			new Setting(el)
-				.setName("Show a view")
-				.setDesc("Shows the layers it names and hides the rest; and its overlays, if it chooses them.")
-				.addDropdown((d) => {
-					d.addOption("", "Choose…");
-					for (const name of names) d.addOption(`view:${name}`, name);
-					d.onChange((value) => {
-						const name = value.replace(/^view:/, "");
-						if (name) void context.change(`Show ${name}`, (s) => showView(s, name));
-					});
+			const list = el.createDiv({ cls: "lm-sidebar-list", attr: { role: "list", "aria-label": "Views" } });
+			for (const name of names) {
+				const line = list.createDiv({ cls: "lm-tree-row", attr: { role: "listitem", tabindex: "0", "aria-label": `Show ${name}` } });
+				line.toggleClass("is-selected", name === shown);
+				setIcon(line.createSpan({ cls: "lm-tree-icon" }), "scan-eye");
+				line.createSpan({ cls: "lm-tree-name", text: name });
+				if (name === shown) line.createSpan({ cls: "lm-tree-label", text: "Shown" });
+				const show = (): void => void context.change(`Show ${name}`, (s) => showView(s, name));
+				line.addEventListener("click", (evt) => {
+					if (!(evt.target as HTMLElement).closest(".lm-tree-actions")) show();
 				});
+				line.addEventListener("keydown", (evt) => {
+					if (evt.target === line && (evt.key === "Enter" || evt.key === " ")) {
+						evt.preventDefault();
+						show();
+					}
+				});
+				const actions = line.createDiv({ cls: "lm-tree-actions" });
+				const button = (icon: string, label: string, disabled: boolean, run: () => void): void => {
+					const b = actions.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": label } });
+					setIcon(b, icon);
+					b.disabled = disabled;
+					b.addEventListener("click", run);
+				};
+				button("refresh-cw", "Set it from what's shown now", name === shown, () =>
+					void context.change(`Set ${name} from what's shown`, (s) => saveView(s, name))
+				);
+				button("trash-2", "Delete the view. Its layers and overlays stay.", false, () => void context.change(`Delete ${name}`, (s) => deleteView(s, name)));
+			}
 		}
+		let typed = "";
+		new Setting(el)
+			.setName("Save as a view")
+			.setDesc(
+				names.length
+					? "What's shown now, layers and overlays, under a name: a new view, or one above set again. Edit views in the scene editor."
+					: "Show the layers and overlays you want, then save them under a name to switch back to."
+			)
+			.addText((t) =>
+				t.setPlaceholder(freeViewName(scene)).onChange((value) => {
+					typed = value;
+				})
+			)
+			.addButton((b) =>
+				b.setButtonText("Save").onClick(() => {
+					const name = typed.trim() || freeViewName(scene);
+					void context.change(`Save ${name}`, (s) => saveView(s, name));
+				})
+			);
 		new Setting(el)
 			.setName("Default view")
 			.setDesc(
@@ -391,6 +431,9 @@ const layersSection: SidebarSection = {
 			button(layer.hidden ? "eye-off" : "eye", layer.hidden ? "Show the layer" : "Hide the layer", false, () =>
 				void context.change(`${layer.hidden ? "Show" : "Hide"} ${layer.name}`, onLayer(layer.name, (l) => (l.hidden = !l.hidden)))
 			);
+			button(layer.locked ? "lock" : "unlock", layer.locked ? "Unlock the layer" : "Lock the layer in place", false, () =>
+				void context.change(`${layer.locked ? "Unlock" : "Lock"} ${layer.name}`, onLayer(layer.name, (l) => (l.locked = !l.locked)))
+			);
 			button("chevron-up", "Move up, over the layer above", index === scene.layers.length - 1, () =>
 				void context.change(`Move ${layer.name}`, (s) => moveByName(s, layer.name, 1))
 			);
@@ -437,6 +480,17 @@ const layersSection: SidebarSection = {
 						if (found) found.hidden = !found.hidden;
 					})
 				);
+				const lock = b.parentElement!.createEl("button", {
+					cls: "lm-tree-action clickable-icon",
+					attr: { "aria-label": overlay.locked ? "Unlock it" : "Lock it in place" },
+				});
+				setIcon(lock, overlay.locked ? "lock" : "unlock");
+				lock.addEventListener("click", () =>
+					void context.change(`${overlay.locked ? "Unlock" : "Lock"} ${overlay.name}`, (s) => {
+						const found = s.overlays.find((o) => o.name === overlay.name);
+						if (found) found.locked = !found.locked;
+					})
+				);
 			}
 		}
 	},
@@ -467,6 +521,8 @@ function drawLayerSettings(el: HTMLElement, layer: Layer, context: SectionContex
 		true
 	);
 	const { content } = layer;
+	if (layer.locked) el.createDiv({ cls: "lm-sidebar-empty", text: "Locked: unlock it to change it." });
+	const fixed = lockedFields(el, layer.locked);
 	if (content.kind === "grid") {
 		const target: GridTarget = {
 			grid: content.grid,
@@ -478,9 +534,9 @@ function drawLayerSettings(el: HTMLElement, layer: Layer, context: SectionContex
 				layer.opacity = value;
 			},
 		};
-		gridFields(el, target, { app: context.app, offset: true, changed: () => write() });
+		gridFields(fixed, target, { app: context.app, offset: true, changed: () => write() });
 	} else {
-		new Setting(el).setName("Opacity").addSlider((s) =>
+		new Setting(fixed).setName("Opacity").addSlider((s) =>
 			s
 				.setLimits(0, 1, 0.05)
 				.setValue(layer.opacity)
@@ -495,6 +551,7 @@ function drawLayerSettings(el: HTMLElement, layer: Layer, context: SectionContex
 		b
 			.setButtonText("Remove the layer")
 			.setDestructive()
+			.setDisabled(layer.locked)
 			.onClick(() =>
 				void context.change(`Remove ${name}`, (s) => {
 					s.layers = s.layers.filter((l) => l.name !== name);

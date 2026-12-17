@@ -513,7 +513,8 @@ export class SceneViewer extends Component {
 			const el = this.overlaysEl.createDiv({ cls: `lm-overlay is-${vertical} is-${horizontal}`, attr: { "data-overlay": String(index) } });
 			el.setCssProps({ "--lm-overlay-x": `${overlay.offset.x}px`, "--lm-overlay-y": `${overlay.offset.y}px` });
 			el.toggleClass("is-selected", editing !== undefined && selectedOverlay === index);
-			if (editing) el.setAttribute("aria-label", `${overlay.name}: drag to move it`);
+			el.toggleClass("is-locked", editing !== undefined && overlay.locked);
+			if (editing) el.setAttribute("aria-label", overlay.locked ? `${overlay.name}: locked` : `${overlay.name}: drag to move it`);
 			if (overlay.content.kind === "image") {
 				const file = findPicture(app, overlay.content.file, sourcePath);
 				if (!file) {
@@ -565,7 +566,7 @@ export class SceneViewer extends Component {
 			}
 		});
 		this.registerDomEvent(this.overlaysEl, "pointermove", (event: PointerEvent) => {
-			if (!drag || event.pointerId !== drag.pointer) return;
+			if (!drag || event.pointerId !== drag.pointer || drag.el.hasClass("is-locked")) return;
 			const dx = event.clientX - drag.from.x;
 			const dy = event.clientY - drag.from.y;
 			if (!drag.moved && Math.hypot(dx, dy) < DRAG_START) return;

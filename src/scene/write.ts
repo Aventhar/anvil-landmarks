@@ -126,6 +126,7 @@ function overlayLines(overlay: Overlay): string[] {
 	lines.push(`    at: ${overlayPlaceText(overlay)}`);
 	if (overlay.width) lines.push(`    width: ${num(overlay.width)}`);
 	if (overlay.hidden) lines.push("    hidden: true");
+	if (overlay.locked) lines.push("    locked: true");
 	return lines;
 }
 

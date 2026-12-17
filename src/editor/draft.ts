@@ -16,7 +16,8 @@ export type Selection =
 	| { kind: "layer"; index: number }
 	| { kind: "landmark"; index: number }
 	| { kind: "note"; index: number }
-	| { kind: "overlay"; index: number };
+	| { kind: "overlay"; index: number }
+	| { kind: "view"; name: string };
 
 /**
  * A note landmark as the editor holds it until Save: its properties as they'll be
@@ -82,6 +83,7 @@ export function validSelection(scene: Scene, selection: Selection, notes: NoteDr
 	if (selection.kind === "landmark" && !scene.landmarks[selection.index]) return { kind: "scene" };
 	if (selection.kind === "note" && (!notes[selection.index] || notes[selection.index].removed)) return { kind: "scene" };
 	if (selection.kind === "overlay" && !scene.overlays[selection.index]) return { kind: "scene" };
+	if (selection.kind === "view" && !(selection.name in scene.views)) return { kind: "scene" };
 	return selection;
 }
 
@@ -117,6 +119,11 @@ export function landmarkGroups(scene: Scene, notes: NoteDraft[] = []): Array<{ l
 		if (!note.removed) groupOf(note.landmark.layer).notes.push(index);
 	});
 	return groups.filter((g) => g.indexes.length > 0 || g.notes.length > 0);
+}
+
+/** Whether a layer, by name, is locked; "" (on the picture) never is. */
+export function layerLocked(scene: Scene, name: string): boolean {
+	return name !== "" && scene.layers.some((l) => l.name === name && l.locked);
 }
 
 /**

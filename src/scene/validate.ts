@@ -464,7 +464,7 @@ function colorOf(value: unknown, where: string, check: Checker): string {
 	return "";
 }
 
-const OVERLAY_KEYS = new Set(["name", "image", "scale-bar", "at", "width", "hidden"]);
+const OVERLAY_KEYS = new Set(["name", "image", "scale-bar", "at", "width", "hidden", "locked"]);
 
 function readOverlays(value: unknown, check: Checker): Overlay[] {
 	const overlays: Overlay[] = [];
@@ -502,7 +502,13 @@ function readOverlays(value: unknown, check: Checker): Overlay[] {
 			if (on === null) check.warn(`${where}, hidden`, "should be true or false. It's ignored for now.");
 			hidden = on ?? false;
 		}
-		overlays.push({ name, content, corner, offset, width: check.number(item, "width", `${where}, width`), hidden });
+		let locked = false;
+		if (item.locked !== undefined && item.locked !== null) {
+			const on = yesNo(item.locked);
+			if (on === null) check.warn(`${where}, locked`, "should be true or false. It's ignored for now.");
+			locked = on ?? false;
+		}
+		overlays.push({ name, content, corner, offset, width: check.number(item, "width", `${where}, width`), hidden, locked });
 	});
 	return overlays;
 }

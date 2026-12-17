@@ -78,7 +78,13 @@ from `Aventhar/anvil-landmarks`. Built so far:
   place in the editor; each keeps its place from a corner.
 - **Views**: named sets of layers to show (`Player: [Roads]`), switched from the
   scene sidebar. A view can choose its overlays too, written the long way:
-  `GM: { layers: [Roads, GM notes], overlays: [Compass] }`.
+  `GM: { layers: [Roads, GM notes], overlays: [Compass] }`. No typing needed: show
+  what you want and **Save as a view** in the sidebar, or edit views in the scene
+  editor, picking the layers and overlays each one shows.
+- **Locks**: lock a layer, from the editor or the sidebar, and it stays in place:
+  its picture or grid can't be changed or deleted, and its landmarks can't be
+  moved, reshaped or taken off. Lock an overlay and it can't be dragged. Locked
+  things can still be shown and hidden.
 - **Windows onto another scene**: a block that shows a scene from another note,
   without copying it, live as that scene changes. A location's note shows "you are
   here" on the main map; a recipe shows where the jar is in the pantry:

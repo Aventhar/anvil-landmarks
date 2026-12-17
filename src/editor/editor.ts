@@ -59,6 +59,10 @@ import {
 	shapeIcon,
 	validSelection,
 } from "./draft";
+import { layerLocked } from "./draft";
+import { lockedFields } from "../locked-fields";
+import { deleteView, freeViewName, renameView, saveView, setViewChoosesOverlays, setViewLayer, setViewOverlay, shownView } from "../scene/views";
+import { showView } from "../sidebar/changes";
 import { addColorSwatch, colorName } from "../color-field";
 import { SceneTarget, ask, askUnsaved, currentText, findTargetFence, writeSceneToNote } from "./save";
 
@@ -623,11 +627,11 @@ export class SceneEditor extends Component {
 			this.renderAll();
 		};
 		if (kind === "scale-bar") {
-			add({ name: "Scale bar", content: { kind: "scale-bar" }, corner: "bottom left", offset: { ...DEFAULT_OFFSET }, width: null, hidden: false });
+			add({ name: "Scale bar", content: { kind: "scale-bar" }, corner: "bottom left", offset: { ...DEFAULT_OFFSET }, width: null, hidden: false, locked: false });
 			return;
 		}
 		new PictureFileModal(this.app, "A picture to keep over the view: a compass rose, a legend", (file) =>
-			add({ name: file.basename, content: { kind: "image", file: file.path }, corner: "top right", offset: { ...DEFAULT_OFFSET }, width: null, hidden: false })
+			add({ name: file.basename, content: { kind: "image", file: file.path }, corner: "top right", offset: { ...DEFAULT_OFFSET }, width: null, hidden: false, locked: false })
 		).open();
 	}
 
@@ -636,7 +640,7 @@ export class SceneEditor extends Component {
 		const state = this.state;
 		const overlay = state?.draft.overlays[index];
 		if (!state || !overlay) return;
-		if (place) {
+		if (place && !overlay.locked) {
 			overlay.corner = place.corner;
 			overlay.offset = place.offset;
 			this.changed(true, false);
@@ -685,6 +689,11 @@ export class SceneEditor extends Component {
 	private deleteLandmark(ref: LandmarkRef): void {
 		const state = this.state;
 		if (!state) return;
+		const layer = (ref.kind === "block" ? state.draft.landmarks[ref.index] : state.notes[ref.index]?.landmark)?.layer ?? "";
+		if (layerLocked(state.draft, layer)) {
+			new Notice(`It's on ${layer}, which is locked. Unlock the layer to take it off.`);
+			return;
+		}
 		if (ref.kind === "block") {
 			if (!state.draft.landmarks[ref.index]) return;
 			state.draft.landmarks.splice(ref.index, 1);
@@ -931,7 +940,7 @@ export class SceneEditor extends Component {
 				this.actionButton(actions, "chevron-down", "Move down", index === draft.layers.length - 1, () => {
 					if (moveLayer(draft, index, 1)) this.selectAfterMove(index + 1);
 				});
-				this.actionButton(actions, "trash-2", "Delete the layer. Its landmarks stay, on the picture.", false, () => {
+				this.actionButton(actions, "trash-2", layer.locked ? "Locked: unlock it to delete it" : "Delete the layer. Its landmarks stay, on the picture.", layer.locked, () => {
 					deleteLayer(draft, index);
 					state.selection = validSelection(draft, { kind: "scene" });
 					this.changed(true, false);
@@ -970,7 +979,12 @@ export class SceneEditor extends Component {
 				this.changed(true);
 				this.renderSelected();
 			});
-			this.actionButton(actions, "trash-2", "Delete the overlay", false, () => {
+			this.toggleButton(actions, overlay.locked ? "lock" : "unlock", overlay.locked ? "Unlock it" : "Lock it in place", overlay.locked, () => {
+				overlay.locked = !overlay.locked;
+				this.changed(true);
+				this.renderSelected();
+			});
+			this.actionButton(actions, "trash-2", overlay.locked ? "Locked: unlock it to delete it" : "Delete the overlay", overlay.locked, () => {
 				deleteOverlay(draft, index);
 				state.selection = validSelection(draft, { kind: "scene" });
 				this.changed(true, false);
@@ -978,6 +992,38 @@ export class SceneEditor extends Component {
 			});
 		});
 		if (!draft.overlays.length) el.createDiv({ cls: "lm-editor-hint", text: "Pictures and the scale bar, fixed to the view." });
+
+		const viewsHead = el.createDiv({ cls: "lm-tree-heading lm-tree-heading-actions", text: "Views" });
+		const addView = viewsHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Save what's shown as a view" } });
+		setIcon(addView, "plus");
+		addView.addEventListener("click", () => {
+			const name = freeViewName(draft);
+			saveView(draft, name);
+			state.selection = { kind: "view", name };
+			this.changed(true, false);
+			this.renderAll();
+		});
+		const shown = shownView(draft);
+		for (const name of Object.keys(draft.views)) {
+			const layers = draft.views[name].length;
+			const r = row(el, {
+				icon: "scan-eye",
+				name,
+				label: name === shown ? "Shown" : `${layers} ${layers === 1 ? "layer" : "layers"}`,
+				selection: { kind: "view", name },
+			});
+			const actions = r.createDiv({ cls: "lm-tree-actions" });
+			this.actionButton(actions, "eye", "Show it", name === shown, () => this.showViewNow(name));
+			this.actionButton(actions, "trash-2", "Delete the view. Its layers and overlays stay.", false, () => {
+				deleteView(draft, name);
+				state.selection = validSelection(draft, state.selection, state.notes);
+				this.changed(true, false);
+				this.renderAll();
+			});
+		}
+		if (!Object.keys(draft.views).length) {
+			el.createDiv({ cls: "lm-editor-hint", text: "Named sets of layers and overlays to show, switched from the scene sidebar. Show what you want, then save it." });
+		}
 
 		const groups = landmarkGroups(draft, state.notes);
 		if (groups.length) {
@@ -989,7 +1035,8 @@ export class SceneEditor extends Component {
 					const landmark = draft.landmarks[index];
 					const r = row(box, { icon: shapeIcon(landmark), name: landmarkName(landmark), selection: { kind: "landmark", index } });
 					const actions = r.createDiv({ cls: "lm-tree-actions" });
-					this.actionButton(actions, "trash-2", "Delete the landmark", false, () => this.deleteLandmark({ kind: "block", index }));
+					const locked = layerLocked(draft, landmark.layer);
+					this.actionButton(actions, "trash-2", locked ? "On a locked layer" : "Delete the landmark", locked, () => this.deleteLandmark({ kind: "block", index }));
 				}
 				for (const index of group.notes) {
 					const note = state.notes[index];
@@ -1000,7 +1047,8 @@ export class SceneEditor extends Component {
 						selection: { kind: "note", index },
 					});
 					const actions = r.createDiv({ cls: "lm-tree-actions" });
-					this.actionButton(actions, "x", "Take it off the scene. The note stays.", false, () => this.deleteLandmark({ kind: "note", index }));
+					const locked = layerLocked(draft, note.landmark.layer);
+					this.actionButton(actions, "x", locked ? "On a locked layer" : "Take it off the scene. The note stays.", locked, () => this.deleteLandmark({ kind: "note", index }));
 				}
 			}
 		} else {
@@ -1073,6 +1121,7 @@ export class SceneEditor extends Component {
 		else if (selection.kind === "landmark") this.landmarkFields(el, selection.index);
 		else if (selection.kind === "note") this.noteFields(el, selection.index);
 		else if (selection.kind === "overlay") this.overlayFields(el, selection.index);
+		else if (selection.kind === "view") this.viewFields(el, selection.name);
 		else this.sceneFields(el);
 	}
 
@@ -1160,9 +1209,11 @@ export class SceneEditor extends Component {
 					this.changed(true);
 				});
 			});
+		if (overlay.locked) el.createDiv({ cls: "lm-editor-hint", text: "Locked: it stays where it is. Unlock it below to move or change it." });
+		const fixed = lockedFields(el, overlay.locked);
 		const content = overlay.content;
 		if (content.kind === "image") {
-			new Setting(el)
+			new Setting(fixed)
 				.setName("Picture")
 				.setDesc("Any picture in the vault, raster or SVG: a compass rose, a legend, a logo.")
 				.addText((t) => {
@@ -1187,9 +1238,9 @@ export class SceneEditor extends Component {
 						)
 				);
 		} else if (!draft.scale) {
-			el.createDiv({ cls: "lm-editor-hint", text: "The scale bar shows once the scene has a scale: set one in the scene's settings." });
+			fixed.createDiv({ cls: "lm-editor-hint", text: "The scale bar shows once the scene has a scale: set one in the scene's settings." });
 		}
-		new Setting(el)
+		new Setting(fixed)
 			.setName("Corner")
 			.setDesc("The corner of the view it keeps its place from, as the view changes size. Or drag it on the canvas.")
 			.addDropdown((d) => {
@@ -1199,7 +1250,7 @@ export class SceneEditor extends Component {
 					this.changed(true);
 				});
 			});
-		new Setting(el)
+		new Setting(fixed)
 			.setName("In from the corner")
 			.setDesc("Across, then up or down, in pixels on screen.")
 			.addText((t) => {
@@ -1222,7 +1273,7 @@ export class SceneEditor extends Component {
 					this.changed(false, false);
 				});
 			});
-		new Setting(el)
+		new Setting(fixed)
 			.setName(bar ? "Longest" : "Width")
 			.setDesc(
 				bar
@@ -1249,6 +1300,94 @@ export class SceneEditor extends Component {
 					this.changed(true);
 				})
 			);
+		new Setting(el)
+			.setName("Locked")
+			.setDesc("Keeps it where it is: it can't be dragged, changed or deleted by accident. It can still be shown and hidden.")
+			.addToggle((t) =>
+				t.setValue(overlay.locked).onChange((on) => {
+					overlay.locked = on;
+					this.changed(true);
+					this.renderSelected();
+				})
+			);
+	}
+
+	/** Shows a view on the canvas: its layers, and its overlays if it chooses them. */
+	private showViewNow(name: string): void {
+		const state = this.state;
+		if (!state || !showView(state.draft, name)) return;
+		this.changed(true);
+		this.renderAll();
+	}
+
+	/** A view: its name, and the layers and overlays it shows. */
+	private viewFields(el: HTMLElement, name: string): void {
+		const state = this.state as EditorState;
+		const { draft } = state;
+		el.createDiv({ cls: "lm-editor-pane-title", text: "View" });
+		new Setting(el)
+			.setName("Name")
+			.setDesc("How the scene sidebar lists it, and the name a window's view: gives.")
+			.addText((t) => {
+				t.setValue(name);
+				t.inputEl.addEventListener("change", () => {
+					const next = t.getValue().trim();
+					if (next === name) return;
+					if (!renameView(draft, name, next)) {
+						new Notice("A view needs a name no other view has.");
+						t.setValue(name);
+						return;
+					}
+					state.selection = { kind: "view", name: next };
+					this.changed(true);
+					// The fields below name the view: draw them again under its new name.
+					this.renderSelected();
+				});
+			});
+		new Setting(el)
+			.setName("Show it")
+			.setDesc("Shows its layers on the canvas and hides the rest, as the sidebar does; or set it from what's shown now.")
+			.addButton((b) => b.setButtonText("Show it").onClick(() => this.showViewNow(name)))
+			.addButton((b) =>
+				b.setButtonText("Set from what's shown").onClick(() => {
+					saveView(draft, name);
+					this.changed(true);
+					this.renderSelected();
+				})
+			);
+
+		el.createDiv({ cls: "lm-editor-subheading", text: "Layers it shows" });
+		if (!draft.layers.length) el.createDiv({ cls: "lm-editor-hint", text: "No layers yet. A view with none shows just the picture and its landmarks." });
+		for (const layer of [...draft.layers].reverse()) {
+			new Setting(el).setName(layer.name).addToggle((t) =>
+				t.setValue(draft.views[name]?.includes(layer.name) ?? false).onChange((on) => {
+					setViewLayer(draft, name, layer.name, on);
+					this.changed(true);
+				})
+			);
+		}
+
+		if (!draft.overlays.length) return;
+		const chooses = name in draft.viewOverlays;
+		new Setting(el)
+			.setName("Chooses its overlays")
+			.setDesc(chooses ? "Shows the overlays below and hides the rest." : "Off, showing it leaves the overlays as they are.")
+			.addToggle((t) =>
+				t.setValue(chooses).onChange((on) => {
+					setViewChoosesOverlays(draft, name, on);
+					this.changed(true, false);
+					this.renderSelected();
+				})
+			);
+		if (!chooses) return;
+		for (const overlay of draft.overlays) {
+			new Setting(el).setName(overlay.name).addToggle((t) =>
+				t.setValue(draft.viewOverlays[name]?.includes(overlay.name) ?? false).onChange((on) => {
+					setViewOverlay(draft, name, overlay.name, on);
+					this.changed(true);
+				})
+			);
+		}
 	}
 
 	/** The scene's own look, over the vault's from Settings. */
@@ -1463,9 +1602,13 @@ export class SceneEditor extends Component {
 				});
 			});
 
+		if (layer.locked) {
+			el.createDiv({ cls: "lm-editor-hint", text: "Locked: it stays in place, and so do its landmarks. Unlock it below to change it." });
+		}
+		const fixed = lockedFields(el, layer.locked);
 		if (layer.content.kind === "image" || layer.content.kind === "frame" || layer.content.kind === "drawing") {
 			const content = layer.content;
-			new Setting(el)
+			new Setting(fixed)
 				.setName(content.kind === "drawing" ? "Drawing" : "Picture")
 				.setDesc(
 					content.kind === "frame"
@@ -1495,7 +1638,7 @@ export class SceneEditor extends Component {
 					layer.opacity = value;
 				},
 			};
-			gridFields(el, target, {
+			gridFields(fixed, target, {
 				app: this.app,
 				offset: true,
 				changed: (redraw) => {
@@ -1503,7 +1646,7 @@ export class SceneEditor extends Component {
 					if (redraw) this.renderSelected();
 				},
 			});
-			el.createDiv({
+			fixed.createDiv({
 				cls: "lm-editor-hint",
 				text: content.grid.unit
 					? "To match a grid printed on the picture, drag the first handle onto one of its corners, and the second to the next one along: this grid's size stays, and the scene's scale is set from it."
@@ -1529,7 +1672,7 @@ export class SceneEditor extends Component {
 					})
 				);
 		} else {
-			new Setting(el)
+			new Setting(fixed)
 				.setName("Opacity")
 				.addSlider((s) =>
 					s
@@ -1556,11 +1699,12 @@ export class SceneEditor extends Component {
 			);
 		new Setting(el)
 			.setName("Locked")
-			.setDesc("Its landmarks can't be moved by accident.")
+			.setDesc("Keeps it in place: its picture or grid, and its landmarks, can't be moved, changed or deleted by accident. It can still be shown and hidden.")
 			.addToggle((t) =>
 				t.setValue(layer.locked).onChange((value) => {
 					layer.locked = value;
 					this.changed(true);
+					this.renderSelected();
 				})
 			);
 	}
@@ -1651,7 +1795,12 @@ export class SceneEditor extends Component {
 		new Setting(el)
 			.setName("Take it off the scene")
 			.setDesc("Saving removes its landmark- properties. The note itself stays, with everything else in it.")
-			.addButton((b) => b.setButtonText("Take it off").onClick(() => this.deleteLandmark({ kind: "note", index })));
+			.addButton((b) =>
+				b
+					.setButtonText("Take it off")
+					.setDisabled(layerLocked(state.draft, landmark.layer))
+					.onClick(() => this.deleteLandmark({ kind: "note", index }))
+			);
 	}
 
 	/** Icon, layer and place: the same for a block landmark and a note. */
@@ -1672,7 +1821,9 @@ export class SceneEditor extends Component {
 			});
 		});
 
-		new Setting(el)
+		const locked = layerLocked(draft, landmark.layer);
+		if (locked) el.createDiv({ cls: "lm-editor-hint", text: `On ${landmark.layer}, which is locked: it can't be moved, reshaped or taken off until the layer is unlocked.` });
+		new Setting(lockedFields(el, locked))
 			.setName("Layer")
 			.setDesc("Shown and hidden with its layer.")
 			.addDropdown((d) => {

@@ -186,6 +186,8 @@ export interface Overlay {
 	/** On screen, in pixels: a picture's width, or the scale bar's longest; null for the default. */
 	width: number | null;
 	hidden: boolean;
+	/** Kept in place: it can't be dragged, moved or deleted until it's unlocked. */
+	locked: boolean;
 }
 
 /** A window onto another note's scene. */

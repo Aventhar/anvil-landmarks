@@ -47,8 +47,8 @@ describe("overlays", () => {
 		]);
 		expect(problems).toEqual([]);
 		expect(s.overlays).toEqual([
-			{ name: "compass rose", content: { kind: "image", file: "Overlays/compass rose.svg" }, corner: "top right", offset: { x: 16, y: 16 }, width: 120, hidden: false },
-			{ name: "Scale", content: { kind: "scale-bar" }, corner: "bottom right", offset: { x: 24, y: 24 }, width: null, hidden: true },
+			{ name: "compass rose", content: { kind: "image", file: "Overlays/compass rose.svg" }, corner: "top right", offset: { x: 16, y: 16 }, width: 120, hidden: false, locked: false },
+			{ name: "Scale", content: { kind: "scale-bar" }, corner: "bottom right", offset: { x: 24, y: 24 }, width: null, hidden: true, locked: false },
 		]);
 		const text = writeScene(s);
 		expect(text).toContain("overlays:\n  - name: compass rose\n    image: Overlays/compass rose.svg\n    at: top right\n    width: 120\n");

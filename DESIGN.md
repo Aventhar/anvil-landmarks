@@ -737,6 +737,18 @@ export. An exported file can be shared on its own: everything the scene needs is
       overlays it names and hides the rest (`showView`); one written the short way
       leaves overlays as they are. Renaming or deleting an overlay in the editor
       follows into the views (`renameOverlay`, `deleteOverlay`).*
+    - **Editing views** (0.8.0): `src/scene/views.ts` saves what's shown as a view
+      (with its overlays when the scene has any), renames in place, deletes, switches
+      a view's layers and overlays, and tells which view is shown. The editor lists
+      views under Views, each with its own pane (its layers, and whether and which
+      overlays it chooses); the sidebar lists them to show, set again from what's
+      shown, or delete, and saves what's shown under a name.
+    - **Locks** (0.8.0): a locked layer stays in place. Its picture, opacity and
+      grid can't change (`lockedFields`: dimmed and inert) and it can't be deleted;
+      its landmarks can't be moved, reshaped, taken off or moved to another layer;
+      new landmarks don't go on it. It can still be shown, hidden, renamed and
+      moved in the stack. Overlays lock too (`locked: true`): not dragged, moved,
+      changed or deleted. Locked from the editor's tree and panes, and the sidebar.
     - **Look settings**, as in Anvil-Layouts' editor: pin size and color, when
       labels show (always, when pointed at or selected, never), and the hover lift
       on or off. Labels' color, background, font and size, with the fonts imported
