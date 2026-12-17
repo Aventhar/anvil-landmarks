@@ -12,7 +12,7 @@ import { SceneTarget } from "./editor/save";
 import { drawProblems } from "./problems-view";
 import { findSceneFences } from "./scene/fences";
 import { readSceneBlock } from "./scene/read";
-import { Problem, Scene } from "./scene/types";
+import { Problem, Scene, ViewerAlign, ViewSize } from "./scene/types";
 import { NoteLandmarkIndex } from "./view/note-index";
 import { SceneViewer } from "./view/viewer";
 import { findFocus, linkPath, windowScene } from "./window-plan";
@@ -38,7 +38,25 @@ async function firstScene(app: App, file: TFile): Promise<{ scene: Scene; index:
 	return null;
 }
 
-export function drawWindow(host: WindowHost, el: HTMLElement, spec: SceneWindowSpec, sourcePath: string, owner: Component): void {
+/** A window block's size and place, which the suite's contract doesn't carry (yet). */
+export interface WindowPlace {
+	viewSize: ViewSize | null;
+	align: ViewerAlign;
+}
+
+export function drawWindow(
+	host: WindowHost,
+	el: HTMLElement,
+	spec: SceneWindowSpec,
+	sourcePath: string,
+	owner: Component,
+	place?: WindowPlace
+): void {
+	// From the contract: a height alone is the full width at that height.
+	const { viewSize, align }: WindowPlace = place ?? {
+		viewSize: spec.height ? { width: 100, widthUnit: "%", height: spec.height } : null,
+		align: "center",
+	};
 	const { app } = host;
 	el.addClass("anvil-landmarks");
 	const holder = el.createDiv({ cls: "lm-window" });
@@ -73,7 +91,7 @@ export function drawWindow(host: WindowHost, el: HTMLElement, spec: SceneWindowS
 		}
 		// Note landmarks are on the first scene block in their note.
 		const notes = found.index === 0 ? host.noteIndex.on(file.path).landmarks : [];
-		const { scene, problems } = windowScene(found.scene, { view: spec.view ?? "", height: spec.height ?? null });
+		const { scene, problems } = windowScene(found.scene, { view: spec.view ?? "", viewSize, align });
 		const focus = spec.focus ? findFocus(scene, notes, spec.focus) : null;
 		if (spec.focus && !focus) problems.push(`No landmark in the scene goes by "${spec.focus}", so the window shows the whole picture.`);
 		const target: SceneTarget = { file, index: found.index };

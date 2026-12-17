@@ -139,6 +139,21 @@ export interface Layer {
 
 export type StudyMode = "reveal" | "where" | "what";
 
+/**
+ * How big a scene shows in a note (`view-size: 800 x 500`): a width in pixels,
+ * keeping the box's shape as it shrinks to fit a narrower note; or a share of the
+ * note's width (`100% x 500`), at a set height.
+ */
+export interface ViewSize {
+	width: number;
+	widthUnit: "px" | "%";
+	height: number;
+}
+
+/** Where a scene narrower than its note sits. */
+export type ViewerAlign = "left" | "center" | "right";
+export const VIEWER_ALIGNS: ViewerAlign[] = ["left", "center", "right"];
+
 /** A scene of its own: a picture, its layers and its landmarks. */
 export interface Scene {
 	kind: "scene";
@@ -152,8 +167,10 @@ export interface Scene {
 	units: string;
 	/** Travel modes offered, by name, as defined in settings. */
 	travel: string[];
-	/** How tall it shows in a note, in pixels, or null for the default. */
-	height: number | null;
+	/** How big it shows in a note, or null to take the picture's shape. */
+	viewSize: ViewSize | null;
+	/** Where it sits in a note when it's narrower than the note. */
+	align: ViewerAlign;
 	layers: Layer[];
 	/** The layers as they were when set as the default view, to go back to; null for none. */
 	defaultLayers: Layer[] | null;
@@ -202,7 +219,9 @@ export interface SceneWindow {
 	zoom: number | null;
 	view: string;
 	study: StudyMode | null;
-	height: number | null;
+	/** How big the window shows, or null for the scene's own. */
+	viewSize: ViewSize | null;
+	align: ViewerAlign;
 }
 
 export type SceneBlock = Scene | SceneWindow;

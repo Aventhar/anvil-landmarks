@@ -9,7 +9,12 @@ Anvil suite for Obsidian.
 from `Aventhar/anvil-landmarks`. Built so far:
 
 - **Viewing**: a scene in a note, or in a tab of its own, with zoom, pan and the
-  pointer's position in picture pixels. Touch zoom and pan on mobile. Panning stops
+  pointer's position in picture pixels. In a note, a scene takes its picture's
+  shape, as large as the note allows, and follows the note as it's resized. Or set
+  its box: `view-size: 800 x 500` keeps that shape, shrinking for a narrower
+  note; `100% x 500` is the note's width, 500 tall. `align: left` (or `right`,
+  `center` the default) places a box narrower than the note. Touch zoom and pan on
+  mobile. Panning stops
   at the picture's edges. The toolbar sits over the picture, or in a strip above or
   below it (Settings → **Toolbar**). Settings also choose whether the wheel zooms a
   scene in a note without Ctrl or ⌘, and what the middle and right buttons do (pan,
@@ -101,7 +106,8 @@ from `Aventhar/anvil-landmarks`. Built so far:
   `focus` centers on a landmark, by its id, label or another of its names, and rings
   it; `zoom` is 1 for 100% (left out, the picture fits); `view` picks one of the
   scene's views; `study: where` (or `reveal`, `what`) opens study mode, for a
-  self-test at the end of a lesson; `height` sets how tall it is. A window shows the
+  self-test at the end of a lesson; `view-size` and `align` size and place it,
+  as for any scene. A window shows the
   first scene in its note.
 - **The scene sidebar** (the toolbar's sidebar button, or the command **Show scene
   sidebar**): the scene in the note you're reading, beside it. Switch views, show and hide layers and overlays, change

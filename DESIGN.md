@@ -389,8 +389,16 @@ Tools: freehand, line and path, rectangle, ellipse, polygon, arrow, text, and er
   always or only with Ctrl or ⌘ (so the note still scrolls), and what the middle and
   right buttons do: pan from anywhere, even over a landmark, fit the picture, or
   nothing. Keyboard: arrows pan, `+` and `-` zoom, Tab moves between landmarks.
-- **In a note**, the scene shows at a set height, which can be changed. **In its own
-  tab**, view type `anvil-landmarks-scene`, it fills the pane for editing.
+- **In a note**, the scene takes the picture's shape: as wide as the note, as tall as
+  the picture needs, and no taller than the pane (less a margin), narrowing and
+  centering to keep the shape. It follows the note as it's resized, and the picture
+  refits unless it's been zoomed or panned (`src/view/fit-size.ts`). A block's
+  `view-size:` sets the box instead: `800 x 500` keeps that shape, shrinking
+  for a narrower note; `100% x 500` (a share of the note's width) keeps the height.
+  `align:`
+  (left, center by default, right) places a box narrower than the note. Windows take
+  both; the suite contract's `height` stays, read as `100% x` that height. **In its own tab**, view type
+  `anvil-landmarks-scene`, it fills the pane for editing.
 - **One stage, one transform.** The picture and image layers are `<img>` elements in a
   stage moved by a CSS transform. Drawings and landmark shapes sit in an SVG over it, so
   they stay sharp at any zoom. Point icons are drawn at a constant screen size.

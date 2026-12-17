@@ -27,7 +27,6 @@ size: 2000 x 1400
 scale: 100 px = 5 mi
 units: mi
 travel: [On foot, Horse, Riverboat]
-height: 520
 look:
   color: "#a33b2a"
   label-color: "#3f3426"

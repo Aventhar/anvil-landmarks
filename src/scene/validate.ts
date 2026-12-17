@@ -18,6 +18,7 @@ import {
 	Scene,
 	SceneWindow,
 	StudyMode,
+	ViewSize,
 } from "./types";
 import {
 	Read,
@@ -30,6 +31,8 @@ import {
 	readPoints,
 	readScale,
 	readSize,
+	readViewSize,
+	readAlign,
 	isColor,
 } from "./values";
 import { readLook } from "../look";
@@ -47,7 +50,8 @@ const SCENE_KEYS = new Set([
 	"grid",
 	"units",
 	"travel",
-	"height",
+	"view-size",
+	"align",
 	"layers",
 	"default",
 	"landmarks",
@@ -55,7 +59,7 @@ const SCENE_KEYS = new Set([
 	"look",
 	"overlays",
 ]);
-const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "height"]);
+const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "view-size", "align"]);
 const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id", "zoom", "color"]);
 const LAYER_KEYS = new Set([
 	"name",
@@ -193,8 +197,14 @@ function readWindow(record: Record_, format: number, check: Checker): SceneWindo
 		zoom: check.number(record, "zoom"),
 		view: text(record.view),
 		study,
-		height: check.number(record, "height"),
+		viewSize: readViewSizeOf(record, check),
+		align: check.optional(record, "align", readAlign) ?? "center",
 	};
+}
+
+/** How big a scene or window shows, or null to take the picture's shape. */
+function readViewSizeOf(record: Record_, check: Checker): ViewSize | null {
+	return check.optional(record, "view-size", readViewSize);
 }
 
 function readScene(record: Record_, format: number, check: Checker): Scene | null {
@@ -214,7 +224,8 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 		calibrated: check.optional(record, "calibrated", readCalibration),
 		units: text(record.units),
 		travel: names(record.travel),
-		height: check.number(record, "height"),
+		viewSize: readViewSizeOf(record, check),
+		align: check.optional(record, "align", readAlign) ?? "center",
 		layers: [],
 		defaultLayers: null,
 		landmarks: [],

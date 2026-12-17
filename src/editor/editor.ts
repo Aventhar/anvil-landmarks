@@ -13,14 +13,14 @@
 import { App, ButtonComponent, Component, Menu, Notice, Platform, Setting, TFile, setIcon } from "obsidian";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
-import { BlockLandmark, Corner, Layer, LandmarkShape, Overlay, Point, Problem, Scene } from "../scene/types";
+import { BlockLandmark, Corner, Layer, LandmarkShape, Overlay, Point, Problem, Scene, VIEWER_ALIGNS, ViewerAlign } from "../scene/types";
 import { measuring } from "../measure/current";
 import { figures, figuresText, sceneRuler } from "../measure/measure";
 import { readSpeed, readTravelItem, timeUnitsFor, travelText, travelTimes } from "../measure/travel";
 import { pathLength } from "../view/shapes";
 import { askLength, scaleFrom } from "./calibrate";
 import { gridText, iconText, scaleText } from "../scene/write";
-import { readIcon, readScale } from "../scene/values";
+import { viewSizeText, readViewSize, readIcon, readScale } from "../scene/values";
 import { findPicture } from "../view/picture";
 import { CanvasTool, GridHandle, SceneViewer } from "../view/viewer";
 import { gridPixels, lineUpHandles, snapToGrid } from "../view/grid";
@@ -1170,16 +1170,28 @@ export class SceneEditor extends Component {
 		this.travelFields(el);
 		this.lookFields(el);
 
+		const VIEW_SIZE_HINT =
+			"How big the scene shows in a note. 800 x 500 keeps that shape, shrinking for a narrower note; 100% x 500 is the note's width, 500 tall. Empty to take the picture's shape.";
+		const viewSize = new Setting(el).setName("View size").setDesc(VIEW_SIZE_HINT);
+		viewSize.addText((t) => {
+			t.setPlaceholder("The picture's shape").setValue(draft.viewSize ? viewSizeText(draft.viewSize) : "");
+			t.onChange((value) => {
+				const read = value.trim() ? readViewSize(value) : null;
+				const valid = read === null || "value" in read;
+				t.inputEl.toggleClass("lm-invalid", !valid);
+				viewSize.setDesc(valid ? VIEW_SIZE_HINT : `This ${read && "problem" in read ? read.problem : ""}`);
+				if (!valid) return;
+				draft.viewSize = read && "value" in read ? read.value : null;
+				this.changed(false, false);
+			});
+		});
 		new Setting(el)
-			.setName("Height in notes")
-			.setDesc("How tall the scene shows in a note, in pixels. Empty for 480.")
-			.addText((t) => {
-				t.inputEl.type = "number";
-				t.inputEl.min = "100";
-				t.setPlaceholder("480").setValue(draft.height ? String(draft.height) : "");
-				t.onChange((value) => {
-					const n = Number(value);
-					draft.height = value.trim() && Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+			.setName("Align")
+			.setDesc("Where the scene sits in a note when it's narrower than the note.")
+			.addDropdown((d) => {
+				for (const align of VIEWER_ALIGNS) d.addOption(align, align[0].toUpperCase() + align.slice(1));
+				d.setValue(draft.align).onChange((value) => {
+					draft.align = value as ViewerAlign;
 					this.changed(false, false);
 				});
 			});

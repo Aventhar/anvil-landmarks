@@ -22,7 +22,6 @@ picture: Anvil-Landmarks Examples/Attachments/photos/moon.jpg
 size: 1920 x 1825
 scale: 1590 px = 3475 km
 units: km
-height: 560
 landmarks:
   - at: 880, 450
     label: Mare Imbrium
@@ -76,5 +75,4 @@ crater and you click where it is. A window like this can end a lesson in any not
 ```anvil-landmarks
 show: "[[Seas of the Moon]]"
 study: where
-height: 420
 ```

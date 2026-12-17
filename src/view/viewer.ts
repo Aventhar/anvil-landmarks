@@ -15,6 +15,7 @@
  * click.
  */
 
+import { fittedSize, setSize } from "./fit-size";
 import { App, Component, Keymap, MarkdownRenderer, Menu, TFile, setIcon } from "obsidian";
 import { Calibration, Corner, LandmarkShape, Point, Scene, Size } from "../scene/types";
 import { measuring, onMeasuringChange } from "../measure/current";
@@ -59,6 +60,8 @@ import { StudyMode } from "../scene/types";
 
 /** How tall a scene shows in a note unless its block says. */
 export const DEFAULT_HEIGHT = 480;
+/** Room left in the pane around a scene sized to its picture, so its edges show. */
+const PANE_MARGIN = 48;
 
 /** Where every viewer's toolbar sits: the setting, shared by all of them. */
 let toolbarPlace: ToolbarPlace = "over";
@@ -290,6 +293,10 @@ export class SceneViewer extends Component {
 	private camera: Camera = { x: 0, y: 0, zoom: 1 };
 	/** Whether the user has moved the view since it was fitted, so a resize refits only if not. */
 	private moved = false;
+	/** In a note: sized from its view size or its picture's shape, following the note's size. */
+	private sized = false;
+	/** What the last fitting was worked from, to skip fitting again for nothing. */
+	private fittedFrom = "";
 	private pointers = new Map<number, Point>();
 	private lastPinch: { distance: number; middle: Point } | null = null;
 
@@ -309,7 +316,10 @@ export class SceneViewer extends Component {
 		const { scene, inTab } = this.options;
 		const root = (this.rootEl = this.containerEl.createDiv({ cls: "lm-viewer" }));
 		root.toggleClass("lm-viewer-tab", inTab);
-		if (!inTab) root.setCssProps({ "--lm-viewer-height": `${scene.height ?? DEFAULT_HEIGHT}px` });
+		if (!inTab) root.setCssProps({ "--lm-viewer-height": `${scene.viewSize && scene.viewSize.widthUnit === "%" ? scene.viewSize.height : DEFAULT_HEIGHT}px` });
+		// In a note: its own view size, or the picture's shape; either way it follows the note's size.
+		this.sized = !inTab;
+		if (!inTab) root.addClass(`lm-align-${scene.align}`);
 
 		this.areaEl = root.createDiv({ cls: "lm-area" });
 		this.viewportEl = this.areaEl.createDiv({
@@ -376,6 +386,34 @@ export class SceneViewer extends Component {
 			if (toolbarPlace === "above") this.rootEl.prepend(this.stripEl);
 			else this.rootEl.append(this.stripEl);
 		}
+		this.sizeToNote();
+	}
+
+	/**
+	 * Sizes a scene in a note. With `view-size`, from that: a width in pixels
+	 * keeps the box's shape, shrinking for a narrower note; a share of the note's width
+	 * keeps its height. Without, it takes the picture's shape: as wide as the note, and
+	 * no taller than the pane it's in, then narrower; before the picture loads, from the
+	 * block's recorded size.
+	 */
+	private sizeToNote(): void {
+		if (!this.sized || !this.rootEl) return;
+		const { viewSize } = this.options.scene;
+		const picture = this.picture ?? this.options.scene.size;
+		if (!viewSize && (!picture?.width || !picture.height)) return;
+		const width = this.containerEl.clientWidth;
+		if (!width) return;
+		const pane = this.containerEl.closest<HTMLElement>(".cm-scroller, .markdown-preview-view");
+		const height = (pane?.clientHeight || this.containerEl.win.innerHeight) - PANE_MARGIN;
+		const strip = this.stripEl?.offsetHeight ?? 0;
+		const key = `${picture?.width}x${picture?.height} ${width}x${height} ${strip}`;
+		if (key === this.fittedFrom) return;
+		this.fittedFrom = key;
+		const size = viewSize ? setSize(viewSize, { width, height }) : fittedSize(picture as Size, { width, height }, { width: 2, height: 2 + strip });
+		this.rootEl.setCssProps({
+			"--lm-viewer-height": `${size.height}px`,
+			"--lm-viewer-width": size.width === null ? "100%" : `${size.width}px`,
+		});
 	}
 
 	private drawToolbar(parent: HTMLElement): void {
@@ -405,6 +443,7 @@ export class SceneViewer extends Component {
 
 	private pictureLoaded(img: HTMLImageElement): void {
 		this.picture = { width: img.naturalWidth, height: img.naturalHeight };
+		this.sizeToNote();
 		this.stageEl.setCssProps({ "--lm-picture-width": `${this.picture.width}px`, "--lm-picture-height": `${this.picture.height}px` });
 		const recorded = this.options.scene.size;
 		if (recorded && (recorded.width !== this.picture.width || recorded.height !== this.picture.height)) {
@@ -1517,6 +1556,15 @@ export class SceneViewer extends Component {
 		});
 		observer.observe(viewport);
 		this.register(() => observer.disconnect());
+
+		// In a note, it follows the note's width and the pane's height.
+		if (this.sized) {
+			const room = new ResizeObserver(() => this.sizeToNote());
+			room.observe(this.containerEl);
+			const pane = this.containerEl.closest(".cm-scroller, .markdown-preview-view");
+			if (pane) room.observe(pane);
+			this.register(() => room.disconnect());
+		}
 	}
 
 	/**

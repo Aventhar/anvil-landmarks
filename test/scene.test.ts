@@ -206,12 +206,12 @@ landmarks:
 	});
 
 	it("ignores a bad optional value, keeping the rest", () => {
-		const { block, problems } = readSceneBlock("picture: a.png\nscale: five feet\ngrid: square 70\nheight: -4");
+		const { block, problems } = readSceneBlock("picture: a.png\nscale: five feet\ngrid: square 70\nview-size: tall");
 		const scene = block as Scene;
 		expect(scene.scale).toBeNull();
 		expect(scene.layers[0].content).toMatchObject({ kind: "grid", grid: { size: 70 } });
-		expect(scene.height).toBeNull();
-		expect(problems.map((p) => p.where)).toEqual(["scale", "height"]);
+		expect(scene.viewSize).toBeNull();
+		expect(problems.map((p) => p.where)).toEqual(["scale", "view-size"]);
 	});
 
 	it("checks layers: a name each, one content, opacity from 0 to 1", () => {
@@ -303,7 +303,8 @@ describe("a window block", () => {
 			zoom: 2,
 			view: "Player",
 			study: null,
-			height: null,
+			viewSize: null,
+			align: "center",
 		});
 	});
 

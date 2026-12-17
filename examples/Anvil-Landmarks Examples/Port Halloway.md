@@ -13,11 +13,12 @@ link back.
 
 A **window** onto the map: the scene from [[The Ashen Reach]], shown here without
 copying it, centered on the town and ringed. Move the town on the map and this follows.
+`view-size: 640 x 320` keeps the window that shape, smaller in a narrow note.
 
 ```anvil-landmarks
 show: "[[The Ashen Reach]]"
 focus: Port Halloway
 zoom: 1
 view: Player
-height: 320
+view-size: 640 x 320
 ```

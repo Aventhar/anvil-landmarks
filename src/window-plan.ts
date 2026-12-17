@@ -4,7 +4,7 @@
  * the landmark it focuses on. Plain code, no Obsidian, so it's tested on its own.
  */
 
-import { BlockLandmark, Scene } from "./scene/types";
+import { BlockLandmark, Scene, ViewerAlign, ViewSize } from "./scene/types";
 import { LandmarkRef, SceneNoteList } from "./view/landmarks";
 import { showView } from "./sidebar/changes";
 
@@ -47,12 +47,15 @@ export function findFocus(scene: Scene, notes: SceneNoteList, focus: string): La
 /** What a window asks of the scene it shows. */
 export interface WindowAsks {
 	view: string;
-	height: number | null;
+	/** The window's own size, or null for the scene's. */
+	viewSize: ViewSize | null;
+	/** Where the window sits: its own, not the scene's. */
+	align: ViewerAlign;
 }
 
 /**
- * The scene as a window shows it: a copy, its view applied and its height the
- * window's. What it can't do, it says.
+ * The scene as a window shows it: a copy, its view applied, its size the window's if
+ * it sets one, and placed where the window says. What it can't do, it says.
  */
 export function windowScene(scene: Scene, asks: WindowAsks): { scene: Scene; problems: string[] } {
 	const copy = JSON.parse(JSON.stringify(scene)) as Scene;
@@ -63,6 +66,7 @@ export function windowScene(scene: Scene, asks: WindowAsks): { scene: Scene; pro
 			`The scene has no view named "${asks.view}"${views.length ? `: it has ${views.join(", ")}` : ""}. It shows as it is.`
 		);
 	}
-	if (asks.height !== null) copy.height = asks.height;
+	if (asks.viewSize) copy.viewSize = asks.viewSize;
+	copy.align = asks.align;
 	return { scene: copy, problems };
 }

@@ -98,17 +98,20 @@ describe("windows", () => {
 
 	it("show the scene through their view, at their height, leaving the scene itself alone", () => {
 		const { scene: s } = scene();
-		const shown = windowScene(s, { view: "Player", height: 240 });
+		const shown = windowScene(s, { view: "Player", viewSize: { width: 100, widthUnit: "%", height: 240 }, align: "left" });
 		expect(shown.problems).toEqual([]);
 		expect(shown.scene.layers.map((l) => l.hidden)).toEqual([false, true]);
-		expect(shown.scene.height).toBe(240);
+		expect(shown.scene.viewSize).toEqual({ width: 100, widthUnit: "%", height: 240 });
+		expect(shown.scene.align).toBe("left");
+		expect(s.viewSize).toBeNull();
+		expect(windowScene(s, { view: "", viewSize: null, align: "center" }).scene.viewSize).toBeNull();
 		expect(s.layers.map((l) => l.hidden)).toEqual([false, false]);
-		expect(windowScene(s, { view: "Players", height: null }).problems[0]).toMatch(/no view named "Players": it has Player, GM/);
+		expect(windowScene(s, { view: "Players", viewSize: null, align: "center" }).problems[0]).toMatch(/no view named "Players": it has Player, GM/);
 	});
 
 	it("are read from their block", () => {
-		const { block, problems } = readSceneBlock('show: "[[Saltmarsh]]"\nfocus: The Drowned Bell\nzoom: 2\nview: Player\nstudy: where\nheight: 300');
+		const { block, problems } = readSceneBlock('show: "[[Saltmarsh]]"\nfocus: The Drowned Bell\nzoom: 2\nview: Player\nstudy: where\nview-size: 100% x 300');
 		expect(problems).toEqual([]);
-		expect(block).toEqual({ kind: "window", format: 1, show: "[[Saltmarsh]]", focus: "The Drowned Bell", zoom: 2, view: "Player", study: "where", height: 300 });
+		expect(block).toEqual({ kind: "window", format: 1, show: "[[Saltmarsh]]", focus: "The Drowned Bell", zoom: 2, view: "Player", study: "where", viewSize: { width: 100, widthUnit: "%", height: 300 }, align: "center" });
 	});
 });

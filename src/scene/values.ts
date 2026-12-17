@@ -5,7 +5,7 @@
  */
 
 import { PICTURE_EXTENSIONS, isPicture } from "../kit/pictures";
-import { Calibration, Grid, LandmarkIcon, Point, Scale, Size, ZoomRange } from "./types";
+import { Calibration, Grid, LandmarkIcon, Point, Scale, Size, ViewerAlign, VIEWER_ALIGNS, ViewSize, ZoomRange } from "./types";
 
 export type Read<T> = { value: T } | { problem: string };
 
@@ -74,6 +74,32 @@ export function readSize(value: unknown): Read<Size> {
 		if (width !== null && height !== null) return ok({ width, height });
 	}
 	return bad("should be a width and a height in pixels, such as 4096 x 3072.");
+}
+
+const VIEW_SIZE = /^(\d+(?:\.\d+)?)\s*(px|%)?\s*[x×]\s*(\d+(?:\.\d+)?)\s*(?:px)?$/i;
+
+/** "800 x 500", or "100% x 500": how big a scene shows in a note. */
+export function readViewSize(value: unknown): Read<ViewSize> {
+	const match = typeof value === "string" ? VIEW_SIZE.exec(value.trim()) : null;
+	const problem = "should be a width and a height, such as 800 x 500 (in pixels, keeping that shape) or 100% x 500 (the note's width).";
+	if (!match) return bad(problem);
+	const width = Number(match[1]);
+	const height = Number(match[3]);
+	const widthUnit = match[2] === "%" ? "%" : "px";
+	if (!(width > 0) || !(height > 0) || (widthUnit === "%" && width > 100)) return bad(problem);
+	return ok({ width, widthUnit, height });
+}
+
+/** A view size as the block writes it. */
+export function viewSizeText(d: ViewSize): string {
+	return `${Math.round(d.width * 100) / 100}${d.widthUnit === "%" ? "%" : ""} x ${Math.round(d.height)}`;
+}
+
+/** left, center or right; "centre" too. */
+export function readAlign(value: unknown): Read<ViewerAlign> {
+	const word = typeof value === "string" ? value.trim().toLowerCase() : "";
+	const align = word === "centre" ? "center" : word;
+	return VIEWER_ALIGNS.includes(align as ViewerAlign) ? ok(align as ViewerAlign) : bad("should be left, center or right.");
 }
 
 const SCALE = new RegExp(String.raw`^(${NUMBER})\s*px\s*=\s*(${NUMBER})\s*(\S.*)$`, "i");

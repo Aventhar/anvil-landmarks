@@ -135,8 +135,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			} else if (block?.kind === "window") {
 				const child = new MarkdownRenderChild(el);
 				ctx.addChild(child);
-				const { show, focus, zoom, view, study, height } = block;
-				drawWindow(this.windowHost(), el, { show, focus, zoom, view, study, height }, ctx.sourcePath, child);
+				const { show, focus, zoom, view, study, viewSize, align } = block;
+				drawWindow(this.windowHost(), el, { show, focus, zoom, view, study }, ctx.sourcePath, child, { viewSize, align });
 			}
 			if (problems.length) drawProblems(el, problems, block !== null);
 		});

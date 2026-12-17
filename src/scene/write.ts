@@ -9,6 +9,7 @@
  */
 
 import { lookLines } from "../look";
+import { viewSizeText } from "./values";
 import { currentColor } from "../palette-colors";
 import { overlayPlaceText } from "../overlays";
 import { SceneFence } from "./fences";
@@ -140,7 +141,8 @@ export function writeScene(scene: Scene): string {
 	if (scene.calibrated) lines.push(`calibrated: ${calibration(scene.calibrated)}`);
 	if (scene.units) lines.push(`units: ${yamlString(scene.units)}`);
 	if (scene.travel.length) lines.push(`travel: ${list(scene.travel)}`);
-	if (scene.height) lines.push(`height: ${num(scene.height)}`);
+	if (scene.viewSize) lines.push(`view-size: ${viewSizeText(scene.viewSize)}`);
+	if (scene.align !== "center") lines.push(`align: ${scene.align}`);
 	lines.push(...lookLines(scene.look, yamlString));
 	if (scene.layers.length) {
 		lines.push("layers:");

@@ -133,11 +133,11 @@ describe("History", () => {
 		const history = new History(() => 0);
 		const s = scene();
 		history.reset(s);
-		s.height = 300;
+		s.align = "left";
 		history.record(s, true);
 		const back = history.undo(s) as Scene;
 		expect(history.canRedo).toBe(true);
-		back.height = 200;
+		back.align = "right";
 		history.record(back, true);
 		expect(history.canRedo).toBe(false);
 	});

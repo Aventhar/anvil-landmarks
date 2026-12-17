@@ -303,11 +303,23 @@ button.anvil-color-swatch:focus-visible {
 	position: relative;
 	display: flex;
 	flex-direction: column;
+	width: var(--lm-viewer-width, auto);
+	max-width: 100%;
 	height: var(--lm-viewer-height, 480px);
+	margin-inline: auto;
 	overflow: hidden;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--anvil-radius-m);
 	background-color: var(--background-secondary);
+}
+
+/* A scene narrower than its note sits where its align: says; centered by default. */
+.anvil-landmarks .lm-viewer.lm-align-left {
+	margin-inline: 0 auto;
+}
+
+.anvil-landmarks .lm-viewer.lm-align-right {
+	margin-inline: auto 0;
 }
 
 .anvil-landmarks .lm-viewer-tab {
