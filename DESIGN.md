@@ -420,14 +420,37 @@ All through the registry and published contracts, as SUITE.md requires.
   `Exports`. A scene's own pictures never go in the Anvil folder: they're the user's
   content, kept wherever the user puts them.
 - **Anvil-Layouts.** Popups draw a note landmark's note with its layout
-  (`AnvilLayoutsApi.render`). Later, Layouts could gain a block that shows a Landmarks
-  window, through Landmarks' own contract.
+  (`AnvilLayoutsApi.render`). The other way round is the larger prize (notes.md 99):
+  - **A scene block in Layouts**, showing a window onto a scene inside a layout: a
+    place's card with its own spot on the map, centred on its landmark; a character
+    sheet with where they live; a lair's floor plan in a statblock. Note landmarks
+    already keep `landmark-on` and `landmark-at` as properties, which Layouts already
+    reads, so "this note's place" needs no new data, only `render` below. So windows
+    (step 10) are built as that call from the start: Landmarks' own window blocks
+    and Layouts' scene block draw through the same `render(el, spec, …)`.
+  - **Shared parts, moving into anvil-kit**: the colour picker and the suite's
+    palette (below); one importer for "keep mine, take theirs, keep both", which both
+    plugins have built; the picture picker; and the sidebar section contract, so the
+    scene sidebar can become one Anvil panel with a section for the focused note's
+    layout.
+  - **Ideas for Layouts to borrow**: blocks that show only at some sizes, as
+    landmarks show only at some zooms; frames on picture blocks; choosing a picture's
+    crop by panning and zooming it; lengths in a layout's fields shown in the vault's
+    units, through `units()` below.
+- **The palette.** Colours in the look and on landmarks come from the suite's
+  palette, shared with Anvil-Layouts and kept by anvil-kit (SUITE.md, Data), picked
+  with the kit's colour picker. A block writes a palette colour as
+  `var(--anvil-color-<id>, <colour>)`, as every Anvil plugin does, so a scene shared
+  with another vault keeps its colours. *Planned: after anvil-kit 1.4.0 and
+  Anvil-Layouts 2.3.0.*
 - **Contract** (`anvil-kit/src/contracts/landmarks.ts`), version 1, kept small:
   - `scenes()`: every note holding a scene
   - `landmarksOn(note)`
   - `render(el, spec, sourcePath, owner)`, which draws a window
   - `reveal(landmark)`, which opens the scene zoomed to a landmark
   - `onLandmarksChanged(callback, owner)`
+  - Later, adding without a version change: `units()`, to read and convert lengths
+    as the vault defines them
 - **Names**: plugin id `anvil-landmarks`, root class `.anvil-landmarks`, class prefix
   `lm-` (to be claimed in SUITE.md), private variables `--lm-*`, code block
   `anvil-landmarks`.
