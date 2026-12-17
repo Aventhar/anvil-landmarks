@@ -22,7 +22,19 @@ import { askLength, scaleFrom } from "./calibrate";
 import { gridText, iconText, scaleText } from "../scene/write";
 import { viewSizeText, readViewSize, readIcon, readScale } from "../scene/values";
 import { findPicture } from "../view/picture";
-import { CanvasTool, GridHandle, SceneViewer } from "../view/viewer";
+import { CanvasTool, GridHandle, SceneViewer, SketchHost, SketchTool } from "../view/viewer";
+import { DEFAULT_STYLE, DrawStyle, Drawing, drawingSvg, emptyDrawing, movedShape, DrawShape } from "../drawing/model";
+import {
+	DRAW_TOOLS,
+	Drawings,
+	copyDrawings,
+	drawingFields,
+	plannedDrawingPath,
+	readDrawingFile,
+	readDrawings,
+	sameDrawings,
+	writeDrawings,
+} from "./drawing-pane";
 import { gridPixels, handleSize, lineUpHandles, snapToGrid } from "../view/grid";
 import { GridPreset, freeLayerName, presetFrom, presetLayer } from "../grid-presets";
 import { GridPresetModal, presetMenu } from "../grid-modals";
@@ -78,12 +90,16 @@ export interface EditorState {
 	/** Note landmarks as last read or saved, and as edited: saving writes the difference. */
 	savedNotes: NoteDraft[];
 	notes: NoteDraft[];
+	/** Drawing layers' drawings as last read or saved, and as edited, by the file each layer names. */
+	savedDrawings: Drawings;
+	drawings: Drawings;
 }
 
-/** What undo and redo step through: the scene and its note landmarks together. */
+/** What undo and redo step through: the scene, its note landmarks and its drawings together. */
 interface Snapshot {
 	scene: Scene;
 	notes: NoteDraft[];
+	drawings: Drawings;
 }
 
 export interface EditorHost {
@@ -96,6 +112,8 @@ export interface EditorHost {
 	save(): Promise<void>;
 	/** The Import fonts tool's families, for the label font. */
 	fontFamilies(): string[];
+	/** Where new drawings go: the Anvil folder's Drawings. */
+	drawingsFolder(): string;
 }
 
 const TOOLS: Array<{ tool: CanvasTool; icon: string; label: string; hint: string }> = [
@@ -143,6 +161,16 @@ export class SceneEditor extends Component {
 	/** Whether points put down on the canvas snap to the top grid. */
 	private snapping = false;
 	private snapButton: HTMLElement | null = null;
+	/** The drawing tool, while the canvas draws on the selected drawing layer. */
+	private sketchTool: SketchTool | null = null;
+	private drawToolButtons = new Map<SketchTool, HTMLElement>();
+	private drawToolsEl!: HTMLElement;
+	/** How new shapes are drawn: the last line, width and fill set. */
+	private drawStyle: DrawStyle = { ...DEFAULT_STYLE };
+	/** The shape picked on the canvas, in the selected drawing layer. */
+	private pickedShape: number | null = null;
+	/** A picked shape as it was when a drag began, so the drag moves it from there. */
+	private moveBase: DrawShape | null = null;
 
 	private undoButton: ButtonComponent | null = null;
 	private redoButton: ButtonComponent | null = null;
@@ -166,7 +194,12 @@ export class SceneEditor extends Component {
 	}
 
 	get isDirty(): boolean {
-		return this.state !== null && (!sameScene(this.state.draft, this.state.saved) || !sameNotes(this.state.notes, this.state.savedNotes));
+		return (
+			this.state !== null &&
+			(!sameScene(this.state.draft, this.state.saved) ||
+				!sameNotes(this.state.notes, this.state.savedNotes) ||
+				!sameDrawings(this.state.drawings, this.state.savedDrawings))
+		);
 	}
 
 	get target(): SceneTarget | null {
@@ -189,6 +222,8 @@ export class SceneEditor extends Component {
 			selection: { ...s.selection },
 			savedNotes: copyNotes(s.savedNotes),
 			notes: copyNotes(s.notes),
+			savedDrawings: copyDrawings(s.savedDrawings),
+			drawings: copyDrawings(s.drawings),
 		};
 	}
 
@@ -228,6 +263,13 @@ export class SceneEditor extends Component {
 			snap.toggleClass("is-active", this.snapping);
 			snap.setAttribute("aria-pressed", String(this.snapping));
 		});
+		this.drawToolsEl = tools.createDiv({ cls: "lm-editor-draw-tools", attr: { role: "group", "aria-label": "Drawing tools" } });
+		for (const { tool, icon, label } of DRAW_TOOLS) {
+			const button = this.drawToolsEl.createEl("button", { cls: "lm-editor-tool clickable-icon", attr: { "aria-label": label } });
+			setIcon(button, icon);
+			button.addEventListener("click", () => this.setSketchTool(tool));
+			this.drawToolButtons.set(tool, button);
+		}
 		this.toolHintEl = canvasHead.createDiv({ cls: "lm-editor-tool-hint" });
 		this.canvasEl = canvasPane.createDiv({ cls: "lm-editor-canvas" });
 		this.setTool("select");
@@ -273,6 +315,7 @@ export class SceneEditor extends Component {
 			return;
 		}
 		const notes = this.indexedNotes(target);
+		const drawings = await readDrawings(this.app, block, target.file.path, this.drawingFallback());
 		this.restore({
 			target,
 			readSource: fence.source,
@@ -282,6 +325,8 @@ export class SceneEditor extends Component {
 			selection: { kind: "scene" },
 			savedNotes: notes,
 			notes: copyNotes(notes),
+			savedDrawings: drawings,
+			drawings: copyDrawings(drawings),
 		});
 	}
 
@@ -328,12 +373,13 @@ export class SceneEditor extends Component {
 
 	private snapshotDraft(): Snapshot {
 		const state = this.state as EditorState;
-		return { scene: state.draft, notes: state.notes };
+		return { scene: state.draft, notes: state.notes, drawings: state.drawings };
 	}
 
 	/** Opens the editor as a snapshot left it. */
 	restore(state: EditorState): void {
 		this.state = state;
+		this.pickedShape = null;
 		this.emptyReason = "";
 		this.problemsAccepted = false;
 		this.history.reset(this.snapshotDraft());
@@ -399,6 +445,16 @@ export class SceneEditor extends Component {
 				state.readSource = result.source;
 				state.saved = copyScene(state.draft);
 				state.problems = [];
+			}
+			if (!sameDrawings(state.drawings, state.savedDrawings)) {
+				const failed = await writeDrawings(this.app, state.drawings, state.savedDrawings, state.target.file.path);
+				if (failed.length) new Notice(`Some drawings couldn't be saved: ${failed.join(", ")}.`);
+				const written = copyDrawings(state.drawings);
+				for (const path of failed) {
+					if (state.savedDrawings[path]) written[path] = state.savedDrawings[path];
+					else delete written[path];
+				}
+				state.savedDrawings = written;
 			}
 			if (!sameNotes(state.notes, state.savedNotes)) {
 				const { paths, failed } = await writeNotes(this.app, state.target.file, state.notes, state.savedNotes);
@@ -488,12 +544,174 @@ export class SceneEditor extends Component {
 
 	private setTool(tool: CanvasTool): void {
 		this.tool = tool;
+		if (tool !== "draw") this.sketchTool = null;
 		for (const [t, button] of this.toolButtons) {
 			button.toggleClass("is-active", t === tool);
 			button.setAttribute("aria-pressed", String(t === tool));
 		}
-		this.toolHintEl.setText(TOOLS.find((t) => t.tool === tool)?.hint ?? "");
+		for (const [t, button] of this.drawToolButtons) {
+			const on = tool === "draw" && t === this.sketchTool;
+			button.toggleClass("is-active", on);
+			button.setAttribute("aria-pressed", String(on));
+		}
+		this.toolHintEl.setText(
+			tool === "draw" ? (DRAW_TOOLS.find((t) => t.tool === this.sketchTool)?.hint ?? "") : (TOOLS.find((t) => t.tool === tool)?.hint ?? "")
+		);
+		this.viewer?.stopSketch();
 		this.viewer?.setTool(tool);
+	}
+
+	// ------------------------------------------------------------------ drawing layers
+
+	/** A drawing tool picked: the canvas draws on the selected drawing layer. */
+	private setSketchTool(tool: SketchTool): void {
+		if (!this.sketchLayer()) return;
+		this.sketchTool = tool;
+		if (tool !== "pick") this.pickShape(null);
+		this.setTool("draw");
+	}
+
+	/** The selected layer, when it's a drawing that can be drawn on: shown and unlocked. */
+	private sketchLayer(): Layer | null {
+		const state = this.state;
+		if (state?.selection.kind !== "layer") return null;
+		const layer = state.draft.layers[state.selection.index];
+		return layer?.content.kind === "drawing" && !layer.hidden && !layer.locked ? layer : null;
+	}
+
+	/** A drawing layer's drawing, read from its file the first time it's wanted. Null until then. */
+	private drawingOf(layer: Layer): Drawing | null {
+		const state = this.state;
+		if (!state || layer.content.kind !== "drawing") return null;
+		const file = layer.content.file;
+		const drawing = state.drawings[file];
+		if (drawing) return drawing;
+		if (!this.reading.has(file)) {
+			this.reading.add(file);
+			void readDrawingFile(this.app, file, state.target.file.path, this.drawingFallback()).then((read) => {
+				this.reading.delete(file);
+				// A file that isn't there, or isn't a drawing, starts empty, the picture's size.
+				const next = read ?? emptyDrawing(this.drawingFallback());
+				if (!this.state || this.state.drawings[file]) return;
+				this.state.drawings[file] = next;
+				if (read) this.state.savedDrawings[file] = JSON.parse(JSON.stringify(read)) as Drawing;
+				this.history.reset(this.snapshotDraft());
+				this.renderSelected();
+				this.viewer?.refreshLayers();
+			});
+		}
+		return null;
+	}
+	private reading = new Set<string>();
+
+	/** The size a drawing takes when nothing says: the picture's, once the canvas has it. */
+	private drawingFallback(): { width: number; height: number } {
+		return this.viewer?.pictureSize() ?? { width: 1000, height: 1000 };
+	}
+
+	/** Picture pixels per drawing pixel, across and down, for a layer sized other than its drawing. */
+	private drawingScale(layer: Layer, drawing: Drawing): { x: number; y: number } {
+		if (!layer.size || !drawing.size.width || !drawing.size.height) return { x: 1, y: 1 };
+		return { x: layer.size.width / drawing.size.width, y: layer.size.height / drawing.size.height };
+	}
+
+	private pickShape(index: number | null): void {
+		if (this.pickedShape === index) return;
+		this.pickedShape = index;
+		this.renderSelected();
+		this.viewer?.refreshLayers();
+	}
+
+	private deletePickedShape(): void {
+		const layer = this.sketchLayer();
+		const drawing = layer ? this.drawingOf(layer) : null;
+		if (!drawing || this.pickedShape === null || !drawing.shapes[this.pickedShape]) return;
+		drawing.shapes.splice(this.pickedShape, 1);
+		this.pickedShape = null;
+		this.changed(true, false);
+		this.renderSelected();
+		this.viewer?.refreshLayers();
+	}
+
+	/** What the canvas draws on: the selected drawing layer. */
+	private sketchHost(): SketchHost {
+		const current = (): { layer: Layer; drawing: Drawing } | null => {
+			const layer = this.sketchLayer();
+			const drawing = layer ? this.drawingOf(layer) : null;
+			return layer && drawing ? { layer, drawing } : null;
+		};
+		return {
+			tool: () => (this.tool === "draw" && current() ? this.sketchTool : null),
+			drawing: () => current()?.drawing ?? null,
+			toDrawing: (p) => {
+				const c = current();
+				if (!c) return p;
+				const scale = this.drawingScale(c.layer, c.drawing);
+				return { x: (p.x - c.layer.at.x) / scale.x, y: (p.y - c.layer.at.y) / scale.y };
+			},
+			fromDrawing: (p) => {
+				const c = current();
+				if (!c) return p;
+				const scale = this.drawingScale(c.layer, c.drawing);
+				return { x: c.layer.at.x + p.x * scale.x, y: c.layer.at.y + p.y * scale.y };
+			},
+			style: () => this.drawStyle,
+			selected: () => this.pickedShape,
+			select: (index) => this.pickShape(index),
+			add: (shape) => {
+				const c = current();
+				if (!c) return;
+				c.drawing.shapes.push(shape);
+				this.changed(true, false);
+				this.renderSelected();
+				this.viewer?.refreshLayers();
+			},
+			move: (index, dx, dy, done) => {
+				const c = current();
+				const shape = c?.drawing.shapes[index];
+				if (!c || !shape) return;
+				this.moveBase ??= JSON.parse(JSON.stringify(shape)) as DrawShape;
+				c.drawing.shapes[index] = movedShape(this.moveBase, dx, dy);
+				if (done) {
+					this.moveBase = null;
+					if (dx || dy) this.changed(true, false);
+				}
+				this.viewer?.refreshLayers();
+			},
+		};
+	}
+
+	/** Shows the drawing tools while a drawing layer is selected; leaving it stops drawing. */
+	private syncDrawTools(): void {
+		const can = this.sketchLayer() !== null;
+		this.drawToolsEl?.toggleClass("is-shown", can);
+		if (!can && this.tool === "draw") this.setTool("select");
+		if (!can) this.pickedShape = null;
+	}
+
+	/** Adds a drawing layer, on top, with a new drawing saved to the Drawings folder on Save. */
+	private addDrawingLayer(): void {
+		const state = this.state;
+		if (!state) return;
+		const name = freeLayerName("Drawing", state.draft.layers);
+		const pending = new Set(Object.keys(state.drawings));
+		const file = plannedDrawingPath(this.app, this.host.drawingsFolder(), state.target.file, name, (p) => pending.has(p));
+		state.draft.layers.push({
+			name,
+			content: { kind: "drawing", file },
+			at: { x: 0, y: 0 },
+			size: null,
+			scale: null,
+			opacity: 1,
+			hidden: false,
+			locked: false,
+			zoom: null,
+		});
+		state.drawings[file] = emptyDrawing(this.drawingFallback());
+		state.selection = { kind: "layer", index: state.draft.layers.length - 1 };
+		this.changed(true, false);
+		this.renderAll();
+		this.setSketchTool("freehand");
 	}
 
 	/** The selected landmark, block or note, or null. */
@@ -739,8 +957,11 @@ export class SceneEditor extends Component {
 		if (!this.state) return;
 		this.state.draft = snapshot.scene;
 		this.state.notes = snapshot.notes;
+		this.state.drawings = snapshot.drawings;
+		this.pickedShape = null;
 		this.state.selection = validSelection(snapshot.scene, this.state.selection, snapshot.notes);
 		this.renderAll();
+		this.viewer?.refreshLayers();
 		this.reclaimFocus();
 	}
 
@@ -754,7 +975,15 @@ export class SceneEditor extends Component {
 	 */
 	private listenForShortcuts(): void {
 		const onKey = (evt: KeyboardEvent): void => {
-			if (!this.isActive() || !(evt.metaKey || evt.ctrlKey) || evt.altKey) return;
+			if (!this.isActive()) return;
+			// Delete or Backspace on a picked shape, unless typing in a field.
+			const typing = (evt.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]");
+			if ((evt.key === "Delete" || evt.key === "Backspace") && !typing && this.tool === "draw" && this.pickedShape !== null) {
+				evt.preventDefault();
+				this.deletePickedShape();
+				return;
+			}
+			if (!(evt.metaKey || evt.ctrlKey) || evt.altKey) return;
 			const key = evt.key.toLowerCase();
 			const isUndo = key === "z" && !evt.shiftKey;
 			const isRedo = (key === "z" && evt.shiftKey) || key === "y";
@@ -903,12 +1132,13 @@ export class SceneEditor extends Component {
 		const addGrid = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a grid" } });
 		setIcon(addGrid, "grid");
 		addGrid.addEventListener("click", () => presetMenu(this.host.data.gridPresets, addGrid, (preset) => this.addGrid(preset)));
-		const addPicture = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a picture layer or a frame" } });
+		const addPicture = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a picture layer, a frame or a drawing" } });
 		setIcon(addPicture, "image-plus");
 		addPicture.addEventListener("click", () => {
 			const menu = new Menu();
 			menu.addItem((i) => i.setTitle("A picture layer…").setIcon("image").onClick(() => this.addPictureLayer("image")));
 			menu.addItem((i) => i.setTitle("A frame, over everything…").setIcon("frame").onClick(() => this.addPictureLayer("frame")));
+			menu.addItem((i) => i.setTitle("A drawing").setIcon("pen-tool").onClick(() => this.addDrawingLayer()));
 			const box = addPicture.getBoundingClientRect();
 			menu.showAtPosition({ x: box.left, y: box.bottom }, addPicture.doc);
 		});
@@ -1116,6 +1346,7 @@ export class SceneEditor extends Component {
 		const { draft } = state;
 		state.selection = validSelection(draft, state.selection, state.notes);
 		const selection = state.selection;
+		this.syncDrawTools();
 		if (selection.kind === "layer") this.layerFields(el, selection.index);
 		else if (selection.kind === "landmark") this.landmarkFields(el, selection.index);
 		else if (selection.kind === "note") this.noteFields(el, selection.index);
@@ -1640,6 +1871,22 @@ export class SceneEditor extends Component {
 					});
 				});
 		}
+		if (layer.content.kind === "drawing") {
+			drawingFields(el, {
+				app: this.app,
+				layer,
+				drawing: this.drawingOf(layer),
+				picked: this.pickedShape,
+				style: this.drawStyle,
+				changed: (step, redraw) => {
+					if (step) this.changed(false, false);
+					this.viewer?.refreshLayers();
+					if (redraw) this.renderSelected();
+				},
+				deletePicked: () => this.deletePickedShape(),
+				draw: () => this.setSketchTool("freehand"),
+			});
+		}
 
 		const content = layer.content;
 		if (content.kind === "grid") {
@@ -1940,6 +2187,10 @@ export class SceneEditor extends Component {
 				notes: this.canvasNotes(),
 				selectedOverlay: state.selection.kind === "overlay" ? state.selection.index : null,
 				overlayMoved: (index, place) => this.overlayMoved(index, place),
+				drawingSvg: (file) => {
+					const drawing = this.state?.drawings[file];
+					return drawing ? drawingSvg(drawing) : null;
+				},
 				editing: {
 					tool: () => this.tool,
 					select: (ref) => this.selectRef(ref),
@@ -1947,6 +2198,7 @@ export class SceneEditor extends Component {
 					add: (shape) => this.addLandmark(shape),
 					remove: (ref) => this.deleteLandmark(ref),
 					snap: (at) => this.snap(at),
+					sketch: this.sketchHost(),
 				},
 			})
 		);

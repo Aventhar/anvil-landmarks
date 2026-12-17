@@ -329,6 +329,11 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	 * Where samples are offered to go: a folder of their own in Samples, in the Anvil
 	 * folder, so they don't mix with other plugins' samples and can move with it.
 	 */
+	/** Where new drawings go: the Anvil folder's Drawings. */
+	drawingsFolder(): string {
+		return normalizePath(anvilSubfolderOf(this.data.folder, "drawings"));
+	}
+
 	/** Where exports go: the Anvil folder's Exports. */
 	exportsFolder(): string {
 		return normalizePath(anvilSubfolderOf(this.data.folder, "exports"));

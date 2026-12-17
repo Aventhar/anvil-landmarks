@@ -29,6 +29,8 @@ export interface EditorPlugin {
 	save(): Promise<void>;
 	/** The Import fonts tool's families, for the label font. */
 	fontFamilies(): string[];
+	/** Where new drawings go: the Anvil folder's Drawings. */
+	drawingsFolder(): string;
 	/** A tab or window closed with unsaved changes: ask what to do with them. */
 	unsavedEditorClosed(state: EditorState): void;
 	/** The changes an editor tab opened to keep editing should start with, once. */

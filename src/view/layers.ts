@@ -5,7 +5,7 @@
  * draw nothing.
  */
 
-import { App } from "obsidian";
+import { App, TFile } from "obsidian";
 import { Layer, Scene, Size } from "../scene/types";
 import { Units, convert } from "../measure/units";
 import { findPicture } from "./picture";
@@ -40,7 +40,16 @@ export function layerRatio(layer: Layer, scene: Scene, units: Units): number {
  * Draws every layer into `el`, emptying it first, and frames into `framesEl`, over the
  * shapes. Returns what couldn't be drawn, as sentences naming the layer.
  */
-export function drawLayers(el: HTMLElement, framesEl: HTMLElement, scene: Scene, picture: Size, app: App, sourcePath: string, units: Units): string[] {
+export function drawLayers(
+	el: HTMLElement,
+	framesEl: HTMLElement,
+	scene: Scene,
+	picture: Size,
+	app: App,
+	sourcePath: string,
+	units: Units,
+	drawingSvg?: (file: string) => string | null
+): string[] {
 	el.empty();
 	framesEl.empty();
 	const problems: string[] = [];
@@ -63,14 +72,17 @@ export function drawLayers(el: HTMLElement, framesEl: HTMLElement, scene: Scene,
 			continue;
 		}
 		if (content.kind === "image" || content.kind === "drawing") {
-			const file = findPicture(app, content.file, sourcePath);
-			if (!file) {
+			// A drawing being edited shows as the editor has it, saved or not.
+			const unsaved = content.kind === "drawing" ? (drawingSvg?.(content.file) ?? null) : null;
+			const file = unsaved === null ? findPicture(app, content.file, sourcePath) : null;
+			if (unsaved === null && !file) {
 				problems.push(`The layer "${layer.name}" shows "${content.file}", which isn't in the vault.`);
 				continue;
 			}
+			const src = unsaved !== null ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(unsaved)}` : app.vault.getResourcePath(file as TFile);
 			const img = el.createEl("img", {
 				cls: "lm-layer lm-layer-image",
-				attr: { src: app.vault.getResourcePath(file), alt: "", draggable: "false" },
+				attr: { src, alt: "", draggable: "false" },
 			});
 			img.setAttribute("data-layer", layer.name);
 			img.setCssProps({ "--lm-layer-x": `${layer.at.x}px`, "--lm-layer-y": `${layer.at.y}px`, "--lm-layer-opacity": String(layer.opacity) });

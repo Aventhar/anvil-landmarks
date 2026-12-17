@@ -42,6 +42,12 @@ from `Aventhar/anvil-landmarks`. Built so far:
   handles to drag its points, add more, or Alt-click one away. Note
   landmarks move and change the same way, written to their properties on Save, and
   **Make it a note** turns a block landmark into a note of its own.
+- **Drawing layers** (desktop, in the editor): add a drawing from the Layers heading,
+  then draw on it with lines (click point by point; click the first again to close),
+  freehand, rectangles, ellipses, triangles and hexagons (Shift for even sides). Set
+  the line color, width and fill; pick a shape to move it, turn it or delete it.
+  Drawings are saved as SVG files in the Anvil folder's Drawings, so other apps can
+  open them, and what they add is kept.
 - **Measuring**: the toolbar's ruler measures a line, a path, an area or a radius,
   in the scene's units, shown in another on the spot. Path and area landmarks show
   their length, area and perimeter. A scene gets its scale by **calibrating**: in the

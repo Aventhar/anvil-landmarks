@@ -1304,6 +1304,37 @@ button.anvil-color-swatch:focus-visible {
 	overflow: hidden;
 }
 
+/* Drawing tools: shown while a drawing layer is selected, set apart from the landmark tools. */
+.anvil-landmarks .lm-editor-draw-tools {
+	display: none;
+	gap: var(--anvil-space-1);
+	padding-inline-start: var(--anvil-space-2);
+	margin-inline-start: var(--anvil-space-1);
+	border-inline-start: 1px solid var(--background-modifier-border);
+}
+
+.anvil-landmarks .lm-editor-draw-tools.is-shown {
+	display: flex;
+}
+
+/* The shape being drawn takes its own colors, from the drawing; the picked one is outlined. */
+.anvil-landmarks .lm-trace .lm-sketch {
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.anvil-landmarks .lm-trace .lm-sketch-picked {
+	fill: none;
+	stroke: var(--interactive-accent);
+	stroke-width: 2px;
+	stroke-dasharray: 6 4;
+	vector-effect: non-scaling-stroke;
+}
+
+.anvil-landmarks .lm-viewport.is-drawing {
+	cursor: crosshair;
+}
+
 /* A Landmarks view in a base: the scene fills it, with a line under it for results
    that aren't on the scene. */
 .anvil-landmarks.lm-base-view {

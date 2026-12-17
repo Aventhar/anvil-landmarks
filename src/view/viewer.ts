@@ -15,6 +15,7 @@
  * click.
  */
 
+import { BoxKind, DrawShape, DrawStyle, Drawing, draggedBox, isBoxKind, outline, shapeAt, shapePath, thinned } from "../drawing/model";
 import { fittedSize, setSize } from "./fit-size";
 import { App, Component, Keymap, MarkdownRenderer, Menu, TFile, setIcon } from "obsidian";
 import { Calibration, Corner, LandmarkShape, Point, Scene, Size } from "../scene/types";
@@ -107,7 +108,30 @@ const DRAG_START = 4;
 const CLOSE_NEAR = 10;
 
 /** What clicking the canvas does in the editor. */
-export type CanvasTool = "select" | "point" | "area" | "path";
+export type CanvasTool = "select" | "point" | "area" | "path" | "draw";
+
+/** What drawing does on a drawing layer: pick shapes to move, or draw one of a kind. */
+export type SketchTool = "pick" | "path" | "freehand" | BoxKind;
+
+/**
+ * Drawing on the editor's selected drawing layer. Points cross between the picture and
+ * the drawing, which a layer can place and size on the picture as it likes.
+ */
+export interface SketchHost {
+	/** The drawing tool picked, or null when the canvas isn't drawing. */
+	tool(): SketchTool | null;
+	drawing(): Drawing | null;
+	toDrawing(p: Point): Point;
+	fromDrawing(p: Point): Point;
+	/** How new shapes are drawn. */
+	style(): DrawStyle;
+	/** The shape picked, by index, or null. */
+	selected(): number | null;
+	select(index: number | null): void;
+	add(shape: DrawShape): void;
+	/** The picked shape moved by (dx, dy) in the drawing, so far; `done` when let go. */
+	move(index: number, dx: number, dy: number, done: boolean): void;
+}
 
 /** What the scene editor does with the canvas. */
 export interface ViewerEditing {
@@ -123,6 +147,8 @@ export interface ViewerEditing {
 	remove(ref: LandmarkRef): void;
 	/** Where a point put down lands: on the grid, when snapping is on, or where it is. */
 	snap(at: Point): Point;
+	/** Drawing on a drawing layer, when the editor offers it. */
+	sketch?: SketchHost;
 }
 
 /** Which of a grid's line-up handles: its origin, or the next cell along. */
@@ -204,6 +230,8 @@ export interface ViewerOptions {
 	selected?: LandmarkRef | null;
 	/** The notes on this scene: note landmarks, drawn with the block's own. */
 	notes?: SceneNoteList;
+	/** In the editor: a drawing layer's file shown as the editor has it, unsaved, as SVG; null to show the file. */
+	drawingSvg?: (file: string) => string | null;
 	/** In the editor: an overlay was dragged to a new place, or pressed to select it. */
 	overlayMoved?: (index: number, place: { corner: Corner; offset: Point } | null) => void;
 	/** In the editor: the overlay selected, by index, drawn as selected. */
@@ -230,6 +258,10 @@ const overlaysKey = (scene: Scene, selected: number | null | undefined): string 
 export class SceneViewer extends Component {
 	/** Study mode's panel, made when first opened; outside the editor only. */
 	private studyPanel: StudyPanel | null = null;
+	/** A press drawing a shape, or moving a picked one, in picture pixels: until it's let go. */
+	private sketchPress: { id: number; kind: "move" | "freehand" | "box"; from: Point; to: Point; points: Point[]; index: number; even: boolean } | null = null;
+	/** A path being drawn point by point, in picture pixels, and the pointer's place for the line on to it. */
+	private sketchPath: { points: Point[]; pointer: Point | null } | null = null;
 	/** How studying wants each landmark drawn, by ref key, or null when not studying. */
 	private studyLooks: Map<string, StudyLook> | null = null;
 	private studyButton: HTMLElement | null = null;
@@ -688,9 +720,22 @@ export class SceneViewer extends Component {
 		if (start.focus && landmark) this.markFocus();
 	}
 
-	/** Draws the layers again now, as while a grid is being lined up. */
+	/** Draws the layers again now, as while a grid is being lined up or a drawing changes. */
 	refreshLayers(): void {
 		this.drawLayers();
+		this.drawTracing();
+	}
+
+	/** The picture's size, once it's loaded. */
+	pictureSize(): Size | null {
+		return this.picture ? { ...this.picture } : null;
+	}
+
+	/** Drops a shape half drawn, as when the drawing tool changes. */
+	stopSketch(): void {
+		this.sketchPress = null;
+		this.sketchPath = null;
+		this.drawTracing();
 	}
 
 	/**
@@ -726,7 +771,7 @@ export class SceneViewer extends Component {
 		if (!this.picture || !this.layersEl) return;
 		const { scene, app, sourcePath } = this.options;
 		this.drawnLayers = layersKey(scene);
-		const problems = drawLayers(this.layersEl, this.framesEl, scene, this.picture, app, sourcePath, measuring().units);
+		const problems = drawLayers(this.layersEl, this.framesEl, scene, this.picture, app, sourcePath, measuring().units, this.options.drawingSvg);
 		this.applyZoomRanges(true);
 		const notes = [this.sizeWarning, ...problems].filter((n) => n);
 		this.showNotice(notes.join(" "), false);
@@ -1092,6 +1137,10 @@ export class SceneViewer extends Component {
 			return;
 		}
 		if (this.studyPanel?.clicked(ref, toPicture(this.camera, point))) return;
+		if (editing?.tool() === "draw") {
+			this.sketchClick(point);
+			return;
+		}
 		if (editing) {
 			const tool = editing.tool();
 			if (tool === "area" || tool === "path") this.traceAt(tool, point, "add");
@@ -1137,9 +1186,166 @@ export class SceneViewer extends Component {
 		const editing = this.options.editing;
 		if (!editing || !ref || !this.movable(ref)) return false;
 		const tool = editing.tool();
-		if (tool === "area" || tool === "path" || this.measureKind || this.tracing) return false;
+		if (tool === "area" || tool === "path" || tool === "draw" || this.measureKind || this.tracing) return false;
 		if (part.kind !== "whole" || this.landmark(ref)?.shape.kind === "point") return true;
 		return sameRef(ref, this.options.selected);
+	}
+
+	// ------------------------------------------------------------------ drawing
+
+	private sketchHost(): SketchHost | null {
+		const sketch = this.options.editing?.sketch;
+		return sketch && sketch.tool() && this.options.editing?.tool() === "draw" ? sketch : null;
+	}
+
+	/** Picture pixels to a drawing pixel: 1 for a drawing the picture's size. */
+	private sketchScale(sketch: SketchHost): number {
+		const [a, b] = [sketch.fromDrawing({ x: 0, y: 0 }), sketch.fromDrawing({ x: 1, y: 0 })];
+		return Math.hypot(b.x - a.x, b.y - a.y) || 1;
+	}
+
+	/**
+	 * A press with a drawing tool: picking a shape to move it, or starting a freehand
+	 * line or a box shape. False leaves it to the canvas (a pan, or the path tool's click).
+	 */
+	private sketchDown(event: PointerEvent, point: Point): boolean {
+		const sketch = this.sketchHost();
+		const tool = sketch?.tool();
+		if (!sketch || !tool || tool === "path" || !this.picture || this.measureKind || this.tracing) return false;
+		const at = toPicture(this.camera, point);
+		if (tool === "pick") {
+			const drawing = sketch.drawing();
+			// A few screen pixels' reach, in the drawing's own pixels.
+			const reach = 6 / this.camera.zoom / this.sketchScale(sketch);
+			const index = drawing ? shapeAt(drawing, sketch.toDrawing(at), reach) : -1;
+			sketch.select(index >= 0 ? index : null);
+			if (index < 0) return false;
+			this.sketchPress = { id: event.pointerId, kind: "move", from: at, to: at, points: [], index, even: false };
+			return true;
+		}
+		if (at.x < 0 || at.y < 0 || at.x > this.picture.width || at.y > this.picture.height) return false;
+		const from = tool === "freehand" ? at : this.snapped(onPicture(at, this.picture));
+		this.sketchPress = { id: event.pointerId, kind: tool === "freehand" ? "freehand" : "box", from, to: from, points: [from], index: -1, even: event.shiftKey };
+		this.drawTracing();
+		return true;
+	}
+
+	private sketchMove(point: Point, shift: boolean): void {
+		const press = this.sketchPress;
+		const sketch = this.sketchHost();
+		if (!press || !sketch || !this.picture) return;
+		const at = toPicture(this.camera, point);
+		if (press.kind === "move") {
+			const [from, to] = [sketch.toDrawing(press.from), sketch.toDrawing(at)];
+			press.to = at;
+			sketch.move(press.index, to.x - from.x, to.y - from.y, false);
+			return;
+		}
+		if (press.kind === "freehand") press.points.push(onPicture(at, this.picture));
+		else {
+			press.to = this.snapped(onPicture(at, this.picture));
+			press.even = shift;
+		}
+		this.drawTracing();
+	}
+
+	/** A drawing press let go: the shape drawn, or the picked one put down. Cancelled, nothing changes. */
+	private sketchUp(done: boolean): void {
+		const press = this.sketchPress;
+		const sketch = this.sketchHost();
+		this.sketchPress = null;
+		if (!press || !sketch) return this.drawTracing();
+		const tool = sketch.tool();
+		const toDrawing = (p: Point): Point => sketch.toDrawing(p);
+		if (press.kind === "move") {
+			const [from, to] = [toDrawing(press.from), toDrawing(done ? press.to : press.from)];
+			sketch.move(press.index, to.x - from.x, to.y - from.y, true);
+			return;
+		}
+		const style = { ...sketch.style() };
+		if (done && press.kind === "freehand" && press.points.length > 1) {
+			// Points closer than a screen pixel or two add nothing but size.
+			const step = 1.5 / this.camera.zoom / this.sketchScale(sketch);
+			sketch.add({ kind: "freehand", points: thinned(press.points.map(toDrawing), step), closed: false, rotation: 0, style });
+		} else if (done && press.kind === "box" && tool && isBoxKind(tool)) {
+			const corners = draggedBox(press.from, press.to, press.even, tool);
+			const size = Math.hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y) * this.camera.zoom;
+			// A click that hardly moved isn't a shape.
+			if (size >= DRAG_START) sketch.add({ kind: tool, points: corners.map(toDrawing), closed: true, rotation: 0, style });
+		}
+		this.drawTracing();
+	}
+
+	/** A click with the path tool: the next point; the first again (with three or more) closes it. */
+	private sketchClick(point: Point): void {
+		const sketch = this.sketchHost();
+		if (!sketch || !this.picture) return;
+		if (sketch.tool() !== "path") {
+			if (sketch.tool() === "pick") sketch.select(null);
+			return;
+		}
+		const at = toPicture(this.camera, point);
+		if (at.x < 0 || at.y < 0 || at.x > this.picture.width || at.y > this.picture.height) return;
+		const here = this.snapped(onPicture(at, this.picture));
+		const path = (this.sketchPath ??= { points: [], pointer: null });
+		const near = (p: Point, distance: number): boolean => {
+			const screen = toScreen(this.camera, p);
+			return Math.hypot(screen.x - point.x, screen.y - point.y) <= distance;
+		};
+		if (path.points.length >= 3 && near(path.points[0], CLOSE_NEAR)) return this.finishSketchPath(true);
+		// The second click of a double-click lands on the point the first one put down.
+		if (path.points.length && near(path.points[path.points.length - 1], DRAG_START)) return;
+		path.points.push(here);
+		this.drawTracing();
+	}
+
+	private finishSketchPath(closed: boolean): void {
+		const path = this.sketchPath;
+		const sketch = this.sketchHost();
+		this.sketchPath = null;
+		if (path && sketch && path.points.length >= 2) {
+			this.addedAt = Date.now();
+			sketch.add({ kind: "path", points: path.points.map((p) => sketch.toDrawing(p)), closed, rotation: 0, style: { ...sketch.style() } });
+		}
+		this.drawTracing();
+	}
+
+	/** The picked shape's outline, and the shape being drawn, as it will look. */
+	private drawSketch(): void {
+		const sketch = this.sketchHost();
+		if (!sketch) return;
+		const svg = this.traceSvg;
+		const scale = this.sketchScale(sketch);
+		const add = (shape: DrawShape, cls: string, styled: boolean): void => {
+			const d = shapePath(shape);
+			if (!d) return;
+			const path = svg.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "path");
+			path.setAttribute("class", cls);
+			path.setAttribute("d", d);
+			if (styled) {
+				const closed = isBoxKind(shape.kind) || shape.closed;
+				path.setAttribute("stroke", shape.style.stroke || "none");
+				path.setAttribute("stroke-width", String(shape.style.width * scale));
+				path.setAttribute("fill", closed && shape.style.fill ? shape.style.fill : "none");
+			}
+			svg.appendChild(path);
+		};
+		const plain = (kind: DrawShape["kind"], points: Point[], closed: boolean): DrawShape => ({ kind, points, closed, rotation: 0, style: sketch.style() });
+		const drawing = sketch.drawing();
+		const picked = sketch.selected();
+		if (drawing && picked !== null && drawing.shapes[picked]) {
+			const { points, closed } = outline(drawing.shapes[picked]);
+			add(plain("path", points.map((p) => sketch.fromDrawing(p)), closed), "lm-sketch-picked", false);
+		}
+		const press = this.sketchPress;
+		const tool = sketch.tool();
+		if (press?.kind === "freehand") add(plain("freehand", press.points, false), "lm-sketch", true);
+		else if (press?.kind === "box" && tool && isBoxKind(tool)) add(plain(tool, draggedBox(press.from, press.to, press.even, tool), true), "lm-sketch", true);
+		const path = this.sketchPath;
+		if (path?.points.length) {
+			const points = path.pointer ? [...path.points, path.pointer] : path.points;
+			add(plain("path", points, false), "lm-sketch", true);
+		}
 	}
 
 	/** A dragged landmark let go: the editor reshapes it, or outside it, its note is written. */
@@ -1233,6 +1439,7 @@ export class SceneViewer extends Component {
 		this.traceEl.empty();
 		const tracing = this.tracing;
 		this.viewportEl.toggleClass("is-tracing", tracing !== null);
+		this.drawSketch();
 		const { decimals } = measuring();
 		const ruler = this.ruler();
 		if (this.calibration && this.options.editing) {
@@ -1344,6 +1551,18 @@ export class SceneViewer extends Component {
 	private tracingKey(event: KeyboardEvent): boolean {
 		const tracing = this.tracing;
 		if (event.ctrlKey || event.metaKey || event.altKey) return false;
+		if (this.sketchPath) {
+			if (event.key === "Enter") this.finishSketchPath(false);
+			else if (event.key === "Escape") this.stopSketch();
+			else if (event.key === "Backspace" || event.key === "Delete") {
+				this.sketchPath.points.pop();
+				if (!this.sketchPath.points.length) this.sketchPath = null;
+				this.drawTracing();
+			} else return false;
+			event.preventDefault();
+			event.stopPropagation();
+			return true;
+		}
 		if (!tracing) {
 			// Esc clears what was measured, then stops measuring.
 			if (event.key !== "Escape" || (!this.measured && !this.measureKind)) return false;
@@ -1445,6 +1664,14 @@ export class SceneViewer extends Component {
 				if (setting !== "pan" || !this.picture || this.pointers.size > 0) return;
 			}
 			const start = this.local(event);
+			if (!panOnly && this.pointers.size === 0 && this.sketchDown(event, start)) {
+				try {
+					viewport.setPointerCapture(event.pointerId);
+				} catch {
+					// Nothing to do.
+				}
+				return;
+			}
 			this.pointers.set(event.pointerId, start);
 			const gridHandle = this.gridHandleMoved
 				? (((event.target as Element | null)?.closest?.(".lm-grid-handle")?.getAttribute("data-grid-handle") as GridHandle | null) ?? null)
@@ -1484,6 +1711,14 @@ export class SceneViewer extends Component {
 				this.tracing.pointer = onPicture(toPicture(this.camera, point), this.picture);
 				this.drawTracing();
 			}
+			if (this.sketchPress?.id === event.pointerId) {
+				this.sketchMove(point, event.shiftKey);
+				return;
+			}
+			if (this.sketchPath && this.picture && this.pointers.size === 0) {
+				this.sketchPath.pointer = this.snapped(onPicture(toPicture(this.camera, point), this.picture));
+				this.drawTracing();
+			}
 			let previous = this.pointers.get(event.pointerId);
 			if (!previous) return;
 			const press = this.press?.id === event.pointerId ? this.press : null;
@@ -1519,6 +1754,10 @@ export class SceneViewer extends Component {
 		});
 
 		const release = (event: PointerEvent): void => {
+			if (this.sketchPress?.id === event.pointerId) {
+				this.sketchUp(event.type === "pointerup");
+				return;
+			}
 			const press = this.press?.id === event.pointerId ? this.press : null;
 			if (press) {
 				this.press = null;
@@ -1559,6 +1798,10 @@ export class SceneViewer extends Component {
 			// Tracing, a double-click finishes.
 			if (this.tracing) {
 				this.finishTracing();
+				return;
+			}
+			if (this.sketchPath) {
+				this.finishSketchPath(false);
 				return;
 			}
 			// A double-click on a landmark is two clicks on it, and one that just added a point isn't a zoom.

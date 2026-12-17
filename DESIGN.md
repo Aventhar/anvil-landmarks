@@ -805,6 +805,18 @@ export. An exported file can be shared on its own: everything the scene needs is
     user's recent ones, line weight, fill and stroke; straight lines, freehand, and
     paths that close by snapping to their first point; circles, ellipses, squares,
     rectangles, triangles and hexagons, rotatable; snapping to the grid.
+    *Built: `src/drawing/model.ts` (shapes, SVG in and out, hitting and moving,
+    tested on its own) and `src/editor/drawing-pane.ts`. In the editor, Layers' add
+    button makes a drawing, saved on Save to the Anvil folder's `Drawings` as
+    "<note> - <layer>.svg". With a drawing layer selected, drawing tools join the
+    canvas toolbar: pick (drag to move, Delete), lines (click points, the first again
+    closes), freehand, and rectangles, ellipses, triangles and hexagons dragged out
+    (Shift for even sides). The pane sets line color, width and fill for new shapes or
+    the picked one, and turns a picked box shape. Undo covers drawings; the canvas
+    shows the unsaved drawing as a data URL. Each shape is a `<path>` with
+    `data-lm-shape`; anything else in the file is kept, under the shapes. Palette
+    colors are written as their values. Box shapes snap their corners to the grid;
+    lines snap each point. Later: a color picker with recent colors, text.*
 15. **Exporting and importing scenes.**
 16. **Grid rules** for measuring on the grid layer (drawn from step 10): straight,
     diagonal steps, alternating diagonals, hex steps.
