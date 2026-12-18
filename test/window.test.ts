@@ -112,7 +112,7 @@ describe("windows", () => {
 	it("are read from their block", () => {
 		const { block, problems } = readSceneBlock('show: "[[Saltmarsh]]"\nfocus: The Drowned Bell\nzoom: 2\nview: Player\nstudy: where\nview-size: 100% x 300');
 		expect(problems).toEqual([]);
-		expect(block).toEqual({ kind: "window", format: 1, show: "[[Saltmarsh]]", focus: "The Drowned Bell", zoom: 2, view: "Player", study: "where", tour: "", viewSize: { width: 100, widthUnit: "%", height: 300 }, align: "center" });
+		expect(block).toEqual({ kind: "window", format: 1, show: "[[Saltmarsh]]", focus: "The Drowned Bell", zoom: 2, view: "Player", study: "where", tour: "", compare: null, viewSize: { width: 100, widthUnit: "%", height: 300 }, align: "center" });
 	});
 });
 

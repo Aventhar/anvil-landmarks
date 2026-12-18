@@ -200,6 +200,8 @@ export interface Scene {
 	overlays: Overlay[];
 	/** Landmarks to step through in order, each tour by name. */
 	tours: Tour[];
+	/** Two sides to open compared, a divider between, by name; null opens as usual. */
+	compare: { left: string; right: string } | null;
 }
 
 /** One stop on a tour: a landmark, by id, label or another name, with words to show there. */
@@ -252,6 +254,8 @@ export interface SceneWindow {
 	study: StudyMode | null;
 	/** A tour to open on, by name, or "". */
 	tour: string;
+	/** Two sides to open compared, by name, or null. */
+	compare: { left: string; right: string } | null;
 	/** How big the window shows, or null for the scene's own. */
 	viewSize: ViewSize | null;
 	align: ViewerAlign;

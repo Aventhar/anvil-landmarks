@@ -6,7 +6,9 @@ applies, so nobody has to describe "the button on the right, under the box".
 
 The **Version 2** layer is the revised screen, laid over the first. Switch between the
 **Version 1** and **Version 2** views to see which comments the revision answers, or
-fade the layer to compare them.
+press the **compare** button above the picture: one version each side of a divider
+you drag across the screen. Add `compare: Version 1 | Version 2` to the block to open
+it that way.
 
 Fernway is a made-up shop, drawn for this example.
 

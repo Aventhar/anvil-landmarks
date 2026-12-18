@@ -45,6 +45,8 @@ export interface WindowPlace {
 	align: ViewerAlign;
 	/** A tour to open on, by name, or "": a block's own, not yet in the contract. */
 	tour?: string;
+	/** Two sides to open compared, over the scene's own; a block's own, not yet in the contract. */
+	compare?: { left: string; right: string } | null;
 }
 
 export function drawWindow(
@@ -107,7 +109,7 @@ export function drawWindow(
 				inTab: false,
 				notes,
 				camera,
-				start: { focus, zoom: spec.zoom ?? null, study: spec.study ?? null, tour: tour || null },
+				start: { focus, zoom: spec.zoom ?? null, study: spec.study ?? null, tour: tour || null, compare: place?.compare ?? null },
 				openInTab: () => void host.openInTab(file, found.index),
 				edit: host.editScene ? () => host.editScene?.(target) : undefined,
 				sidebar: () => host.showSidebar(target),

@@ -40,6 +40,7 @@ import {
 	isColor,
 } from "./values";
 import { readLook } from "../look";
+import { readCompareText } from "../compare/compare";
 import { DEFAULT_OFFSET, readOverlayPlace } from "../overlays";
 
 /** The newest block format this version reads. An absent `format:` means 1. */
@@ -63,8 +64,9 @@ const SCENE_KEYS = new Set([
 	"look",
 	"overlays",
 	"tours",
+	"compare",
 ]);
-const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "tour", "view-size", "align"]);
+const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "tour", "compare", "view-size", "align"]);
 const TOUR_KEYS = new Set(["name", "zoom", "stops"]);
 const STOP_KEYS = new Set(["stop", "text", "zoom"]);
 const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id", "zoom", "color"]);
@@ -206,9 +208,19 @@ function readWindow(record: Record_, format: number, check: Checker): SceneWindo
 		view: text(record.view),
 		study,
 		tour: text(record.tour),
+		compare: readCompareOf(record, check),
 		viewSize: readViewSizeOf(record, check),
 		align: check.optional(record, "align", readAlign) ?? "center",
 	};
+}
+
+/** `compare: Old map | New map`: the two sides a scene or window opens compared. */
+function readCompareOf(record: Record_, check: Checker): { left: string; right: string } | null {
+	const value = record.compare;
+	if (value === undefined || value === null || value === "") return null;
+	const read = readCompareText(value);
+	if (!read) check.warn("compare", "should be two views or layers with a bar between, such as Old map | New map. It's ignored for now.");
+	return read;
 }
 
 /** How big a scene or window shows, or null to take the picture's shape. */
@@ -243,6 +255,7 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 		look: record.look === undefined || record.look === null ? null : readLook(record.look, (where, message) => check.warn(where, message)),
 		overlays: [],
 		tours: [],
+		compare: readCompareOf(record, check),
 	};
 
 	scene.layers = readLayers(record.layers, check, "layers");

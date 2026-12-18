@@ -8,6 +8,7 @@
  * Plain code, no Obsidian.
  */
 
+import { compareText } from "../compare/compare";
 import { lookLines } from "../look";
 import { viewSizeText } from "./values";
 import { currentColor } from "../palette-colors";
@@ -175,6 +176,7 @@ export function writeScene(scene: Scene): string {
 			}
 		}
 	}
+	if (scene.compare) lines.push(`compare: ${yamlString(compareText(scene.compare))}`);
 	if (scene.tours.length) {
 		lines.push("tours:");
 		for (const tour of scene.tours) lines.push(...tourLines(tour));

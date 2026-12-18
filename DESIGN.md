@@ -857,8 +857,17 @@ export. An exported file can be shared on its own: everything the scene needs is
     ringed as a focus is. Left and right arrows step, Esc ends. A window's `tour:`
     opens on one (in the block only: not yet in the contract). The editor's tree has
     a Tours heading; a tour's fields set its name, zoom and stops (add from the
-    scene's named landmarks, reorder, words and zoom for each). Review status and
-    before / after are still to come.*
+    scene's named landmarks, reorder, words and zoom for each). Before / after built:
+    `src/compare/compare.ts` (sides, the layers each shows, the divider; tested on
+    its own). A side is a view, a layer or the picture alone; two layers compare on
+    the same ground (each on, the other off, the rest as shown). The usual layers are
+    the left side and a second set the right, each in a box that hides what's past
+    the divider (clip-path is only partly supported, so overflow does it), kept in
+    step with the camera. The toolbar's compare button (shown when there's a layer or
+    a view) puts up the divider, with a handle to drag or move by keys, and a bar to
+    choose and swap the sides. `compare: A | B` opens it, in a scene or a window (the
+    window's own over the scene's; not yet in the contract). Review status is still
+    to come.*
 18. **Canvas export.**
 19. Later: reveal, terrain costs for travel, tiling for huge pictures, import from
     Canvas.

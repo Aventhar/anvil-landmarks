@@ -123,7 +123,8 @@ from `Aventhar/anvil-landmarks`. Built so far:
   `focus` centers on a landmark, by its id, label or another of its names, and rings
   it; `zoom` is 1 for 100% (left out, the picture fits); `view` picks one of the
   scene's views; `study: where` (or `reveal`, `what`) opens study mode, for a
-  self-test at the end of a lesson; `tour: Garden walk` opens on one of its tours;
+  self-test at the end of a lesson; `tour: Garden walk` opens on one of its tours; `compare: Then | Now` opens with a
+  divider between two views or layers;
   `view-size` and `align` size and place it,
   as for any scene. A window shows the
   first scene in its note.
@@ -137,6 +138,12 @@ from `Aventhar/anvil-landmarks`. Built so far:
   time; **Where is it?** names a place for you to click; **What is it?** lights one up
   for you to type or pick its name. Study everything, one view or one layer, then see
   your score and go again on the ones you missed.
+- **Before / after**: the toolbar's compare button puts a divider across the scene,
+  with one side of it on each half: a view, a layer, or the picture alone. Drag the
+  divider (or focus its handle and use the arrow keys), choose the sides in the bar
+  below, or swap them. Two layers compare on the same ground: each side shows what's
+  shown now, with its layer on and the other side's off. Landmarks and frames stay
+  over both. `compare: Old map | New map` in a block or a window opens it that way.
 - **Tours**: landmarks visited in order, for a walk round a garden, a building's
   safety points or a story's journey. The toolbar's route button takes one: each stop
   glides into view at the tour's zoom, ringed, with its words beside it; Back and Next

@@ -59,6 +59,7 @@ import { drawLayers } from "./layers";
 import { DEFAULT_OVERLAY_WIDTH, DEFAULT_SCALE_BAR_WIDTH, placeFromBox, scaleBar } from "../overlays";
 import { StudyLook, StudyPanel } from "../study/study-panel";
 import { TourPanel } from "../tour/tour-panel";
+import { CompareSide, CompareSpec, clampDivider, compareChoices, defaultSides, dividerOnPicture, findSide, sameSide, sideLayers, sideName } from "../compare/compare";
 import { StudyMode } from "../scene/types";
 
 /** How tall a scene shows in a note unless its block says. */
@@ -254,6 +255,8 @@ export interface ViewerStart {
 	study: StudyMode | null;
 	/** Opens on a tour, by name. */
 	tour?: string | null;
+	/** Opens compared, two sides by name; left out, the scene's own `compare:`. */
+	compare?: CompareSpec | null;
 }
 
 /** What the layers are drawn from, to tell when they need drawing again. */
@@ -272,6 +275,17 @@ export class SceneViewer extends Component {
 	private studyLooks: Map<string, StudyLook> | null = null;
 	private studyButton: HTMLElement | null = null;
 	private tourPanel: TourPanel | null = null;
+	/** Before / after: the two sides, and the divider's place as a share of the view's width. */
+	private compare: { left: CompareSide; right: CompareSide; at: number } | null = null;
+	/** The right side's layers, over the left's (which are the usual layers). */
+	private compareEl: HTMLElement | null = null;
+	/** The boxes each side is clipped in: the left side's holds the usual layers while comparing. */
+	private clipEls: { left: HTMLElement; right: HTMLElement } | null = null;
+	private compareBarEl: HTMLElement | null = null;
+	private dividerEl: HTMLElement | null = null;
+	private compareButton: HTMLElement | null = null;
+	/** Why a comparison asked for couldn't open, said with the layers' problems. */
+	private compareProblem = "";
 	private tourButton: HTMLElement | null = null;
 	/** The tour's stop shown now, ringed. */
 	private tourRef: LandmarkRef | null = null;
@@ -505,6 +519,12 @@ export class SceneViewer extends Component {
 				if (this.studyPanel?.open) this.studyPanel.close();
 				else this.startStudy();
 			});
+			if (compareChoices(this.options.scene).length > 1) {
+				this.compareButton = button("columns-2", "Compare: a divider between two layers or views", () => {
+					if (this.compare) this.stopCompare();
+					else this.startCompare();
+				});
+			}
 			if (this.options.scene.tours.length) {
 				this.tourButton = button("route", "Take a tour of the scene", () => {
 					if (this.tourPanel?.open) this.tourPanel.close();
@@ -541,11 +561,144 @@ export class SceneViewer extends Component {
 		this.stageEl.addClass("is-ready");
 		if (this.options.start?.study && !start) this.startStudy(this.options.start.study);
 		else if (this.options.start?.tour && !start) this.startTour(this.options.start.tour);
+		const compare = this.options.start?.compare ?? this.options.scene.compare;
+		if (compare && !this.options.editing) this.startCompare(compare);
 	}
 
 	private showNotice(text: string, error: boolean): void {
 		this.noticeEl.setText(text);
 		this.noticeEl.toggleClass("lm-viewer-notice-error", error);
+	}
+
+	/**
+	 * Before / after: two sides with a divider between, dragged across the scene. Sides
+	 * asked for by name that the scene doesn't have are said, and the first two choices
+	 * used instead.
+	 */
+	startCompare(asked?: CompareSpec): void {
+		if (this.options.editing || !this.areaEl) return;
+		const { scene } = this.options;
+		const choices = compareChoices(scene);
+		if (choices.length < 2) return;
+		let [left, right] = defaultSides(scene);
+		this.compareProblem = "";
+		if (asked) {
+			const found = [findSide(scene, asked.left), findSide(scene, asked.right)];
+			const missing = [asked.left, asked.right].filter((_, i) => !found[i]);
+			if (missing.length) this.compareProblem = `To compare, the scene has no view or layer called ${missing.map((m) => `"${m}"`).join(" or ")}.`;
+			left = found[0] ?? left;
+			right = found[1] ?? right;
+		}
+		this.compare = { left, right, at: this.compare?.at ?? 0.5 };
+		this.drawCompareControls();
+		this.compareButton?.addClass("is-active");
+		this.drawLayers();
+	}
+
+	stopCompare(): void {
+		this.compare = null;
+		this.compareProblem = "";
+		this.compareBarEl?.remove();
+		this.compareBarEl = null;
+		this.dividerEl?.remove();
+		this.dividerEl = null;
+		this.compareButton?.removeClass("is-active");
+		this.drawLayers();
+	}
+
+	/** The divider, and the bar choosing each side, over the picture. */
+	private drawCompareControls(): void {
+		const compare = this.compare;
+		if (!compare) return;
+		const { scene } = this.options;
+		const choices = compareChoices(scene);
+
+		this.compareBarEl?.remove();
+		const bar = (this.compareBarEl = this.areaEl.createDiv({ cls: "lm-compare-bar", attr: { role: "group", "aria-label": "Compare" } }));
+		const pick = (which: "left" | "right"): void => {
+			const select = bar.createEl("select", { cls: "dropdown", attr: { "aria-label": which === "left" ? "Left side" : "Right side" } });
+			choices.forEach((side, i) => {
+				select.createEl("option", { text: sideName(side), value: String(i) });
+				if (sameSide(side, compare[which])) select.value = String(i);
+			});
+			select.addEventListener("change", () => {
+				const side = choices[Number(select.value)];
+				if (!side || !this.compare) return;
+				this.compare[which] = side;
+				this.drawLayers();
+			});
+		};
+		pick("left");
+		const swap = bar.createEl("button", { cls: "clickable-icon", attr: { "aria-label": "Swap the sides" } });
+		setIcon(swap, "arrow-left-right");
+		swap.addEventListener("click", () => {
+			if (!this.compare) return;
+			[this.compare.left, this.compare.right] = [this.compare.right, this.compare.left];
+			this.drawCompareControls();
+			this.drawLayers();
+		});
+		pick("right");
+		const close = bar.createEl("button", { cls: "clickable-icon", attr: { "aria-label": "Stop comparing" } });
+		setIcon(close, "x");
+		close.addEventListener("click", () => this.stopCompare());
+
+		if (this.dividerEl) return;
+		const divider = (this.dividerEl = this.areaEl.createDiv({ cls: "lm-compare-divider" }));
+		const handle = divider.createDiv({
+			cls: "lm-compare-handle",
+			attr: { role: "slider", tabindex: "0", "aria-label": "Divider: drag to compare", "aria-valuemin": "0", "aria-valuemax": "100" },
+		});
+		setIcon(handle, "chevrons-left-right");
+		const moveTo = (at: number): void => {
+			if (!this.compare) return;
+			this.compare.at = clampDivider(at);
+			this.clipCompare();
+		};
+		let dragging: number | null = null;
+		divider.addEventListener("pointerdown", (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			dragging = event.pointerId;
+			divider.setPointerCapture(event.pointerId);
+			divider.addClass("is-dragging");
+		});
+		divider.addEventListener("pointermove", (event) => {
+			if (dragging !== event.pointerId) return;
+			const rect = this.viewportEl.getBoundingClientRect();
+			moveTo((event.clientX - rect.left) / rect.width);
+		});
+		const drop = (event: PointerEvent): void => {
+			if (dragging !== event.pointerId) return;
+			dragging = null;
+			divider.removeClass("is-dragging");
+		};
+		divider.addEventListener("pointerup", drop);
+		divider.addEventListener("pointercancel", drop);
+		handle.addEventListener("keydown", (event) => {
+			const at = this.compare?.at ?? 0.5;
+			const step = event.shiftKey ? 0.1 : 0.02;
+			const keys: Record<string, number> = { ArrowLeft: at - step, ArrowRight: at + step, Home: 0, End: 1 };
+			if (!(event.key in keys)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			moveTo(keys[event.key]);
+		});
+		this.clipCompare();
+	}
+
+	/** Clips each side's layers at the divider, as the camera moves or the divider does. */
+	private clipCompare(): void {
+		if (!this.stageEl) return;
+		const compare = this.compare;
+		if (!compare || !this.picture) {
+			this.stageEl.setCssProps({ "--lm-compare-x": "" });
+			return;
+		}
+		const view = this.view();
+		const x = Math.min(this.picture.width, Math.max(0, dividerOnPicture(compare.at, view.width, this.camera)));
+		this.stageEl.setCssProps({ "--lm-compare-x": `${x}px` });
+		this.dividerEl?.setCssProps({ "--lm-compare-at": `${compare.at * 100}%` });
+		this.dividerEl?.querySelector(".lm-compare-handle")?.setAttribute("aria-valuenow", String(Math.round(compare.at * 100)));
 	}
 
 	/** Opens the tour panel: on a tour by name, or the list of them. */
@@ -674,7 +827,7 @@ export class SceneViewer extends Component {
 		const { scene } = this.options;
 		const cls = this.options.editing ? "is-zoom-out" : "is-zoom-hidden";
 		const layerOut = new Set(scene.layers.filter((l) => !inZoomRange(l.zoom, zoom)).map((l) => l.name));
-		for (const parent of [this.layersEl, this.framesEl]) {
+		for (const parent of [this.layersEl, this.framesEl, this.compareEl]) {
 			parent?.querySelectorAll<HTMLElement | SVGElement>("[data-layer]").forEach((el) => {
 				el.classList.toggle(cls, layerOut.has(el.getAttribute("data-layer") ?? ""));
 			});
@@ -872,9 +1025,41 @@ export class SceneViewer extends Component {
 		if (!this.picture || !this.layersEl) return;
 		const { scene, app, sourcePath } = this.options;
 		this.drawnLayers = layersKey(scene);
-		const problems = drawLayers(this.layersEl, this.framesEl, scene, this.picture, app, sourcePath, measuring().units, this.options.drawingSvg);
+		const units = measuring().units;
+		let problems: string[];
+		const compare = this.compare;
+		if (compare) {
+			// Each side draws the layers it shows; the right side's go over the left's, clipped at the divider.
+			const left = { ...scene, layers: sideLayers(scene, compare.left, compare.right) };
+			const right = { ...scene, layers: sideLayers(scene, compare.right, compare.left) };
+			problems = drawLayers(this.layersEl, this.framesEl, left, this.picture, app, sourcePath, units, this.options.drawingSvg);
+			if (!this.clipEls) {
+				// Each side in a box that hides what's past the divider.
+				const left = createDiv({ cls: "lm-compare-clip is-left" });
+				const right = createDiv({ cls: "lm-compare-clip is-right" });
+				this.layersEl.insertAdjacentElement("beforebegin", left);
+				left.insertAdjacentElement("afterend", right);
+				left.appendChild(this.layersEl);
+				this.compareEl = right.createDiv({ cls: "lm-layers lm-compare-side" });
+				this.clipEls = { left, right };
+			}
+			// Frames are the same on both sides: the left side's are the ones shown.
+			const more = drawLayers(this.compareEl as HTMLElement, createDiv(), right, this.picture, app, sourcePath, units, this.options.drawingSvg);
+			problems = [...new Set([...problems, ...more])];
+		} else {
+			if (this.clipEls) {
+				this.clipEls.left.insertAdjacentElement("beforebegin", this.layersEl);
+				this.clipEls.left.remove();
+				this.clipEls.right.remove();
+				this.clipEls = null;
+				this.compareEl = null;
+			}
+			problems = drawLayers(this.layersEl, this.framesEl, scene, this.picture, app, sourcePath, units, this.options.drawingSvg);
+		}
+		this.layersEl.toggleClass("lm-compare-side", compare !== null);
+		this.clipCompare();
 		this.applyZoomRanges(true);
-		const notes = [this.sizeWarning, ...problems].filter((n) => n);
+		const notes = [this.sizeWarning, this.compareProblem, ...problems].filter((n) => n);
 		this.showNotice(notes.join(" "), false);
 	}
 
@@ -1721,6 +1906,7 @@ export class SceneViewer extends Component {
 		});
 		this.zoomEl.setText(zoomLabel(this.camera.zoom));
 		this.applyZoomRanges();
+		this.clipCompare();
 		this.drawScaleBar();
 		this.placePopup();
 	}
