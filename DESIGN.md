@@ -730,7 +730,8 @@ export. An exported file can be shared on its own: everything the scene needs is
       Anvil-Tools' hidden properties), changing with the focused note. *Built:
       `src/sidebar/`, opened with the "Show scene sidebar" command. Sections: View
       (views, the default view, undo), Layers (show and hide, order, grid and opacity
-      settings, add a grid), Measure, and Landmarks. Its changes are written to the
+      settings, add a grid), Measure, Study, Tours (each with its stops, and how many
+      aren't found; a row takes the tour), and Landmarks. Its changes are written to the
       note (see Open questions); the section contract stays in the plugin until a
       second plugin needs it.*
     - **Overlays**: small pictures of the user's own (raster or vector: a compass

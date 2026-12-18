@@ -130,7 +130,7 @@ from `Aventhar/anvil-landmarks`. Built so far:
   first scene in its note.
 - **The scene sidebar** (the toolbar's sidebar button, or the command **Show scene
   sidebar**): the scene in the note you're reading, beside it. Switch views, show and hide layers and overlays, change
-  a grid, set a **default view** to go back to, start measuring, and find a landmark
+  a grid, set a **default view** to go back to, start measuring or a tour, and find a landmark
   by name to center the scene on it. Changes go straight into the note, and the last few can be
   undone from the sidebar.
 - **Study mode**: test yourself on a scene's landmarks, from the toolbar's
@@ -152,7 +152,8 @@ from `Aventhar/anvil-landmarks`. Built so far:
   sidebar counts them ("2 open, 3 resolved"), can hide the resolved ones, and finds
   comments by number or status. As note landmarks, a base lists the open ones.
 - **Tours**: landmarks visited in order, for a walk round a garden, a building's
-  safety points or a story's journey. The toolbar's route button takes one: each stop
+  safety points or a story's journey. The toolbar's route button, or a tour's row in
+  the scene sidebar, takes one: each stop
   glides into view at the tour's zoom, ringed, with its words beside it; Back and Next
   (or the left and right arrow keys) step through, and Esc ends it. Make tours in the
   editor's **Tours** section, or in the block:

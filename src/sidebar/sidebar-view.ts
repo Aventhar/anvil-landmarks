@@ -24,6 +24,8 @@ import { STATUS_NAMES, reviewCount, reviewText } from "../review";
 import { LandmarkRef } from "../view/landmarks";
 import { MeasureKind } from "../measure/measure";
 import { STUDY_MODES } from "../study/study";
+import { missingText, takeTour } from "../tour/tour";
+import { NoteLandmark } from "../scene/note-landmark";
 import { layerIcon, landmarkName, shapeIcon } from "../editor/draft";
 import { currentText } from "../editor/save";
 import { GridPreset, freeLayerName, presetLayer } from "../grid-presets";
@@ -56,7 +58,7 @@ export interface SectionContext {
 	index: number;
 	scene: Scene;
 	/** The note landmarks on this scene. */
-	notes: BlockLandmark[];
+	notes: NoteLandmark[];
 	/** Writes a change to the scene into the note, as one step to undo. */
 	change(label: string, edit: (scene: Scene) => void): Promise<void>;
 	/** The changes that can be undone, newest last. */
@@ -623,6 +625,41 @@ const studySection: SidebarSection = {
 	},
 };
 
+const toursSection: SidebarSection = {
+	id: "tours",
+	heading: "Tours",
+	draw(el, context) {
+		const { scene, notes } = context;
+		if (!scene.tours.length) {
+			el.createDiv({ cls: "lm-sidebar-empty", text: "No tours yet. Make one in the scene editor, under Tours." });
+			return;
+		}
+		const list = el.createDiv({ cls: "lm-sidebar-list", attr: { role: "list" } });
+		for (const tour of scene.tours) {
+			const { places, missing } = takeTour(tour, scene, notes);
+			const row = list.createDiv({ cls: "lm-tree-row", attr: { role: "listitem", tabindex: "0" } });
+			setIcon(row.createSpan({ cls: "lm-tree-icon" }), "route");
+			row.createSpan({ cls: "lm-tree-name", text: tour.name });
+			const stops = `${places.length} ${places.length === 1 ? "stop" : "stops"}`;
+			row.createSpan({ cls: `lm-tree-label${missing.length ? " lm-sidebar-missing" : ""}`, text: missing.length ? `${stops} · ${missing.length} not found` : stops });
+			row.setAttr("aria-label", `Take the tour: ${tour.name}${missing.length ? `. ${missingText(missing)}` : ""}`);
+			const take = (): void => {
+				const viewers = viewersOf(context.file.path, context.index);
+				if (!viewers.length) new Notice("Show the scene first: in its note, or in its own tab.");
+				else if (!places.length) new Notice(`None of the stops on ${tour.name} are on this scene.`);
+				else viewers[0]?.startTour(tour.name);
+			};
+			row.addEventListener("click", take);
+			row.addEventListener("keydown", (evt) => {
+				if (evt.key === "Enter" || evt.key === " ") {
+					evt.preventDefault();
+					take();
+				}
+			});
+		}
+	},
+};
+
 const landmarksSection: SidebarSection = {
 	id: "landmarks",
 	heading: "Landmarks",
@@ -694,4 +731,4 @@ const landmarksSection: SidebarSection = {
 };
 
 /** The sections, in order. */
-export const SIDEBAR_SECTIONS: SidebarSection[] = [viewSection, layersSection, measureSection, studySection, landmarksSection];
+export const SIDEBAR_SECTIONS: SidebarSection[] = [viewSection, layersSection, measureSection, studySection, toursSection, landmarksSection];

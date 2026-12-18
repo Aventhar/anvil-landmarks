@@ -1218,6 +1218,11 @@ button.anvil-color-swatch:focus-visible {
 	color: var(--color-green);
 }
 
+/* A tour with stops that aren't on the scene. */
+.anvil-landmarks .lm-sidebar-missing {
+	color: var(--text-warning);
+}
+
 /* A landmark in a review: its number and status, and the button that changes it. */
 .anvil-landmarks .lm-popup-status {
 	display: flex;
