@@ -43,7 +43,9 @@ export async function currentText(app: App, file: TFile): Promise<string> {
 	let text: string | null = null;
 	app.workspace.iterateAllLeaves((leaf) => {
 		if (text === null && leaf.view instanceof MarkdownView && leaf.view.file?.path === file.path) {
-			text = leaf.view.editor.getValue();
+			// In reading view the editor behind it isn't kept up to date when the file
+			// changes elsewhere (a scene tab clearing fog, say); the view's own text is.
+			text = leaf.view.getMode() === "source" ? leaf.view.editor.getValue() : leaf.view.data;
 		}
 	});
 	return text ?? (await app.vault.read(file));

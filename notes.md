@@ -22,4 +22,4 @@
 22. Want to be clear about the ..\Anvil folder - It should be used for images, vector, etc. that are integral to the plugin - Drawing layers, Icon Sets, Image and Vector Icons. 
 Content Images (User Provided maps and art) will likely be stored elsewhere in the vault however/wherever the user wants to organize them.
 23. 
-99. Keep this in mind for the end-game - How can what we've put into -Lanndmarks be useful in, and adapted to -Layouts (and vice-versa).
+100. Keep this in mind for the end-game - How can what we've put into -Lanndmarks be useful in, and adapted to -Layouts and -Tools (and vice-versa).
