@@ -27,6 +27,7 @@ import { AnvilLandmarksApi, LANDMARKS_API_VERSION, LANDMARKS_PLUGIN_ID } from ".
 import { WindowHost, drawWindow } from "./src/window";
 import { ExportSceneModal, ImportSceneModal, SceneExchangeHost, SceneFileModal } from "./src/exchange/scene-exchange";
 import { CanvasExportModal } from "./src/exchange/canvas-export";
+import { fogHost } from "./src/fog/fog-files";
 import { BASES_VIEW_ID, SceneBaseView, sceneBaseOptions } from "./src/bases/scene-base-view";
 import { SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
 import { freePath, movedPath, nested } from "./src/anvil-folder";
@@ -34,7 +35,7 @@ import { SampleReport } from "./src/samples-modal";
 import { findSceneFences } from "./src/scene/fences";
 import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
-import { SceneViewer, setLook, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
+import { SceneViewer, clearFogIn, setLook, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
 import { setMeasuring } from "./src/measure/current";
 import { GridPreset } from "./src/grid-presets";
 import { SIDEBAR_SECTIONS, SIDEBAR_VIEW_TYPE, SceneSidebarView } from "./src/sidebar/sidebar-view";
@@ -97,7 +98,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					(file, index) => void this.showSidebar({ file, index }),
 					(file, index) => new ExportSceneModal(this.exchangeHost(), file, index).open(),
 					(target, ref, landmark, status) => void this.setLandmarkStatus(target, ref, landmark, status),
-					(file, index) => new CanvasExportModal(this.exchangeHost(), file, index).open()
+					(file, index) => new CanvasExportModal(this.exchangeHost(), file, index).open(),
+					(file, index) => fogHost(this.app, { file, index }, () => this.drawingsFolder())
 				)
 		);
 		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
@@ -151,6 +153,12 @@ export default class AnvilLandmarksPlugin extends Plugin {
 						edit: canEdit ? () => void this.blockTarget(source, el, ctx).then((t) => t && this.editScene(t)) : undefined,
 						sidebar: () => void this.blockTarget(source, el, ctx).then((t) => t && this.showSidebar(t)),
 						setStatus: (ref, landmark, status) => void this.blockTarget(source, el, ctx).then((t) => t && this.setLandmarkStatus(t, ref, landmark, status)),
+						clearFogInTab: () =>
+							void this.blockTarget(source, el, ctx).then((t) => {
+								if (!t) return;
+								clearFogIn(t.file.path, t.index);
+								void this.openInTab(t.file, t.index);
+							}),
 					})
 				);
 				ctx.addChild(child);

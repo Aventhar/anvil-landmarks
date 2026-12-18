@@ -91,6 +91,11 @@ function layerLines(layer: Layer): string[] {
 	const lines = [`  - name: ${yamlString(layer.name)}`];
 	const { content } = layer;
 	if (content.kind === "image" || content.kind === "frame" || content.kind === "drawing") lines.push(`    ${content.kind}: ${yamlString(content.file)}`);
+	if (content.kind === "fog") {
+		lines.push(`    fog: ${content.file ? yamlString(content.file) : "true"}`);
+		if (content.cleared.length) lines.push(`    cleared: ${list(content.cleared)}`);
+		if (content.color) lines.push(`    color: ${yamlString(currentColor(content.color))}`);
+	}
 	if (content.kind === "grid") {
 		lines.push(`    grid: ${yamlString(gridText(content.grid))}`);
 		const { style } = content;

@@ -110,7 +110,7 @@ export function sceneRefs(scene: Scene): Array<{ role: FileRole; ref: string }> 
 		for (const layer of layers) {
 			const content = layer.content;
 			if (content.kind === "image" || content.kind === "frame") add("picture", content.file);
-			else if (content.kind === "drawing") add("drawing", content.file);
+			else if (content.kind === "drawing" || (content.kind === "fog" && content.file)) add("drawing", content.file);
 		}
 	};
 	layerRefs(scene.layers);
@@ -309,7 +309,7 @@ export function repointScene(scene: Scene, map: Map<string, string>): Scene {
 	const layers = (list: Layer[]): Layer[] =>
 		list.map((layer) => {
 			const c = layer.content;
-			return c.kind === "image" || c.kind === "frame" || c.kind === "drawing" ? { ...layer, content: { ...c, file: to(c.file) } } : layer;
+			return c.kind === "image" || c.kind === "frame" || c.kind === "drawing" || (c.kind === "fog" && c.file) ? { ...layer, content: { ...c, file: to(c.file) } } : layer;
 		});
 	return {
 		...scene,

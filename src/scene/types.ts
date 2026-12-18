@@ -136,7 +136,19 @@ export type LayerContent =
 	| { kind: "frame"; file: string }
 	| { kind: "drawing"; file: string }
 	| { kind: "grid"; grid: Grid; style: GridStyle }
+	| FogContent
 	| { kind: "group" };
+
+/** Fog over the scene, cleared by area or by brushing: see src/fog/fog.ts. */
+export interface FogContent {
+	kind: "fog";
+	/** The file its brush strokes are saved in, or "" before the first. */
+	file: string;
+	/** Area landmarks cleared, by id, label or another name. */
+	cleared: string[];
+	/** A CSS color, or "" for the usual near black. */
+	color: string;
+}
 
 export interface Layer {
 	name: string;

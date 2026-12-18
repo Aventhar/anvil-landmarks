@@ -19,8 +19,15 @@ marsh and the old coast road are its landmarks, each a click away from its own n
   in their corners as you zoom and pan; the scale bar picks a round length for the zoom.
 - **Look**: rust red for the pins' rings, the areas and the road, and dark labels on
   parchment, set for this scene alone in `look:`.
-- **Views**: **Player** shows the map with its compass and scale bar, **GM** adds the
-  GM notes, and **Handout** is the bare framed map, overlays and all hidden, to share.
+- **Fog**: what the players haven't seen yet. The party came ashore at Port Halloway
+  and walked the coast road to Ashbury, through the edge of the Thornwood, so that's
+  what's clear; the places under the fog hide with it. The **Player** view shows the
+  fog; the GM view doesn't. In the scene's own tab, the toolbar's cloud button clears
+  it: click an area such as Cinder Marsh to clear it all, or brush the fog away as the
+  party explores.
+- **Views**: **Player** shows the map under its fog, with its compass and scale bar,
+  **GM** shows everything and the GM notes, and **Handout** is the bare framed map,
+  overlays and all hidden, to share.
 
 ```anvil-landmarks
 picture: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach.svg
@@ -37,6 +44,10 @@ layers:
     frame: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach-frame.svg
   - name: GM notes
     image: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach-gm.svg
+    hidden: true
+  - name: Fog
+    fog: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach-fog.svg
+    cleared: [The Thornwood]
     hidden: true
 landmarks:
   - at: 990, 925
@@ -79,7 +90,7 @@ overlays:
     at: bottom left
 views:
   Player:
-    layers: []
+    layers: [Fog]
     overlays: [Compass, Scale bar]
   GM:
     layers: [GM notes]

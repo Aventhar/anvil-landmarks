@@ -73,6 +73,7 @@ import {
 	validSelection,
 } from "./draft";
 import { layerLocked } from "./draft";
+import { FOG_COLOR, fogText } from "../fog/fog";
 import { lockedFields } from "../locked-fields";
 import { freeTourName, moveStop, newStop, renameTour, stopName, stopTarget } from "../tour/tour";
 import { findFocus } from "../window-plan";
@@ -732,6 +733,26 @@ export class SceneEditor extends Component {
 		this.setSketchTool("freehand");
 	}
 
+	/** Adds a fog layer, on top, covering everything: it's cleared from the scene itself. */
+	private addFogLayer(): void {
+		const state = this.state;
+		if (!state) return;
+		state.draft.layers.push({
+			name: freeLayerName("Fog", state.draft.layers),
+			content: { kind: "fog", file: "", cleared: [], color: "" },
+			at: { x: 0, y: 0 },
+			size: null,
+			scale: null,
+			opacity: 1,
+			hidden: false,
+			locked: false,
+			zoom: null,
+		});
+		state.selection = { kind: "layer", index: state.draft.layers.length - 1 };
+		this.changed(true, false);
+		this.renderAll();
+	}
+
 	/** The selected landmark, block or note, or null. */
 	private selectedLandmark(): LandmarkRef | null {
 		const selection = this.state?.selection;
@@ -1150,13 +1171,14 @@ export class SceneEditor extends Component {
 		const addGrid = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a grid" } });
 		setIcon(addGrid, "grid");
 		addGrid.addEventListener("click", () => presetMenu(this.host.data.gridPresets, addGrid, (preset) => this.addGrid(preset)));
-		const addPicture = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a picture layer, a frame or a drawing" } });
+		const addPicture = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a picture layer, a frame, a drawing or fog" } });
 		setIcon(addPicture, "image-plus");
 		addPicture.addEventListener("click", () => {
 			const menu = new Menu();
 			menu.addItem((i) => i.setTitle("A picture layer…").setIcon("image").onClick(() => this.addPictureLayer("image")));
 			menu.addItem((i) => i.setTitle("A frame, over everything…").setIcon("frame").onClick(() => this.addPictureLayer("frame")));
 			menu.addItem((i) => i.setTitle("A drawing").setIcon("pen-tool").onClick(() => this.addDrawingLayer()));
+			menu.addItem((i) => i.setTitle("Fog, to clear as you explore").setIcon("cloud-fog").onClick(() => this.addFogLayer()));
 			const box = addPicture.getBoundingClientRect();
 			menu.showAtPosition({ x: box.left, y: box.bottom }, addPicture.doc);
 		});
@@ -1166,7 +1188,13 @@ export class SceneEditor extends Component {
 					icon: layerIcon(layer),
 					name: layer.name,
 					label:
-						layer.content.kind === "group" ? "Landmarks only" : layer.content.kind === "grid" ? gridText(layer.content.grid) : layer.content.file,
+						layer.content.kind === "group"
+							? "Landmarks only"
+							: layer.content.kind === "grid"
+								? gridText(layer.content.grid)
+								: layer.content.kind === "fog"
+									? fogText(layer.content)
+									: layer.content.file,
 					selection: { kind: "layer", index },
 					muted: layer.hidden,
 				});
@@ -2039,6 +2067,39 @@ export class SceneEditor extends Component {
 		}
 
 		const content = layer.content;
+		if (content.kind === "fog") {
+			fixed.createDiv({
+				cls: "lm-editor-hint",
+				text: "Fog covers the layers under it and the landmarks in it, until they're cleared: from the scene itself, with the toolbar's fog button. A view that hides this layer sees everything, for the one running the game. Here it shows faintly, so you can work under it.",
+			});
+			const color = new Setting(fixed).setName("Color").setDesc("Near black, unless you choose.");
+			addColorSwatch(color, {
+				app: this.app,
+				title: "Fog color",
+				value: content.color,
+				unset: FOG_COLOR,
+				pick: (value) => {
+					content.color = value;
+					this.changed(false, false);
+				},
+			});
+			new Setting(fixed)
+				.setName("Cleared areas")
+				.setDesc("Area landmarks cleared, by name, one to a line.")
+				.addTextArea((t) => {
+					t.setValue(content.cleared.join("\n"));
+					t.inputEl.rows = Math.max(2, Math.min(8, content.cleared.length + 1));
+					t.inputEl.addEventListener("change", () => {
+						content.cleared = t
+							.getValue()
+							.split("\n")
+							.map((line) => line.trim())
+							.filter(Boolean);
+						this.changed(false, false);
+					});
+				});
+			if (content.file) fixed.createDiv({ cls: "lm-editor-hint", text: `Brushed ground is kept in ${content.file}.` });
+		}
 		if (content.kind === "grid") {
 			const target: GridTarget = {
 				grid: content.grid,

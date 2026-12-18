@@ -303,8 +303,8 @@ These grow out of the same model; none needs a separate engine.
   its note or label alongside. For a museum walk, a building's safety points, a
   story's journey, or teaching a diagram.
 - **Measure and travel time**: see Measuring and travel.
-- **Reveal**, possibly named Frontier: hide parts of a scene and uncover them as you
-  go, for exploration in games or step-by-step teaching. Later, not first.
+- **Fog** (planned as Reveal; named Fog, since study mode has a Reveal): hide parts of a
+  scene and uncover them as you go, for exploration in games or step-by-step teaching.
 
 Each of these is one feature among equals. None leads the README or the settings.
 
@@ -892,8 +892,24 @@ export. An exported file can be shared on its own: everything the scene needs is
     found, in a color for each, the first named for the tour. Landmarks on hidden
     layers are left out. "Export scene to Canvas" and the scene tab's ⋯ menu open
     it; the canvas can open when it's written.*
-19. Later: reveal, terrain costs for travel, tiling for huge pictures, import from
-    Canvas.
+19. Later: fog, terrain costs for travel, tiling for huge pictures, import from
+    Canvas. *Fog built: `src/fog/fog.ts` (the model, tested on its own: cleared
+    areas by name, strokes, what's under fog, the strokes file), `fog-draw.ts` (a
+    sheet of its color with a mask: white everywhere, the cleared areas and clear
+    strokes black, cover strokes white again, in order), `fog-panel.ts` and
+    `fog-files.ts` (writing the block and the file). A fog layer is `fog: true`, then
+    the strokes file's path once something's brushed (made in Drawings, named after
+    the note), with `cleared:` and an optional `color:`. Areas clear first, then
+    strokes in order, so a cover stroke puts fog back over a cleared room. Landmarks
+    whose pin (an area's middle, a path's halfway point) is under a shown fog layer
+    are hidden; while the panel is open the fog and they show at half strength. Fog
+    is cleared in the scene's own tab, which keeps its camera when the note is
+    written; the panel's state and Undo are kept by scene, so it opens again on the
+    redrawn tab. In a note, the fog button opens the tab with the panel open. Strokes
+    are drawn into the mask as they're brushed, and the file is written when each
+    ends, one write after another. The editor shows fog at half strength and never
+    hides landmarks; it sets the color and the cleared list. Scene exports carry the
+    strokes file as a drawing. The Ashen Reach sample has fog in its Player view.*
 
 Steps 1–5 make a useful plugin. Steps 6–12 are what make it Landmarks.
 

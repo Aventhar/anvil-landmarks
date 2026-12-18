@@ -10,6 +10,7 @@ import { Layer, Scene, Size } from "../scene/types";
 import { Units, convert } from "../measure/units";
 import { findPicture } from "./picture";
 import { drawGrid, gridPixels } from "./grid";
+import { FogShown, drawFog } from "../fog/fog-draw";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -48,7 +49,9 @@ export function drawLayers(
 	app: App,
 	sourcePath: string,
 	units: Units,
-	drawingSvg?: (file: string) => string | null
+	drawingSvg?: (file: string) => string | null,
+	fogOf?: (layer: Layer) => FogShown,
+	fogMasks?: Map<string, SVGMaskElement>
 ): string[] {
 	el.empty();
 	framesEl.empty();
@@ -57,6 +60,11 @@ export function drawLayers(
 		if (layer.hidden) continue;
 		const { content } = layer;
 		if (content.kind === "group") continue;
+		if (content.kind === "fog") {
+			const mask = drawFog(el, { ...layer, content }, picture, fogOf?.(layer) ?? { areas: [], strokes: [] });
+			fogMasks?.set(layer.name, mask);
+			continue;
+		}
 		if (content.kind === "frame") {
 			const file = findPicture(app, content.file, sourcePath);
 			if (!file) {

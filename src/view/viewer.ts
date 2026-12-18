@@ -19,7 +19,7 @@ import { BoxKind, DrawShape, DrawStyle, Drawing, draggedBox, isBoxKind, outline,
 import { fittedSize, setSize } from "./fit-size";
 import { cellsText, gridCount, ruleGrid } from "../measure/grid-rules";
 import { App, Component, Keymap, MarkdownRenderer, Menu, TAbstractFile, TFile, setIcon } from "obsidian";
-import { BlockLandmark, Calibration, Corner, LandmarkShape, Point, ReviewStatus, Scene, Size } from "../scene/types";
+import { BlockLandmark, Calibration, Corner, FogContent, Layer, LandmarkShape, Point, ReviewStatus, Scene, Size } from "../scene/types";
 import { measuring, onMeasuringChange } from "../measure/current";
 import { MeasureKind, figures, figuresText, formatNumber, lengthText, sceneRuler } from "../measure/measure";
 import { TravelTime, travelText, travelTimes } from "../measure/travel";
@@ -59,6 +59,9 @@ import { drawLayers } from "./layers";
 import { DEFAULT_OVERLAY_WIDTH, DEFAULT_SCALE_BAR_WIDTH, placeFromBox, scaleBar } from "../overlays";
 import { StudyLook, StudyPanel } from "../study/study-panel";
 import { TourPanel } from "../tour/tour-panel";
+import { FogStroke, areaAt, clearedAreas, fogLayers, readFogFile, thinStroke, toggleArea, underFog } from "../fog/fog";
+import { FogShown, showStroke } from "../fog/fog-draw";
+import { FogPanel, FogSession } from "../fog/fog-panel";
 import { STATUS_NAMES, badgeText, toggledStatus } from "../review";
 import { CompareSide, CompareSpec, clampDivider, compareChoices, defaultSides, dividerOnPicture, findSide, sameSide, sideLayers, sideName } from "../compare/compare";
 import { StudyMode } from "../scene/types";
@@ -222,6 +225,10 @@ export interface ViewerOptions {
 	sidebar?: () => void;
 	/** Resolves and reopens landmarks from their popup; left out, the popup only shows the status. */
 	setStatus?: SetStatus;
+	/** In a scene's own tab: fog can be cleared here, written by this. */
+	fog?: FogHost;
+	/** In a note: the fog button opens the scene's tab to clear fog there. */
+	clearFogInTab?: () => void;
 	/**
 	 * Shown as a toolbar button when given: the next click on the picture makes a note
 	 * landmark there (in a Bases view), called with the point on the picture.
@@ -277,6 +284,34 @@ export function setHideResolved(path: string, index: number, hide: boolean): voi
 	for (const viewer of viewersOf(path, index)) viewer.applyReview();
 }
 
+/**
+ * Fog being cleared, by scene: kept while the scene is drawn again after each change,
+ * so the panel stays open, with what can be undone.
+ */
+const fogSessions = new Map<string, FogSession>();
+const fogUndo = new Map<string, FogSnapshot[]>();
+const FOG_UNDO_LIMIT = 30;
+
+/** A fog layer as it was before a change, to undo it. */
+interface FogSnapshot {
+	layer: string;
+	cleared: string[];
+	strokes: FogStroke[];
+}
+
+/** Opens the fog panel on a scene: in the tabs showing it now, and in the next one drawn. */
+export function clearFogIn(path: string, index: number): void {
+	const key = sceneKey(path, index);
+	if (!fogSessions.has(key)) fogSessions.set(key, { layer: "", tool: "areas", brush: 60 });
+	for (const viewer of viewersOf(path, index)) viewer.resumeFog();
+}
+
+/** Writes fog changes where they're kept: the block's fog layer, and its strokes file. */
+export interface FogHost {
+	change(layer: string, edit: (content: FogContent) => void): Promise<void>;
+	saveStrokes(layer: string, strokes: FogStroke[], size: Size): Promise<void>;
+}
+
 /** Changes a landmark's review status where it's written: its scene block, or its note. */
 export type SetStatus = (ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus) => void;
 
@@ -308,6 +343,15 @@ export class SceneViewer extends Component {
 	/** Why a comparison asked for couldn't open, said with the layers' problems. */
 	private compareProblem = "";
 	private tourButton: HTMLElement | null = null;
+	private fogButton: HTMLElement | null = null;
+	private fogPanel: FogPanel | null = null;
+	/** Fog strokes read from their files, by the file's path; a layer without a file yet, by "layer:" and its name. */
+	private fogStrokes = new Map<string, FogStroke[]>();
+	private fogReading = new Set<string>();
+	/** Each fog layer's mask as last drawn, by layer name, to brush into. */
+	private fogMasks = new Map<string, SVGMaskElement>();
+	private fogPress: { id: number; layer: string; stroke: FogStroke; path: SVGPathElement | null } | null = null;
+	private fogSaving: Promise<void> = Promise.resolve();
 	/** The tour's stop shown now, ringed. */
 	private tourRef: LandmarkRef | null = null;
 	/** The camera move under way, to stop when another starts or the picture is grabbed. */
@@ -430,8 +474,9 @@ export class SceneViewer extends Component {
 		const layerFileChanged = (file: TAbstractFile): void => {
 			if (!(file instanceof TFile) || !this.picture) return;
 			const { scene, app, sourcePath } = this.options;
-			const uses = scene.layers.some((l) => "file" in l.content && findPicture(app, l.content.file, sourcePath) === file);
-			if (uses) this.refreshLayers();
+			const uses = scene.layers.filter((l) => "file" in l.content && l.content.file && findPicture(app, l.content.file, sourcePath) === file);
+			if (uses.some((l) => l.content.kind === "fog")) this.readFog(file);
+			else if (uses.length) this.refreshLayers();
 		};
 		this.registerEvent(this.options.app.vault.on("create", layerFileChanged));
 		this.registerEvent(this.options.app.vault.on("modify", layerFileChanged));
@@ -552,6 +597,14 @@ export class SceneViewer extends Component {
 					else this.startTour();
 				});
 			}
+			const { fog, clearFogInTab } = this.options;
+			if (fogLayers(this.options.scene).length && (fog || clearFogInTab)) {
+				this.fogButton = button("cloud-fog", fog ? "Clear fog" : "Clear fog, in the scene's own tab", () => {
+					if (!fog) clearFogInTab?.();
+					else if (this.fogPanel?.open) this.fogPanel.close();
+					else this.startFog();
+				});
+			}
 		}
 		if (this.options.addNote) {
 			this.addNoteButton = button("map-pin-plus", "Add a landmark note: then click where it goes", () => this.armAddNote(!this.addingNote));
@@ -584,6 +637,7 @@ export class SceneViewer extends Component {
 		else if (this.options.start?.tour && !start) this.startTour(this.options.start.tour);
 		const compare = this.options.start?.compare ?? this.options.scene.compare;
 		if (compare && !this.options.editing) this.startCompare(compare);
+		this.resumeFog();
 	}
 
 	private showNotice(text: string, error: boolean): void {
@@ -722,6 +776,245 @@ export class SceneViewer extends Component {
 		this.dividerEl?.querySelector(".lm-compare-handle")?.setAttribute("aria-valuenow", String(Math.round(compare.at * 100)));
 	}
 
+	// ------------------------------------------------------------------------- fog --
+
+	private fogKey(): string | null {
+		return this.sceneIndex === null ? null : sceneKey(this.options.sourcePath, this.sceneIndex);
+	}
+
+	/** Where a fog layer's strokes are kept: its file's path, or its name before it has one. */
+	private fogStrokesKey(layer: Layer & { content: FogContent }): string {
+		const file = layer.content.file ? findPicture(this.options.app, layer.content.file, this.options.sourcePath) : null;
+		return file ? file.path : `layer:${layer.name}`;
+	}
+
+	/** A fog layer's strokes, read from its file the first time. */
+	private strokesOf(layer: Layer & { content: FogContent }): FogStroke[] {
+		const key = this.fogStrokesKey(layer);
+		const known = this.fogStrokes.get(key);
+		if (known) return known;
+		const file = key.startsWith("layer:") ? null : this.options.app.vault.getFileByPath(key);
+		if (file) this.readFog(file);
+		return [];
+	}
+
+	/** Reads a fog file's strokes, then draws the fog and the landmarks again. */
+	private readFog(file: TFile): void {
+		if (this.fogReading.has(file.path)) return;
+		this.fogReading.add(file.path);
+		void this.options.app.vault
+			.cachedRead(file)
+			.then((text) => {
+				this.fogStrokes.set(file.path, readFogFile(text));
+				this.drawLayers();
+				this.applyFog();
+			})
+			.finally(() => this.fogReading.delete(file.path));
+	}
+
+	private fogShown(layer: Layer): FogShown {
+		if (layer.content.kind !== "fog") return { areas: [], strokes: [] };
+		const fog = { ...layer, content: layer.content };
+		return { areas: clearedAreas(this.options.scene, this.notes(), fog.content.cleared), strokes: this.strokesOf(fog) };
+	}
+
+	/** The scene as drawn: the fog layer being cleared shows even when the view hides it. */
+	private withFogShown(scene: Scene): Scene {
+		const target = this.fogPanel?.open ? this.fogTarget()?.name : undefined;
+		if (!target) return scene;
+		return { ...scene, layers: scene.layers.map((l) => (l.name === target && l.hidden ? { ...l, hidden: false } : l)) };
+	}
+
+	/** The fog layer the panel is clearing. */
+	private fogTarget(): (Layer & { content: FogContent }) | null {
+		const layers = fogLayers(this.options.scene);
+		return layers.find((l) => l.name === this.fogPanel?.session.layer) ?? layers[0] ?? null;
+	}
+
+	/**
+	 * Hides the landmarks under fog: those whose pin is under a fog layer shown. While
+	 * fog is being cleared they show, faintly. Not in the editor, where all are worked on.
+	 */
+	private applyFog(): void {
+		if (!this.marksEl) return;
+		const clearing = this.fogPanel?.open ?? false;
+		this.rootEl?.toggleClass("is-fog-editing", clearing);
+		this.viewportEl?.toggleClass("is-fog-brushing", clearing && this.fogPanel?.session.tool !== "areas");
+		const target = clearing ? this.fogTarget()?.name : undefined;
+		const layers = this.options.editing ? [] : fogLayers(this.options.scene).filter((l) => !l.hidden || l.name === target);
+		const notes = this.notes();
+		const fogs = layers.map((l) => ({ areas: clearedAreas(this.options.scene, notes, l.content.cleared), strokes: this.strokesOf(l) }));
+		const fogged = new Set<string>();
+		if (fogs.length) {
+			for (const { ref, landmark } of shownLandmarks(this.options.scene, notes)) {
+				const at = anchorOf(landmark.shape);
+				if (fogs.some((f) => underFog(at, f.areas, f.strokes))) fogged.add(refKey(ref));
+			}
+		}
+		for (const el of [...Array.from(this.marksEl.children), ...Array.from(this.shapesEl.children)]) {
+			const key = el.getAttribute("data-key");
+			el.classList.toggle("is-fogged", key !== null && fogged.has(key));
+		}
+	}
+
+	/** Opens the fog panel, or opens it again after the scene was drawn again with it open. */
+	startFog(): void {
+		const key = this.fogKey();
+		if (!key || !this.options.fog || this.options.editing || !this.areaEl) return;
+		if (!fogSessions.has(key)) fogSessions.set(key, { layer: "", tool: "areas", brush: 60 });
+		this.resumeFog();
+	}
+
+	/** Opens the panel if fog is being cleared on this scene: in a tab, once the picture is in. */
+	resumeFog(): void {
+		const key = this.fogKey();
+		const session = key ? fogSessions.get(key) : undefined;
+		if (!key || !session || !this.options.fog || this.options.editing || !this.picture || this.fogPanel?.open) return;
+		const layers = fogLayers(this.options.scene);
+		if (!layers.length) return;
+		this.stopMeasuring();
+		this.closePopup();
+		if (this.studyPanel?.open) this.studyPanel.close();
+		if (this.tourPanel?.open) this.tourPanel.close();
+		if (!layers.some((l) => l.name === session.layer)) session.layer = layers[0].name;
+		this.fogPanel = new FogPanel(
+			{
+				parent: this.areaEl,
+				layers: () => fogLayers(this.options.scene),
+				changed: (next) => {
+					fogSessions.set(key, next);
+					this.drawLayers();
+					this.applyFog();
+				},
+				canUndo: () => (fogUndo.get(key)?.length ?? 0) > 0,
+				undo: () => void this.undoFog(),
+				coverAll: () => void this.coverAllFog(),
+				closed: () => {
+					fogSessions.delete(key);
+					this.fogPanel = null;
+					this.fogButton?.removeClass("is-active");
+					this.drawLayers();
+					this.applyFog();
+				},
+			},
+			{ ...session }
+		);
+		this.fogPanel.show();
+		this.fogButton?.addClass("is-active");
+		this.drawLayers();
+		this.applyFog();
+	}
+
+	/** Keeps a fog layer as it is now, to undo the change about to be made. */
+	private rememberFog(layer: Layer & { content: FogContent }): void {
+		const key = this.fogKey();
+		if (!key) return;
+		const list = fogUndo.get(key) ?? [];
+		list.push({ layer: layer.name, cleared: [...layer.content.cleared], strokes: [...this.strokesOf(layer)] });
+		if (list.length > FOG_UNDO_LIMIT) list.shift();
+		fogUndo.set(key, list);
+	}
+
+	/** Saves a fog layer's strokes, one save after another, and shows them now. */
+	private saveFogStrokes(layer: Layer & { content: FogContent }, strokes: FogStroke[]): void {
+		const host = this.options.fog;
+		const picture = this.picture;
+		if (!host || !picture) return;
+		this.fogStrokes.set(this.fogStrokesKey(layer), strokes);
+		this.drawLayers();
+		this.applyFog();
+		this.fogPanel?.draw();
+		this.fogSaving = this.fogSaving.then(() => host.saveStrokes(layer.name, strokes, picture)).catch(() => undefined);
+	}
+
+	/** Clears the area clicked, or covers it again if it's clear. */
+	private clearArea(at: Point): void {
+		const layer = this.fogTarget();
+		const host = this.options.fog;
+		if (!layer || !host) return;
+		const notes = this.notes();
+		const areas = shownLandmarks(this.options.scene, notes).flatMap(({ ref, landmark }) => (landmark.shape.kind === "area" ? [{ ref, points: landmark.shape.points }] : []));
+		const ref = areaAt(at, areas);
+		if (!ref) return;
+		this.rememberFog(layer);
+		const cleared = toggleArea(this.options.scene, notes, layer.content.cleared, ref);
+		// Shown now; the scene is drawn again when the note is written.
+		layer.content.cleared = cleared;
+		this.drawLayers();
+		this.applyFog();
+		this.fogPanel?.draw();
+		void host.change(layer.name, (content) => (content.cleared = cleared));
+	}
+
+	private fogDown(event: PointerEvent, start: Point): boolean {
+		const panel = this.fogPanel;
+		if (!panel?.open || panel.session.tool === "areas" || !this.picture || event.button !== 0) return false;
+		const layer = this.fogTarget();
+		if (!layer) return false;
+		const stroke: FogStroke = { mode: panel.session.tool, width: panel.session.brush / this.camera.zoom, points: [toPicture(this.camera, start)] };
+		const mask = this.fogMasks.get(layer.name);
+		this.fogPress = { id: event.pointerId, layer: layer.name, stroke, path: mask ? showStroke(mask, stroke, null) : null };
+		return true;
+	}
+
+	private fogMove(point: Point): void {
+		const press = this.fogPress;
+		if (!press) return;
+		const at = toPicture(this.camera, point);
+		const last = press.stroke.points[press.stroke.points.length - 1];
+		if (Math.hypot(at.x - last.x, at.y - last.y) < press.stroke.width / 8) return;
+		press.stroke.points.push(at);
+		const mask = this.fogMasks.get(press.layer);
+		if (mask) press.path = showStroke(mask, press.stroke, press.path);
+	}
+
+	private fogUp(commit: boolean): void {
+		const press = this.fogPress;
+		this.fogPress = null;
+		const layer = fogLayers(this.options.scene).find((l) => l.name === press?.layer);
+		if (!press || !layer || !commit) {
+			this.drawLayers();
+			return;
+		}
+		const stroke = { ...press.stroke, points: thinStroke(press.stroke.points, press.stroke.width / 8) };
+		this.rememberFog(layer);
+		this.saveFogStrokes(layer, [...this.strokesOf(layer), stroke]);
+	}
+
+	private async undoFog(): Promise<void> {
+		const key = this.fogKey();
+		const host = this.options.fog;
+		const last = key ? fogUndo.get(key)?.pop() : undefined;
+		const layer = last ? fogLayers(this.options.scene).find((l) => l.name === last.layer) : undefined;
+		if (!last || !layer || !host) return;
+		if (JSON.stringify(this.strokesOf(layer)) !== JSON.stringify(last.strokes)) this.saveFogStrokes(layer, last.strokes);
+		if (JSON.stringify(layer.content.cleared) !== JSON.stringify(last.cleared)) {
+			layer.content.cleared = last.cleared;
+			this.drawLayers();
+			this.applyFog();
+			await this.fogSaving;
+			await host.change(layer.name, (content) => (content.cleared = last.cleared));
+		}
+		this.fogPanel?.draw();
+	}
+
+	/** Fog back over everything: no areas cleared, no strokes. Undo brings it back. */
+	private async coverAllFog(): Promise<void> {
+		const layer = this.fogTarget();
+		const host = this.options.fog;
+		if (!layer || !host) return;
+		this.rememberFog(layer);
+		if (this.strokesOf(layer).length) this.saveFogStrokes(layer, []);
+		if (layer.content.cleared.length) {
+			layer.content.cleared = [];
+			this.drawLayers();
+			this.applyFog();
+			await this.fogSaving;
+			await host.change(layer.name, (content) => (content.cleared = []));
+		}
+		this.fogPanel?.draw();
+	}
+
 	/** Hides resolved landmarks, or shows them, as the scene sidebar has it for this scene. */
 	applyReview(): void {
 		this.rootEl?.toggleClass("is-hiding-resolved", !this.options.editing && this.sceneIndex !== null && hidesResolved(this.options.sourcePath, this.sceneIndex));
@@ -733,6 +1026,7 @@ export class SceneViewer extends Component {
 		this.stopMeasuring();
 		this.closePopup();
 		if (this.studyPanel?.open) this.studyPanel.close();
+		if (this.fogPanel?.open) this.fogPanel.close();
 		this.tourPanel ??= new TourPanel({
 			parent: this.areaEl,
 			scene: () => this.options.scene,
@@ -801,6 +1095,7 @@ export class SceneViewer extends Component {
 		this.stopMeasuring();
 		this.closePopup();
 		if (this.tourPanel?.open) this.tourPanel.close();
+		if (this.fogPanel?.open) this.fogPanel.close();
 		this.studyPanel ??= new StudyPanel({
 			parent: this.areaEl,
 			scene: () => this.options.scene,
@@ -1049,16 +1344,19 @@ export class SceneViewer extends Component {
 	/** Draws the layers again, and says what couldn't be drawn. */
 	private drawLayers(): void {
 		if (!this.picture || !this.layersEl) return;
-		const { scene, app, sourcePath } = this.options;
-		this.drawnLayers = layersKey(scene);
+		const { app, sourcePath } = this.options;
+		const scene = this.withFogShown(this.options.scene);
+		this.drawnLayers = layersKey(this.options.scene);
 		const units = measuring().units;
+		const fogOf = (layer: Layer): FogShown => this.fogShown(layer);
+		this.fogMasks.clear();
 		let problems: string[];
 		const compare = this.compare;
 		if (compare) {
 			// Each side draws the layers it shows; the right side's go over the left's, clipped at the divider.
 			const left = { ...scene, layers: sideLayers(scene, compare.left, compare.right) };
 			const right = { ...scene, layers: sideLayers(scene, compare.right, compare.left) };
-			problems = drawLayers(this.layersEl, this.framesEl, left, this.picture, app, sourcePath, units, this.options.drawingSvg);
+			problems = drawLayers(this.layersEl, this.framesEl, left, this.picture, app, sourcePath, units, this.options.drawingSvg, fogOf, this.fogMasks);
 			if (!this.clipEls) {
 				// Each side in a box that hides what's past the divider.
 				const left = createDiv({ cls: "lm-compare-clip is-left" });
@@ -1070,7 +1368,7 @@ export class SceneViewer extends Component {
 				this.clipEls = { left, right };
 			}
 			// Frames are the same on both sides: the left side's are the ones shown.
-			const more = drawLayers(this.compareEl as HTMLElement, createDiv(), right, this.picture, app, sourcePath, units, this.options.drawingSvg);
+			const more = drawLayers(this.compareEl as HTMLElement, createDiv(), right, this.picture, app, sourcePath, units, this.options.drawingSvg, fogOf, this.fogMasks);
 			problems = [...new Set([...problems, ...more])];
 		} else {
 			if (this.clipEls) {
@@ -1080,7 +1378,7 @@ export class SceneViewer extends Component {
 				this.clipEls = null;
 				this.compareEl = null;
 			}
-			problems = drawLayers(this.layersEl, this.framesEl, scene, this.picture, app, sourcePath, units, this.options.drawingSvg);
+			problems = drawLayers(this.layersEl, this.framesEl, scene, this.picture, app, sourcePath, units, this.options.drawingSvg, fogOf, this.fogMasks);
 		}
 		this.layersEl.toggleClass("lm-compare-side", compare !== null);
 		this.clipCompare();
@@ -1234,6 +1532,7 @@ export class SceneViewer extends Component {
 		this.markFocus();
 		this.markTourStop();
 		this.applyReview();
+		this.applyFog();
 		this.applyStudyLooks();
 		this.applyZoomRanges(true);
 		const popup = this.popupRef;
@@ -1465,6 +1764,10 @@ export class SceneViewer extends Component {
 		const measure = this.tracing && this.tracing.purpose !== "add" ? this.tracing : null;
 		if (measure || this.measureKind) {
 			this.traceAt(measure?.kind ?? this.measureKind ?? "ruler", point, measure?.purpose ?? "measure");
+			return;
+		}
+		if (this.fogPanel?.open && this.fogPanel.session.tool === "areas") {
+			this.clearArea(toPicture(this.camera, point));
 			return;
 		}
 		if (this.studyPanel?.clicked(ref, toPicture(this.camera, point))) return;
@@ -2012,7 +2315,7 @@ export class SceneViewer extends Component {
 				if (setting !== "pan" || !this.picture || this.pointers.size > 0) return;
 			}
 			const start = this.local(event);
-			if (!panOnly && this.pointers.size === 0 && this.sketchDown(event, start)) {
+			if (!panOnly && this.pointers.size === 0 && (this.fogDown(event, start) || this.sketchDown(event, start))) {
 				try {
 					viewport.setPointerCapture(event.pointerId);
 				} catch {
@@ -2059,6 +2362,10 @@ export class SceneViewer extends Component {
 				this.tracing.pointer = onPicture(toPicture(this.camera, point), this.picture);
 				this.drawTracing();
 			}
+			if (this.fogPress?.id === event.pointerId) {
+				this.fogMove(point);
+				return;
+			}
 			if (this.sketchPress?.id === event.pointerId) {
 				this.sketchMove(point, event.shiftKey);
 				return;
@@ -2102,6 +2409,10 @@ export class SceneViewer extends Component {
 		});
 
 		const release = (event: PointerEvent): void => {
+			if (this.fogPress?.id === event.pointerId) {
+				this.fogUp(event.type === "pointerup");
+				return;
+			}
 			if (this.sketchPress?.id === event.pointerId) {
 				this.sketchUp(event.type === "pointerup");
 				return;
@@ -2172,6 +2483,11 @@ export class SceneViewer extends Component {
 			// On a tour, left and right are Back and Next.
 			if ((event.key === "ArrowRight" || event.key === "ArrowLeft") && !event.ctrlKey && !event.metaKey && !event.altKey && this.tourPanel?.open) {
 				if (this.tourPanel.step(event.key === "ArrowRight" ? 1 : -1)) event.preventDefault();
+				return;
+			}
+			if (event.key === "Escape" && this.fogPanel?.open && !this.measureKind) {
+				event.preventDefault();
+				this.fogPanel.close();
 				return;
 			}
 			if (event.key === "Escape" && this.tourPanel?.open && !this.measureKind) {

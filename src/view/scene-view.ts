@@ -10,7 +10,7 @@ import { readSceneBlock } from "../scene/read";
 import { BlockLandmark, ReviewStatus, Scene } from "../scene/types";
 import { LandmarkRef } from "./landmarks";
 import { Camera } from "./camera";
-import { SceneViewer } from "./viewer";
+import { FogHost, SceneViewer } from "./viewer";
 import { NoteLandmarkIndex } from "./note-index";
 
 export const SCENE_VIEW_TYPE = "anvil-landmarks-scene";
@@ -36,7 +36,8 @@ export class SceneView extends ItemView {
 		private sidebar?: (file: TFile, index: number) => void,
 		private exportScene?: (file: TFile, index: number) => void,
 		private setStatus?: (target: { file: TFile; index: number }, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus) => void,
-		private exportCanvas?: (file: TFile, index: number) => void
+		private exportCanvas?: (file: TFile, index: number) => void,
+		private fog?: (file: TFile, index: number) => FogHost
 	) {
 		super(leaf);
 	}
@@ -158,6 +159,7 @@ export class SceneView extends ItemView {
 				sidebar: this.sidebar ? () => this.sidebar?.(file, index) : undefined,
 				notes: index === 0 ? this.noteIndex.on(file.path).landmarks : [],
 				setStatus: this.setStatus ? (ref, landmark, status) => this.setStatus?.({ file, index }, ref, landmark, status) : undefined,
+				fog: this.fog?.(file, index),
 			})
 		);
 		this.viewer.sceneIndex = index;

@@ -138,6 +138,24 @@ from `Aventhar/anvil-landmarks`. Built so far:
   time; **Where is it?** names a place for you to click; **What is it?** lights one up
   for you to type or pick its name. Study everything, one view or one layer, then see
   your score and go again on the ones you missed.
+- **Fog**: a layer that covers the scene until it's cleared, for exploring a map in a
+  game or showing a diagram a piece at a time. Add one in the editor (**Fog**, under
+  the add-layer button). The landmarks under it hide with it. In a scene's own tab, the
+  toolbar's fog button opens the fog panel: **Areas** clears a whole area landmark with
+  a click (click again to cover it), **Clear** brushes fog away and **Cover** brushes it
+  back, with Undo and **Cover everything**. While the panel is open the fog shows
+  faintly, so you see what's under it. In a note, the button opens the scene's tab to
+  clear it there. Fog is a layer like any other, so views choose who sees it: a
+  Players view shows it, a GM view hides it. Areas cleared are written in the block,
+  and brushing in an SVG file in the Anvil folder's Drawings:
+
+  ```yaml
+  layers:
+    - name: Fog
+      fog: Anvil/Drawings/Keep fog.svg   # true, before any brushing
+      cleared: [Great hall, Cellar]
+      color: "#202830"                   # optional; near black otherwise
+  ```
 - **Before / after**: the toolbar's compare button puts a divider across the scene,
   with one side of it on each half: a view, a layer, or the picture alone. Drag the
   divider (or focus its handle and use the arrow keys), choose the sides in the bar

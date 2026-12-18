@@ -77,6 +77,8 @@ const LAYER_KEYS = new Set([
 	"frame",
 	"drawing",
 	"grid",
+	"fog",
+	"cleared",
 	"color",
 	"weight",
 	"major",
@@ -344,8 +346,12 @@ function readLayers(value: unknown, check: Checker, key: string): Layer[] {
 		const frame = text(item.frame);
 		const drawing = text(item.drawing);
 		const hasGrid = item.grid !== undefined && item.grid !== null;
-		if ([image, frame, drawing, hasGrid].filter(Boolean).length > 1) {
-			check.warn(where, "names more than one of an image, a frame, a drawing and a grid. A layer holds one: it's skipped.");
+		// `fog: true` before any brushing, then the strokes file's path.
+		const fogFlag = item.fog === undefined || item.fog === null ? null : yesNo(item.fog);
+		const fogFile = fogFlag === null ? text(item.fog) : "";
+		const hasFog = fogFlag === true || fogFile !== "";
+		if ([image, frame, drawing, hasGrid, hasFog].filter(Boolean).length > 1) {
+			check.warn(where, "names more than one of an image, a frame, a drawing, a grid and fog. A layer holds one: it's skipped.");
 			return;
 		}
 		let content: LayerContent = image
@@ -354,7 +360,9 @@ function readLayers(value: unknown, check: Checker, key: string): Layer[] {
 				? { kind: "frame", file: frame }
 				: drawing
 					? { kind: "drawing", file: drawing }
-					: { kind: "group" };
+					: hasFog
+						? { kind: "fog", file: fogFile, cleared: names(item.cleared), color: text(item.color) }
+						: { kind: "group" };
 		if (hasGrid) {
 			const grid = readGrid(item.grid);
 			if ("problem" in grid) {

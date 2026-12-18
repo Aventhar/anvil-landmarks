@@ -25,6 +25,7 @@ import { LandmarkRef } from "../view/landmarks";
 import { MeasureKind } from "../measure/measure";
 import { STUDY_MODES } from "../study/study";
 import { missingText, takeTour } from "../tour/tour";
+import { fogText } from "../fog/fog";
 import { NoteLandmark } from "../scene/note-landmark";
 import { layerIcon, landmarkName, shapeIcon } from "../editor/draft";
 import { currentText } from "../editor/save";
@@ -426,7 +427,7 @@ const layersSection: SidebarSection = {
 			line.toggleClass("is-muted", layer.hidden);
 			setIcon(line.createSpan({ cls: "lm-tree-icon" }), layerIcon(layer));
 			const { content } = layer;
-			const what = content.kind === "group" ? "Landmarks only" : content.kind === "grid" ? gridText(content.grid) : content.file;
+			const what = content.kind === "group" ? "Landmarks only" : content.kind === "grid" ? gridText(content.grid) : content.kind === "fog" ? fogText(content) : content.file;
 			line.createSpan({ cls: "lm-tree-name", text: layer.name, attr: { "aria-label": what } });
 			line.createSpan({ cls: "lm-tree-label", text: what });
 			const actions = line.createDiv({ cls: "lm-tree-actions" });

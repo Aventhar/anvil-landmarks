@@ -105,7 +105,7 @@ export function shapeIcon(landmark: BlockLandmark): string {
 export function layerIcon(layer: Layer): string {
 	const { content } = layer;
 	if (content.kind === "grid") return content.grid.kind === "hex" ? "hexagon" : content.grid.kind === "dots" ? "grip" : "grid";
-	return content.kind === "image" ? "image" : content.kind === "frame" ? "frame" : content.kind === "drawing" ? "pen-tool" : "folder";
+	return content.kind === "image" ? "image" : content.kind === "frame" ? "frame" : content.kind === "drawing" ? "pen-tool" : content.kind === "fog" ? "cloud-fog" : "folder";
 }
 
 /**
