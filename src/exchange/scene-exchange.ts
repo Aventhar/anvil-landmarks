@@ -48,7 +48,7 @@ export interface SceneExchangeHost {
 	applyDefinitions(definitions: Definitions): Promise<void>;
 }
 
-async function ensureFolder(app: App, folder: string): Promise<void> {
+export async function ensureFolder(app: App, folder: string): Promise<void> {
 	if (!folder || app.vault.getFolderByPath(folder)) return;
 	const slash = folder.lastIndexOf("/");
 	if (slash > 0) await ensureFolder(app, folder.slice(0, slash));

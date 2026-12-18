@@ -26,6 +26,7 @@ import { onApi, publishApi } from "./src/kit/registry";
 import { AnvilLandmarksApi, LANDMARKS_API_VERSION, LANDMARKS_PLUGIN_ID } from "./src/kit/contracts/landmarks";
 import { WindowHost, drawWindow } from "./src/window";
 import { ExportSceneModal, ImportSceneModal, SceneExchangeHost, SceneFileModal } from "./src/exchange/scene-exchange";
+import { CanvasExportModal } from "./src/exchange/canvas-export";
 import { BASES_VIEW_ID, SceneBaseView, sceneBaseOptions } from "./src/bases/scene-base-view";
 import { SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
 import { freePath, movedPath, nested } from "./src/anvil-folder";
@@ -95,7 +96,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					edit,
 					(file, index) => void this.showSidebar({ file, index }),
 					(file, index) => new ExportSceneModal(this.exchangeHost(), file, index).open(),
-					(target, ref, landmark, status) => void this.setLandmarkStatus(target, ref, landmark, status)
+					(target, ref, landmark, status) => void this.setLandmarkStatus(target, ref, landmark, status),
+					(file, index) => new CanvasExportModal(this.exchangeHost(), file, index).open()
 				)
 		);
 		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
@@ -203,6 +205,15 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			checkCallback: (checking) => {
 				const target = this.sceneAtCursor() ?? this.sceneInActiveTab();
 				if (target && !checking) new ExportSceneModal(this.exchangeHost(), target.file, target.index).open();
+				return target !== null;
+			},
+		});
+		this.addCommand({
+			id: "export-scene-canvas",
+			name: "Export scene to Canvas",
+			checkCallback: (checking) => {
+				const target = this.sceneAtCursor() ?? this.sceneInActiveTab();
+				if (target && !checking) new CanvasExportModal(this.exchangeHost(), target.file, target.index).open();
 				return target !== null;
 			},
 		});

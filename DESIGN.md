@@ -502,10 +502,13 @@ options for picking a note and properties.
 
 Canvas positions are pixels too, so scenes line up with it one to one.
 
-- **Export to Canvas**: the picture becomes an image node at its full size. Each point
-  landmark becomes a text node (block landmarks) or a file node (note landmarks) at its
-  position, and each area becomes a group. Good for planning around a scene:
-  connecting landmarks, adding notes in the margins. The file goes in `Exports`.
+- **Export to Canvas**: the picture at its full size, each point landmark a text node
+  (block landmarks) or a file node (note landmarks) at its position, and each area a
+  group. Good for planning around a scene: connecting landmarks, adding notes in the
+  margins. The file goes in `Exports`. *Built (step 18).* Canvas draws every group
+  under every other node, the largest lowest, and edges under nodes, so a picture as
+  an image node would hide the areas and the arrows: the picture and its layers are
+  groups with the image as their background (`backgroundStyle: cover`) instead.
 - **Scenes in canvases**: a canvas note node holding a Landmarks block should show the
   live scene. To be tested early: embeds in canvases behave a little differently.
 - **Import from Canvas**, later: a canvas laid out over an image becomes a landmark
@@ -877,7 +880,18 @@ export. An exported file can be shared on its own: everything the scene needs is
     the list while its shape and label still match. The sidebar counts them, hides
     the resolved ones (per scene, in every viewer of it) and searches number and
     status. The editor sets both in the landmark's Review row.*
-18. **Canvas export.**
+18. **Canvas export.** *Built: `src/exchange/canvas.ts` (the canvas made from a
+    scene, plain and tested on its own) and `src/exchange/canvas-export.ts` (finding
+    and measuring the files, and the dialog). The picture and the image, frame and
+    drawing layers shown are groups with their image behind, at their size on the
+    picture (a layer without one is measured, at its own scale). Areas are groups
+    round their outlines, colored by their color or review status; a card goes in
+    one only when it has more to say (a link, a review, a note). Points get a card
+    at their place, paths halfway along: text for block landmarks (name, review
+    line, link) and the note for note landmarks. Tours are arrows between the stops
+    found, in a color for each, the first named for the tour. Landmarks on hidden
+    layers are left out. "Export scene to Canvas" and the scene tab's ⋯ menu open
+    it; the canvas can open when it's written.*
 19. Later: reveal, terrain costs for travel, tiling for huge pictures, import from
     Canvas.
 

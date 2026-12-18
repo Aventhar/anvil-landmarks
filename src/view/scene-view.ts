@@ -35,7 +35,8 @@ export class SceneView extends ItemView {
 		private edit?: (file: TFile, index: number) => void,
 		private sidebar?: (file: TFile, index: number) => void,
 		private exportScene?: (file: TFile, index: number) => void,
-		private setStatus?: (target: { file: TFile; index: number }, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus) => void
+		private setStatus?: (target: { file: TFile; index: number }, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus) => void,
+		private exportCanvas?: (file: TFile, index: number) => void
 	) {
 		super(leaf);
 	}
@@ -45,10 +46,11 @@ export class SceneView extends ItemView {
 		const file = this.app.vault.getFileByPath(this.state.note);
 		const { index } = this.state;
 		if (file) {
-			const { edit, sidebar, exportScene } = this;
+			const { edit, sidebar, exportScene, exportCanvas } = this;
 			if (edit) menu.addItem((item) => item.setSection("action").setTitle("Edit scene").setIcon("pencil").onClick(() => edit(file, index)));
 			if (sidebar) menu.addItem((item) => item.setSection("action").setTitle("Scene sidebar").setIcon("panel-right").onClick(() => sidebar(file, index)));
 			if (exportScene) menu.addItem((item) => item.setSection("action").setTitle("Export scene").setIcon("package").onClick(() => exportScene(file, index)));
+			if (exportCanvas) menu.addItem((item) => item.setSection("action").setTitle("Export to Canvas").setIcon("layout-dashboard").onClick(() => exportCanvas(file, index)));
 		}
 		super.onPaneMenu(menu, source);
 	}

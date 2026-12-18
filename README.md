@@ -186,6 +186,11 @@ from `Aventhar/anvil-landmarks`. Built so far:
   rest of its note and its landmark notes. **Import scene** brings one into any vault,
   in a folder you choose. Nothing is overwritten: a file already there with the same
   bytes is reused, and one with the same name gets a new one.
+- **Export to Canvas**: **Export scene to Canvas** (a command, and in a scene tab's ⋯
+  menu) writes a `.canvas` to Exports, to plan round a scene: the picture at its full
+  size, with the layers shown over it, each area a group round its outline, and each
+  landmark a card where it is (a note landmark's card is its note). Tours can come as
+  arrows from stop to stop. Landmarks on hidden layers are left out.
 - **Sample scenes**, from Settings.
 
 The plan, step by step, is in [DESIGN.md](DESIGN.md).
