@@ -910,6 +910,14 @@ export. An exported file can be shared on its own: everything the scene needs is
     ends, one write after another. The editor shows fog at half strength and never
     hides landmarks; it sets the color and the cleared list. Scene exports carry the
     strokes file as a drawing. The Ashen Reach sample has fog in its Player view.*
+    *Performance, checked before listing with 2,100 landmarks and a hex grid on a
+    12000 x 8000 JPEG: the zoom-range pass looked up each landmark's elements with a
+    search of its own (1.3 s per zoom and per redraw), now one pass (4 ms); and the
+    pan position, inherited by every pin, made each pan step restyle all of them
+    (430 ms), now registered with `@property` as not inherited (2 ms). A zoom step
+    restyles every pin (each is scaled back to its own size): 100 ms at that count,
+    about 10 ms at a couple of hundred. Tiling can wait until a picture is too big
+    to decode at all, which is likelier on phones.*
 
 Steps 1–5 make a useful plugin. Steps 6–12 are what make it Landmarks.
 

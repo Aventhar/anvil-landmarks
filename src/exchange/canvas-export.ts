@@ -18,7 +18,7 @@ import { safeName } from "./scene-package";
 
 /** A picture's own size, as the browser reads it, or null if it can't be read. */
 async function naturalSize(app: App, file: TFile): Promise<Size | null> {
-	const img = new Image();
+	const img = createEl("img");
 	img.src = app.vault.getResourcePath(file);
 	try {
 		await img.decode();

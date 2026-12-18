@@ -2402,7 +2402,7 @@ export class SceneEditor extends Component {
 		const file = findPicture(this.app, state.draft.picture, state.target.file.path);
 		if (!file) return Promise.resolve(null);
 		return new Promise((resolve) => {
-			const img = this.contentEl.doc.createElement("img");
+			const img = createEl("img");
 			img.addEventListener("load", () => resolve(img.naturalWidth ? { width: img.naturalWidth, height: img.naturalHeight } : null));
 			img.addEventListener("error", () => resolve(null));
 			img.src = this.app.vault.getResourcePath(file);

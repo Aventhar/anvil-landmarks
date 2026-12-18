@@ -18,6 +18,14 @@ import { GridPresetModal } from "./grid-modals";
 import { lookRows } from "./look-fields";
 import type { LandmarkIcon } from "./scene/types";
 
+/** A setting's description, marked "Desktop only", as the suite marks what can't work on phones and tablets. */
+function desktopOnly(text: string): DocumentFragment {
+	return createFragment((frag) => {
+		frag.createSpan({ cls: "lm-desktop-only", text: "Desktop only" });
+		frag.appendText(text);
+	});
+}
+
 export type SettingsHost = Plugin &
 	SampleInstaller & {
 		data: LandmarksData;
@@ -298,10 +306,11 @@ export class LandmarksSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: "Open the scene editor as",
-						desc:
+						desc: desktopOnly(
 							"A dialog sits over the workspace and closes when you are done. A window " +
-							"can sit beside the note the scene is in. A tab sits among your notes. " +
-							"Desktop only: on mobile, scenes are for viewing.",
+								"can sit beside the note the scene is in. A tab sits among your notes. " +
+								"On mobile, scenes are for viewing."
+						),
 						control: {
 							type: "dropdown",
 							key: "editorMode",

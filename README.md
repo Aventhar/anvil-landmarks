@@ -5,8 +5,39 @@ drawings over it, and mark places on it, called landmarks, that link to notes. F
 maps, floor plans, diagrams, photos, design reviews, study and more. Part of the
 Anvil suite for Obsidian.
 
-**Status:** early beta, installable with [BRAT](https://github.com/TfTHacker/obsidian42-brat)
-from `Aventhar/anvil-landmarks`. Built so far:
+**Status:** beta, installable with [BRAT](https://github.com/TfTHacker/obsidian42-brat)
+from `Aventhar/anvil-landmarks`. Everything below works today.
+
+## Getting started
+
+1. **See it working.** Settings → Anvil-Landmarks → **Sample scenes** installs five
+   finished scenes, with their notes: a campaign map, a floor plan, a garden, a
+   photograph to study and a design review (see [Samples](#samples)).
+2. **Make a scene.** Put a picture in your vault, then write a block in any note:
+
+   ````markdown
+   ```anvil-landmarks
+   picture: My map.png
+   ```
+   ````
+
+   That's a scene: zoom with the toolbar (or Ctrl or ⌘ and the wheel) and drag to
+   pan. **Open scene in its own tab** gives it the whole pane.
+3. **Mark it up.** On desktop, the toolbar's pencil (or the command **Edit scene**)
+   opens the scene editor: add landmarks (points, areas and paths), layers, grids,
+   views and tours there, and **Save** writes them into the block. Or write them in
+   the block yourself: everything the editor makes is plain text you can read.
+4. **Use it.** The toolbar measures, quizzes you on the landmarks, takes tours,
+   compares two views and clears fog; **Show scene sidebar** puts the scene's views,
+   layers and landmarks beside it.
+
+On phones and tablets, scenes are for viewing and using: zoom, pan, popups, views,
+measuring, study mode, tours, before / after and fog all work by touch. The scene
+editor and drawing are desktop only.
+
+## Features
+
+### Seeing a scene
 
 - **Viewing**: a scene in a note, or in a tab of its own, with zoom, pan and the
   pointer's position in picture pixels. In a note, a scene takes its picture's
@@ -31,13 +62,24 @@ from `Aventhar/anvil-landmarks`. Built so far:
 - **Areas and paths**: an area is any outline (a room, a country, a face), a path a
   line through points (a route, a wire). Pointing at one lights it up, and its label
   sits in its middle or halfway along.
-- **Note landmarks**: any note can place itself on a scene with properties,
-  `landmark-on: "[[My map]]"` and `landmark-at: [1240, 860]` (or `landmark-area`,
-  `landmark-path`; and optionally
-  `landmark-icon`, `landmark-layer`, `landmark-label`, `landmark-zoom`,
-  `landmark-color`, `landmark-status`, `landmark-number`). It shows like any landmark,
-  and its popup shows the note. Bases, search and the graph see them as ordinary
-  properties.
+- **Look**: pin size and color, when labels show (always, when pointed at, or
+  never), the lift when pointed at, and labels' color, background, font and size,
+  with the fonts from Anvil-Tools' Import fonts tool offered. Set for every scene in
+  Settings, changed for one scene in the editor (`look:` in its block), and a color
+  of its own for any landmark (`color:`, or `landmark-color` on a note).
+- **Your colors**: every color field (the look, a landmark's, a grid's) offers the
+  named colors you keep, the same palette every Anvil plugin shares, kept in
+  `Palettes/palette.json` in the Anvil folder. Picking one links the field to it:
+  change the color in Settings → Colors, here or in Anvil-Layouts, and every scene
+  using it follows. A scene writes it as `var(--anvil-color-ink, #2a2118)`, the
+  color itself to fall back on, so a scene copied to another vault keeps its colors.
+  Deleting a color keeps every look: scenes fall back to the color as it was.
+- **Shown at some zooms only**: a landmark or a layer can show only from one zoom to
+  another (`zoom: 150% to 400%`, `from 150%`, `up to 80%`), so street names come in
+  as you zoom in and region names go away.
+
+### Making and changing scenes
+
 - **The scene editor** (desktop): the scene's picture, layers and landmarks, their
   settings, Save and Revert, Undo and Redo. As a dialog, a window or a tab. On its
   canvas, click a landmark to select it, drag it to move it (arrow keys nudge it),
@@ -55,33 +97,6 @@ from `Aventhar/anvil-landmarks`. Built so far:
   every device has (sans-serif, serif, monospace, handwriting), because a drawing is a
   picture file other apps open too. Drawings are saved as SVG files in the Anvil folder's Drawings, so other apps can
   open them, and what they add is kept.
-- **Measuring**: the toolbar's ruler measures a line, a path, an area or a radius,
-  in the scene's units, shown in another on the spot. Path and area landmarks show
-  their length, area and perimeter. A scene gets its scale by **calibrating**: in the
-  editor, draw a line along something you know and type its length (`25 m`). Units:
-  mm to nautical miles built in, and your own in Settings (a league of 3 mi, or a
-  unit of its own for an invented world). Settings list the built-in units, to write
-  them your way (metre for meter) or leave some out of the menus.
-- **Travel time**: travel modes in Settings (On foot at 3 mph, 8 hours a day; a horse
-  at 30 mi a day; a riverboat at 5 knots; your own, in any units), and your own units
-  of time (a watch of 4 h). A scene picks its modes, and measured lines and paths say
-  how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units and modes with
-  Export and Import in Settings.
-- **Look**: pin size and color, when labels show (always, when pointed at, or
-  never), the lift when pointed at, and labels' color, background, font and size,
-  with the fonts from Anvil-Tools' Import fonts tool offered. Set for every scene in
-  Settings, changed for one scene in the editor (`look:` in its block), and a color
-  of its own for any landmark (`color:`, or `landmark-color` on a note).
-- **Your colors**: every color field (the look, a landmark's, a grid's) offers the
-  named colors you keep, the same palette every Anvil plugin shares, kept in
-  `Palettes/palette.json` in the Anvil folder. Picking one links the field to it:
-  change the color in Settings → Colors, here or in Anvil-Layouts, and every scene
-  using it follows. A scene writes it as `var(--anvil-color-ink, #2a2118)`, the
-  color itself to fall back on, so a scene copied to another vault keeps its colors.
-  Deleting a color keeps every look: scenes fall back to the color as it was.
-- **Shown at some zooms only**: a landmark or a layer can show only from one zoom to
-  another (`zoom: 150% to 400%`, `from 150%`, `up to 80%`), so street names come in
-  as you zoom in and region names go away.
 - **Layers**: pictures and drawings laid over the picture, and **grids**, square,
   hex (flat or pointy), triangle or dots, as many as a scene needs, each turned to any
   angle to match one printed at a slant (`square 5 ft angle 12`). A grid's size is in pixels or in a
@@ -107,6 +122,21 @@ from `Aventhar/anvil-landmarks`. Built so far:
   its picture or grid can't be changed or deleted, and its landmarks can't be
   moved, reshaped or taken off. Lock an overlay and it can't be dragged. Locked
   things can still be shown and hidden.
+- **The scene sidebar** (the toolbar's sidebar button, or the command **Show scene
+  sidebar**): the scene in the note you're reading, beside it. Switch views, show and hide layers and overlays, change
+  a grid, set a **default view** to go back to, start measuring or a tour, and find a landmark
+  by name to center the scene on it. Changes go straight into the note, and the last few can be
+  undone from the sidebar.
+
+### Notes, windows and bases
+
+- **Note landmarks**: any note can place itself on a scene with properties,
+  `landmark-on: "[[My map]]"` and `landmark-at: [1240, 860]` (or `landmark-area`,
+  `landmark-path`; and optionally
+  `landmark-icon`, `landmark-layer`, `landmark-label`, `landmark-zoom`,
+  `landmark-color`, `landmark-status`, `landmark-number`). It shows like any landmark,
+  and its popup shows the note. Bases, search and the graph see them as ordinary
+  properties.
 - **Windows onto another scene**: a block that shows a scene from another note,
   without copying it, live as that scene changes. A location's note shows "you are
   here" on the main map; a recipe shows where the jar is in the pantry:
@@ -128,16 +158,57 @@ from `Aventhar/anvil-landmarks`. Built so far:
   `view-size` and `align` size and place it,
   as for any scene. A window shows the
   first scene in its note.
-- **The scene sidebar** (the toolbar's sidebar button, or the command **Show scene
-  sidebar**): the scene in the note you're reading, beside it. Switch views, show and hide layers and overlays, change
-  a grid, set a **default view** to go back to, start measuring or a tour, and find a landmark
-  by name to center the scene on it. Changes go straight into the note, and the last few can be
-  undone from the sidebar.
+- **A Bases view**: in a base, add a **Landmarks scene** view to see its results as
+  landmarks on a scene. The base's filters decide what shows (unwatered plants, open
+  comments, places not yet visited). Its options pick the scene (left empty, the one
+  most results are on), properties for labels and icons, and whether the scene's own
+  landmarks show too. Drag a note's landmark to move it (its `landmark-at` is
+  rewritten), and the toolbar's **Add a landmark note** button makes a new note where
+  you click, already placed on the scene.
+
+### Measuring
+
+- **Measuring**: the toolbar's ruler measures a line, a path, an area or a radius,
+  in the scene's units, shown in another on the spot. Path and area landmarks show
+  their length, area and perimeter. A scene gets its scale by **calibrating**: in the
+  editor, draw a line along something you know and type its length (`25 m`). Units:
+  mm to nautical miles built in, and your own in Settings (a league of 3 mi, or a
+  unit of its own for an invented world). Settings list the built-in units, to write
+  them your way (metre for meter) or leave some out of the menus.
+- **Travel time**: travel modes in Settings (On foot at 3 mph, 8 hours a day; a horse
+  at 30 mi a day; a riverboat at 5 knots; your own, in any units), and your own units
+  of time (a watch of 4 h). A scene picks its modes, and measured lines and paths say
+  how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units and modes with
+  Export and Import in Settings.
+
+### Exploring, teaching and reviewing
+
 - **Study mode**: test yourself on a scene's landmarks, from the toolbar's
   graduation cap or the scene sidebar. **Reveal** covers everything to check one at a
   time; **Where is it?** names a place for you to click; **What is it?** lights one up
   for you to type or pick its name. Study everything, one view or one layer, then see
   your score and go again on the ones you missed.
+- **Tours**: landmarks visited in order, for a walk round a garden, a building's
+  safety points or a story's journey. The toolbar's route button, or a tour's row in
+  the scene sidebar, takes one: each stop
+  glides into view at the tour's zoom, ringed, with its words beside it; Back and Next
+  (or the left and right arrow keys) step through, and Esc ends it. Make tours in the
+  editor's **Tours** section, or in the block:
+
+  ```yaml
+  tours:
+    - name: Garden walk
+      zoom: 150%
+      stops:
+        - stop: Greenhouse
+          text: Seedlings start here in March.
+        - Apple tree
+        - "[[Tomatoes]]"
+  ```
+
+  A stop names its landmark as a window's `focus` does (its id, label or another
+  name; a note landmark by its note), and can have its own `zoom`. A stop that isn't
+  on the scene is passed by, and said.
 - **Fog**: a layer that covers the scene until it's cleared, for exploring a map in a
   game or showing a diagram a piece at a time. Add one in the editor (**Fog**, under
   the add-layer button). The landmarks under it hide with it. In a scene's own tab, the
@@ -169,34 +240,9 @@ from `Aventhar/anvil-landmarks`. Built so far:
   note; resolved ones fade, with a check when they have no number. The scene
   sidebar counts them ("2 open, 3 resolved"), can hide the resolved ones, and finds
   comments by number or status. As note landmarks, a base lists the open ones.
-- **Tours**: landmarks visited in order, for a walk round a garden, a building's
-  safety points or a story's journey. The toolbar's route button, or a tour's row in
-  the scene sidebar, takes one: each stop
-  glides into view at the tour's zoom, ringed, with its words beside it; Back and Next
-  (or the left and right arrow keys) step through, and Esc ends it. Make tours in the
-  editor's **Tours** section, or in the block:
 
-  ```yaml
-  tours:
-    - name: Garden walk
-      zoom: 150%
-      stops:
-        - stop: Greenhouse
-          text: Seedlings start here in March.
-        - Apple tree
-        - "[[Tomatoes]]"
-  ```
+### Sharing
 
-  A stop names its landmark as a window's `focus` does (its id, label or another
-  name; a note landmark by its note), and can have its own `zoom`. A stop that isn't
-  on the scene is passed by, and said.
-- **A Bases view**: in a base, add a **Landmarks scene** view to see its results as
-  landmarks on a scene. The base's filters decide what shows (unwatered plants, open
-  comments, places not yet visited). Its options pick the scene (left empty, the one
-  most results are on), properties for labels and icons, and whether the scene's own
-  landmarks show too. Drag a note's landmark to move it (its `landmark-at` is
-  rewritten), and the toolbar's **Add a landmark note** button makes a new note where
-  you click, already placed on the scene.
 - **Exporting and importing scenes**: **Export scene** (a command, and in a scene
   tab's ⋯ menu) writes one
   `.scene.json` file to the Anvil folder's Exports with the scene, its pictures,
@@ -209,7 +255,6 @@ from `Aventhar/anvil-landmarks`. Built so far:
   size, with the layers shown over it, each area a group round its outline, and each
   landmark a card where it is (a note landmark's card is its note). Tours can come as
   arrows from stop to stop. Landmarks on hidden layers are left out.
-- **Sample scenes**, from Settings.
 
 The plan, step by step, is in [DESIGN.md](DESIGN.md).
 
@@ -218,8 +263,9 @@ The plan, step by step, is in [DESIGN.md](DESIGN.md).
 Five finished scenes, one for each kind of use, install from Settings → Anvil-Landmarks
 → **Sample scenes**:
 
-- **The Ashen Reach**: a campaign map with a scale, travel modes, a hidden GM layer, a
-  frame, overlays, and a window onto it from Port Halloway's note.
+- **The Ashen Reach**: a campaign map with a scale, travel modes, a hidden GM layer,
+  fog over what the players haven't seen, a frame, overlays, and a window onto it
+  from Port Halloway's note.
 - **Willow Cottage**: a floor plan calibrated from one wall, with a wiring layer.
 - **Kitchen Garden**: a garden plan whose plants are notes, placed by their properties.
 - **Seas of the Moon**: a photograph of the Moon to study, feature by feature, with a

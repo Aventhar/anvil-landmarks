@@ -354,6 +354,20 @@ button.anvil-color-swatch:focus-visible {
 	outline-offset: -2px;
 }
 
+/*
+ * Where the picture is panned to, kept to the stage: registered as not inherited, so
+ * moving the picture doesn't make the browser restyle every pin on it.
+ */
+@property --lm-x {
+	syntax: "*";
+	inherits: false;
+}
+
+@property --lm-y {
+	syntax: "*";
+	inherits: false;
+}
+
 .anvil-landmarks .lm-stage {
 	position: absolute;
 	top: 0;
@@ -2282,4 +2296,16 @@ button.lm-recent-color:focus-visible {
 
 .anvil-landmarks .lm-fog-brush input {
 	flex: 1;
+}
+
+/* "Desktop only", before the description of a setting for what can't work on mobile. */
+.lm-desktop-only {
+	display: inline-block;
+	margin-inline-end: var(--anvil-space-2);
+	padding: 0 var(--anvil-space-2);
+	border-radius: var(--radius-s);
+	background-color: var(--background-modifier-hover);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
 }

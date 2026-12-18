@@ -1153,10 +1153,14 @@ export class SceneViewer extends Component {
 				el.classList.toggle(cls, layerOut.has(el.getAttribute("data-layer") ?? ""));
 			});
 		}
+		// One pass over the marks and shapes, not a search for each landmark: scenes can have thousands.
+		const out = new Set<string>();
 		for (const { ref, landmark } of shownLandmarks(scene, this.notes())) {
-			const out = layerOut.has(landmark.layer) || !inZoomRange(landmark.zoom, zoom);
-			this.stageEl.querySelectorAll(`.lm-mark[data-key="${refKey(ref)}"], .lm-shape[data-key="${refKey(ref)}"]`).forEach((el) => el.classList.toggle(cls, out));
+			if (layerOut.has(landmark.layer) || !inZoomRange(landmark.zoom, zoom)) out.add(refKey(ref));
 		}
+		this.stageEl.querySelectorAll<HTMLElement | SVGElement>(".lm-mark[data-key], .lm-shape[data-key]").forEach((el) => {
+			el.classList.toggle(cls, out.has(el.getAttribute("data-key") ?? ""));
+		});
 	}
 
 	/**
