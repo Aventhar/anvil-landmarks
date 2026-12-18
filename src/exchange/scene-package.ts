@@ -2,7 +2,7 @@
  * Exporting and importing scenes: one `<name>.scene.json` file carries a scene's block,
  * optionally the rest of its note and its landmark notes, every file it shows (its
  * picture, picture layers, frames, overlays, drawings and icon pictures, base64), and
- * the units and travel modes it uses. See DESIGN.md, "Exporting and importing scenes".
+ * the units, travel modes and terrains it uses. See DESIGN.md, "Exporting and importing scenes".
  * Plain code, no Obsidian, so it's tested on its own; scene-exchange.ts does the reading
  * and writing.
  *
@@ -13,7 +13,9 @@
 
 import { freePath } from "../anvil-folder";
 import { TravelModeDef } from "../measure/travel";
+import { TerrainDef, findTerrain } from "../measure/terrain";
 import { UnitDef } from "../measure/units";
+import { readTerrain } from "../settings";
 import { Layer, Scene } from "../scene/types";
 
 /** What the file says it is, so another file isn't mistaken for one. */
@@ -48,6 +50,8 @@ export interface PackedDefinitions {
 	units: UnitDef[];
 	timeUnits: UnitDef[];
 	travel: TravelModeDef[];
+	/** Missing from packages before 0.18.0. */
+	terrains: TerrainDef[];
 }
 
 export interface ScenePackage {
@@ -156,10 +160,11 @@ const hasWord = (text: string, word: string): boolean =>
 	!!word && new RegExp(String.raw`(^|[^\p{L}\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\p{L}\p{N}])`, "iu").test(text);
 
 /**
- * The units, units of time and travel modes a scene uses, of the vault's own: its
- * travel modes by name, and the units its scale, grids, measuring and modes are in.
+ * The units, units of time, travel modes and terrains a scene uses, of the vault's
+ * own: its travel modes by name, the units its scale, grids, measuring and modes are
+ * in, and the terrains its landmarks (and the landmark notes going with it) name.
  */
-export function usedDefinitions(scene: Scene, defs: PackedDefinitions): PackedDefinitions {
+export function usedDefinitions(scene: Scene, defs: PackedDefinitions, noteTerrains: string[] = []): PackedDefinitions {
 	const travel = defs.travel.filter((m) => scene.travel.some((name) => name.toLowerCase() === m.name.toLowerCase()));
 	const texts = [scene.scale?.unit ?? "", scene.units, scene.calibrated?.unit ?? "", ...travel.map((m) => m.speed)];
 	for (const layer of [...scene.layers, ...(scene.defaultLayers ?? [])]) if (layer.content.kind === "grid") texts.push(layer.content.grid.unit);
@@ -177,7 +182,9 @@ export function usedDefinitions(scene: Scene, defs: PackedDefinitions): PackedDe
 			}
 		}
 	}
-	return { units, timeUnits: defs.timeUnits.filter((u) => uses(u)), travel };
+	const named = [...scene.landmarks.map((l) => l.terrain), ...noteTerrains].filter(Boolean);
+	const terrains = defs.terrains.filter((t) => named.some((n) => findTerrain([t], n)));
+	return { units, timeUnits: defs.timeUnits.filter((u) => uses(u)), travel, terrains };
 }
 
 export function packageText(pkg: ScenePackage): string {
@@ -239,7 +246,7 @@ export function readPackage(text: string): ReadPackage | { problem: string } {
 			blockIndex: typeof r.blockIndex === "number" && r.blockIndex >= 0 ? Math.floor(r.blockIndex) : 0,
 			files: packed,
 			notes: packedNotes,
-			definitions: { units: list(defs.units), timeUnits: list(defs.timeUnits), travel: list(defs.travel) },
+			definitions: { units: list(defs.units), timeUnits: list(defs.timeUnits), travel: list(defs.travel), terrains: list<unknown>(defs.terrains).map(readTerrain).filter((t): t is TerrainDef => t !== null) },
 		},
 		bytes,
 	};

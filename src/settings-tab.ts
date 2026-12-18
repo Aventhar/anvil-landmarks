@@ -12,7 +12,9 @@ import { UnitDef, Units, describeUnit, lengths, timeBase } from "./measure/units
 import { BuiltInUnitsModal, UnitModal } from "./unit-modal";
 import { TravelModeDef } from "./measure/travel";
 import { Definitions } from "./measure/exchange";
-import { ExportModal, ImportFileModal, TravelModeModal, importFile } from "./travel-modals";
+import { ExportModal, ImportFileModal, TravelModeModal, importFile, terrainSummary } from "./travel-modals";
+import { TerrainModal } from "./terrain-modal";
+import { TerrainDef } from "./measure/terrain";
 import { BUILT_IN_PRESETS, GridPreset, describePreset } from "./grid-presets";
 import { GridPresetModal } from "./grid-modals";
 import { lookRows } from "./look-fields";
@@ -263,6 +265,16 @@ export class LandmarksSettingTab extends PluginSettingTab {
 							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editMode(null)));
 						},
 					},
+					...this.terrainItems(),
+					{
+						name: "Add a terrain",
+						desc:
+							"Ground that slows travel or speeds it: forest ×2, a road ×0.5, water impassable. " +
+							"Give areas a terrain, or a path one to make it a road, and travel through them counts at its cost.",
+						render: (setting) => {
+							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editTerrain(null)));
+						},
+					},
 					this.builtInItem("time"),
 					...this.timeUnitItems(),
 					{
@@ -273,8 +285,8 @@ export class LandmarksSettingTab extends PluginSettingTab {
 						},
 					},
 					{
-						name: "Share units, travel modes and grids",
-						desc: `Export some or all of your units, units of time, travel modes and grid presets to a file in ${this.plugin.exportsFolder()}, or import one. Importing never replaces yours without asking.`,
+						name: "Share units, travel modes, terrains and grids",
+						desc: `Export some or all of your units, units of time, travel modes, terrains and grid presets to a file in ${this.plugin.exportsFolder()}, or import one. Importing never replaces yours without asking.`,
 						render: (setting) => {
 							setting.addButton((btn) =>
 								btn.setButtonText("Export…").onClick(() => new ExportModal(this.app, this.definitions(), this.plugin.exportsFolder()).open())
@@ -287,6 +299,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 												units: definitions.units,
 												timeUnits: definitions.timeUnits,
 												travel: definitions.travel,
+												terrains: definitions.terrains,
 												gridPresets: definitions.grids,
 											});
 											await this.plugin.save();
@@ -475,6 +488,42 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		}));
 	}
 
+	/** A row for each terrain, to change or remove. */
+	private terrainItems(): SettingGroupItem[] {
+		return this.plugin.data.terrains.map((terrain) => ({
+			name: terrain.name,
+			desc: `${terrainSummary(terrain)}.`,
+			render: (setting) => {
+				if (terrain.color) {
+					const dot = createSpan({ cls: "lm-terrain-dot" });
+					dot.setCssProps({ "--lm-terrain-color": terrain.color });
+					setting.nameEl.prepend(dot);
+				}
+				setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editTerrain(terrain)));
+				setting.addExtraButton((b) =>
+					b
+						.setIcon("trash-2")
+						.setTooltip("Remove")
+						.onClick(async () => {
+							this.plugin.data.terrains = this.plugin.data.terrains.filter((t) => t !== terrain);
+							await this.plugin.save();
+							this.update();
+						})
+				);
+			},
+		}));
+	}
+
+	private editTerrain(terrain: TerrainDef | null): void {
+		const { data } = this.plugin;
+		new TerrainModal(this.app, terrain, data.terrains.filter((t) => t !== terrain), data.travel, (changed) => {
+			const index = terrain ? data.terrains.indexOf(terrain) : -1;
+			if (index >= 0) data.terrains[index] = changed;
+			else data.terrains.push(changed);
+			void this.plugin.save().then(() => this.update());
+		}).open();
+	}
+
 	/** A row for each of your own grid presets, to change or remove. */
 	private presetItems(): SettingGroupItem[] {
 		return this.plugin.data.gridPresets.map((preset) => ({
@@ -516,6 +565,16 @@ export class LandmarksSettingTab extends PluginSettingTab {
 			data.timeUnits,
 			(changed) => {
 				const index = mode ? data.travel.indexOf(mode) : -1;
+				// Terrains' costs for a mode follow it when it's renamed.
+				if (mode && changed.name !== mode.name) {
+					for (const terrain of data.terrains) {
+						const key = Object.keys(terrain.modes).find((k) => k.toLowerCase() === mode.name.toLowerCase());
+						if (key === undefined) continue;
+						const cost = terrain.modes[key];
+						delete terrain.modes[key];
+						terrain.modes[changed.name] = cost;
+					}
+				}
 				if (index >= 0) data.travel[index] = changed;
 				else data.travel.push(changed);
 				void this.plugin.save().then(() => this.update());
@@ -526,8 +585,8 @@ export class LandmarksSettingTab extends PluginSettingTab {
 
 	/** Units, units of time, travel modes and grid presets, as exports and imports carry them. */
 	private definitions(): Definitions {
-		const { units, timeUnits, travel, gridPresets } = this.plugin.data;
-		return { units, timeUnits, travel, grids: gridPresets };
+		const { units, timeUnits, travel, terrains, gridPresets } = this.plugin.data;
+		return { units, timeUnits, travel, terrains, grids: gridPresets };
 	}
 
 	/** What the Anvil-Tools folder row says, with why it's grayed out when it is. */

@@ -12,7 +12,8 @@ import { Choice, Definition, Definitions, Incoming, SECTIONS, Section, applyImpo
 import { readIcon } from "./scene/values";
 import { iconText } from "./scene/write";
 import type { LandmarkIcon } from "./scene/types";
-import { readTravelMode, readUnitDef } from "./settings";
+import { readTerrain, readTravelMode, readUnitDef } from "./settings";
+import { costText } from "./measure/terrain";
 import { freePath } from "./anvil-folder";
 
 /** Adding or changing a travel mode: its name, icon, speed and hours of travel a day. */
@@ -145,7 +146,7 @@ export class ExportModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.titleEl.setText("Export units and travel modes");
+		this.titleEl.setText("Export units, travel modes and terrains");
 		this.contentEl.createEl("p", {
 			text: `Writes a file to ${this.folder} that anyone can import into Anvil-Landmarks, such as "Pathfinder travel" or "My homebrew world".`,
 		});
@@ -198,7 +199,7 @@ export class ImportFileModal extends FuzzySuggestModal<TFile> {
 		private chosen: (file: TFile) => void
 	) {
 		super(app);
-		this.setPlaceholder("Import units and travel modes from…");
+		this.setPlaceholder("Import units, travel modes and terrains from…");
 		this.emptyStateText = "No .units.json files in the vault. Exports from Anvil-Landmarks end in .units.json.";
 	}
 
@@ -221,7 +222,7 @@ export class ImportFileModal extends FuzzySuggestModal<TFile> {
  * changes.
  */
 export async function importFile(app: App, file: TFile, mine: Definitions, apply: (definitions: Definitions) => Promise<void>): Promise<void> {
-	const read = readExchange(await app.vault.read(file), { unit: readUnitDef, mode: readTravelMode, grid: readGridPreset });
+	const read = readExchange(await app.vault.read(file), { unit: readUnitDef, mode: readTravelMode, terrain: readTerrain, grid: readGridPreset });
 	if ("problem" in read) {
 		new Notice(`${file.name} ${read.problem}`);
 		return;
@@ -302,6 +303,12 @@ class ImportChoicesModal extends Modal {
 /** "3 mi", "30 mi per day, 8 h a day": what a definition says, for choosing between two. */
 function describe(item: Definition): string {
 	if ("grid" in item) return describePreset(item);
+	if ("cost" in item) return terrainSummary(item);
 	if ("speed" in item) return `${item.speed}${item.hoursPerDay ? `, ${item.hoursPerDay} h a day` : ""}`;
 	return item.equals ? `${item.equals.amount} ${item.equals.unit}` : "a unit of its own";
+}
+
+/** "×2, Horse ×3, Riverboat impassable": a terrain's cost, and modes' own. */
+export function terrainSummary(terrain: { cost: Parameters<typeof costText>[0]; modes: Record<string, Parameters<typeof costText>[0]> }): string {
+	return [costText(terrain.cost), ...Object.entries(terrain.modes).map(([mode, cost]) => `${mode} ${costText(cost)}`)].join(", ");
 }

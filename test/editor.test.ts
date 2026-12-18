@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultTerrains } from "../src/measure/terrain";
 import {
 	History,
 	COALESCE_MS,
@@ -183,6 +184,7 @@ describe("settings", () => {
 			decimals: "auto",
 			timeUnits: [],
 			travel: defaultTravelModes(),
+			terrains: defaultTerrains(),
 			gridPresets: [],
 			look: blankLook(),
 			builtInUnits: {},

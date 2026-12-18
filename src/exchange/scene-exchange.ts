@@ -107,7 +107,11 @@ export async function exportScene(host: SceneExchangeHost, file: TFile, index: n
 		blockIndex: index,
 		files,
 		notes,
-		definitions: usedDefinitions(block, { units: defs.units, timeUnits: defs.timeUnits, travel: defs.travel }),
+		definitions: usedDefinitions(
+			block,
+			{ units: defs.units, timeUnits: defs.timeUnits, travel: defs.travel, terrains: defs.terrains },
+			choices.notes && index === 0 ? host.noteIndex.on(file.path).landmarks.map((l) => l.terrain) : []
+		),
 	};
 	const folder = host.exportsFolder();
 	await ensureFolder(app, folder);
@@ -190,7 +194,7 @@ export async function importScene(host: SceneExchangeHost, file: TFile, folder: 
 		// What differs from yours under the same name stays yours.
 		const result = applyImport(mine, plan, new Map());
 		if (result.added) await host.applyDefinitions(result.definitions);
-		if (result.added) lines.push(`Added ${result.added === 1 ? "1 unit or travel mode" : `${result.added} units and travel modes`} to Settings.`);
+		if (result.added) lines.push(`Added ${result.added === 1 ? "1 unit, travel mode or terrain" : `${result.added} units, travel modes and terrains`} to Settings.`);
 		const kept = plan.filter((p) => p.status === "different").map((p) => p.item.name);
 		if (kept.length) lines.push(`Kept your own ${kept.join(", ")}, which the scene defines differently.`);
 	}

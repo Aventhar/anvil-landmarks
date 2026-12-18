@@ -97,8 +97,13 @@ describe("exporting a scene", () => {
 				{ name: "Horse", icon: "", speed: "10 leagues per watch", hoursPerDay: 8 },
 				{ name: "On foot", icon: "", speed: "3 mph", hoursPerDay: 8 },
 			],
+			terrains: [
+				{ name: "Forest", cost: 2, color: "", modes: {} },
+				{ name: "Swamp", cost: 3, color: "", modes: {} },
+			],
 		};
-		const used = usedDefinitions(scene(SOURCE), defs);
+		const used = usedDefinitions(scene(SOURCE), defs, ["forest"]);
+		expect(used.terrains.map((t) => t.name)).toEqual(["Forest"]);
 		expect(used.travel.map((m) => m.name)).toEqual(["Horse"]);
 		expect(used.units.map((u) => u.name)).toEqual(["league", "watchmile", "marchday"]);
 		expect(used.timeUnits.map((u) => u.name)).toEqual(["watch"]);
@@ -123,7 +128,7 @@ const pkg = (over: Partial<ScenePackage> = {}): ScenePackage => ({
 		{ role: "picture", name: "frame.png", refs: ["frame.svg"], data: toBase64(bytes(6)) },
 	],
 	notes: [],
-	definitions: { units: [], timeUnits: [], travel: [] },
+	definitions: { units: [], timeUnits: [], travel: [], terrains: [] },
 	...over,
 });
 

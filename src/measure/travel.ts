@@ -7,6 +7,7 @@
 
 import { Scene } from "../scene/types";
 import { sceneRuler } from "./measure";
+import { TerrainDef, TerrainPart, routeCost } from "./terrain";
 import { Unit, UnitDef, Units, pluralOf, timeBase } from "./units";
 
 /** A travel mode as settings keep it. */
@@ -116,20 +117,33 @@ export function readTravelItem(text: string): { name: string; speed: string } {
 	return { name: text.slice(0, colon).trim(), speed: text.slice(colon + 1).trim() };
 }
 
-export type TravelTime = { name: string; icon: string; time: string } | { name: string; icon: string; problem: string };
+/** A mode's time, or the terrain it can't cross, or why it can't be worked out. */
+export type TravelTime =
+	| { name: string; icon: string; time: string }
+	| { name: string; icon: string; blocked: string }
+	| { name: string; icon: string; problem: string };
 
 /** What travel times need from settings. */
 export interface TravelSettings {
 	units: Units;
 	timeUnits: UnitDef[];
 	modes: TravelModeDef[];
+	terrains: TerrainDef[];
 }
 
 /**
  * How long a length on the scene takes for each of its travel modes. None without a
- * scale. A mode that can't be worked out says why, rather than vanishing.
+ * scale. A mode that can't be worked out says why, rather than vanishing. With the
+ * terrain the route goes through, each stretch counts at its terrain's cost for the
+ * mode, in proportion to the length (a length counted on a grid included), and a mode
+ * that meets impassable terrain says which.
  */
-export function travelTimes(pixels: number, scene: Pick<Scene, "scale" | "units" | "travel">, settings: TravelSettings): TravelTime[] {
+export function travelTimes(
+	pixels: number,
+	scene: Pick<Scene, "scale" | "units" | "travel">,
+	settings: TravelSettings,
+	terrain: TerrainPart[] = []
+): TravelTime[] {
 	if (!scene.scale || !scene.travel.length) return [];
 	const ruler = sceneRuler(scene, settings.units);
 	const unit = ruler.unit;
@@ -146,16 +160,24 @@ export function travelTimes(pixels: number, scene: Pick<Scene, "scale" | "units"
 		if (speed.distance.root !== unit.root) {
 			return { name: mode.name, icon, problem: `goes in ${speed.distance.def.name}s, which don't convert from ${unit.def.name}s.` };
 		}
-		const distance = pixels * ruler.perPixel * unit.factor;
+		const cost = routeCost(terrain, settings.terrains, mode.name);
+		if ("blocked" in cost) return { name: mode.name, icon, blocked: cost.blocked };
+		const distance = pixels * cost.factor * ruler.perPixel * unit.factor;
 		const perSecond = (speed.amount * speed.distance.factor) / speed.per.factor;
 		return { name: mode.name, icon, time: durationText(distance / perSecond, times, speed.per) };
 	});
 }
 
-/** "On foot 2 days 3 h · Horse 1 day", for popups and copying. Modes that can't be worked out are left out. */
+/** "can't cross Swamp". */
+export const blockedText = (terrain: string): string => `can't cross ${terrain}`;
+
+/**
+ * "On foot 2 days 3 h · Horse can't cross Swamp", for popups and copying. Modes that
+ * can't be worked out are left out.
+ */
 export function travelText(list: TravelTime[]): string {
 	return list
-		.filter((t): t is Extract<TravelTime, { time: string }> => "time" in t)
-		.map((t) => `${t.name} ${t.time}`)
+		.map((t) => ("time" in t ? `${t.name} ${t.time}` : "blocked" in t ? `${t.name} ${blockedText(t.blocked)}` : ""))
+		.filter(Boolean)
 		.join(" · ");
 }

@@ -178,8 +178,14 @@ editor and drawing are desktop only.
 - **Travel time**: travel modes in Settings (On foot at 3 mph, 8 hours a day; a horse
   at 30 mi a day; a riverboat at 5 knots; your own, in any units), and your own units
   of time (a watch of 4 h). A scene picks its modes, and measured lines and paths say
-  how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units and modes with
-  Export and Import in Settings.
+  how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units, modes and
+  terrains with Export and Import in Settings.
+- **Terrain costs**: terrains in Settings (forest ×2, a road ×0.5, water impassable,
+  with a travel mode's own cost where it differs). Give an area a terrain, or a path
+  one and a width to make it a road, and a measured route counts each stretch at its
+  cost: "Through Forest 3 mi · open ground 1 mi", and "Horse can't cross Swamp" where
+  a mode can't go. Overlapping areas go by the smallest; roads win over the areas
+  they cross, so a bridge works.
 
 ### Exploring, teaching and reviewing
 
@@ -246,7 +252,7 @@ editor and drawing are desktop only.
 - **Exporting and importing scenes**: **Export scene** (a command, and in a scene
   tab's ⋯ menu) writes one
   `.scene.json` file to the Anvil folder's Exports with the scene, its pictures,
-  drawings and icon pictures, the units and travel modes it uses, and optionally the
+  drawings and icon pictures, the units, travel modes and terrains it uses, and optionally the
   rest of its note and its landmark notes. **Import scene** brings one into any vault,
   in a folder you choose. Nothing is overwritten: a file already there with the same
   bytes is reused, and one with the same name gets a new one.
@@ -263,7 +269,7 @@ The plan, step by step, is in [DESIGN.md](DESIGN.md).
 Five finished scenes, one for each kind of use, install from Settings → Anvil-Landmarks
 → **Sample scenes**:
 
-- **The Ashen Reach**: a campaign map with a scale, travel modes, a hidden GM layer,
+- **The Ashen Reach**: a campaign map with a scale, travel modes, terrain, a hidden GM layer,
   fog over what the players haven't seen, a frame, overlays, and a window onto it
   from Port Halloway's note.
 - **Willow Cottage**: a floor plan calibrated from one wall, with a wiring layer.

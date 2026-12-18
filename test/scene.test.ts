@@ -152,6 +152,8 @@ describe("a scene block", () => {
 			color: "",
 			status: null,
 			number: "",
+			terrain: "",
+			width: null,
 		});
 		expect(scene.landmarks[1].shape.kind).toBe("area");
 		expect(scene.landmarks[1].layer).toBe("GM notes");

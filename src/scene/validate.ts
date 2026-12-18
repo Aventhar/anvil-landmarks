@@ -70,7 +70,7 @@ const SCENE_KEYS = new Set([
 const WINDOW_KEYS = new Set(["format", "show", "focus", "zoom", "view", "study", "tour", "compare", "view-size", "align"]);
 const TOUR_KEYS = new Set(["name", "zoom", "stops"]);
 const STOP_KEYS = new Set(["stop", "text", "zoom"]);
-const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id", "zoom", "color", "status", "number"]);
+const LANDMARK_KEYS = new Set(["at", "area", "path", "label", "aliases", "link", "icon", "layer", "id", "zoom", "color", "status", "number", "terrain", "width"]);
 const LAYER_KEYS = new Set([
 	"name",
 	"image",
@@ -444,7 +444,11 @@ function readLandmarks(value: unknown, check: Checker): BlockLandmark[] {
 			color: colorOf(item.color, `${where}, color`, check),
 			status: check.optional(item, "status", readStatus, `${where}, status`),
 			number: text(item.number),
+			terrain: key === "at" ? "" : text(item.terrain),
+			width: key === "path" ? check.number(item, "width", `${where}, width`) : null,
 		});
+		if (key === "at" && text(item.terrain)) check.warn(`${where}, terrain`, "is for areas and paths: a point has no ground to cover. It's ignored.");
+		if (key !== "path" && item.width !== undefined && item.width !== null) check.warn(`${where}, width`, "is a road's width, for paths only. It's ignored.");
 	});
 	return landmarks;
 }

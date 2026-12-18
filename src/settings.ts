@@ -10,6 +10,7 @@ import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { DECIMALS, Decimals } from "./measure/measure";
 import { BUILT_IN_UNITS, OLD_BUILT_IN_NAMES, UnitDef, UnitTweaks, builtInTimes } from "./measure/units";
 import { TravelModeDef, defaultTravelModes } from "./measure/travel";
+import { Cost, TerrainDef, defaultTerrains, readSavedCost } from "./measure/terrain";
 import { GridPreset, readGridPreset } from "./grid-presets";
 import { Look, blankLook, readSavedLook } from "./look";
 
@@ -62,6 +63,8 @@ export interface LandmarksData {
 	timeUnits: UnitDef[];
 	/** Ways of traveling, for travel times. */
 	travel: TravelModeDef[];
+	/** Terrains, and what they cost each way of traveling. */
+	terrains: TerrainDef[];
 	/** The user's own grid presets, offered after the built-in ones. */
 	gridPresets: GridPreset[];
 	/** How landmarks look in every scene, unless a scene's own look says otherwise. */
@@ -73,7 +76,7 @@ export interface LandmarksData {
 }
 
 export function defaultData(): LandmarksData {
-	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), gridPresets: [], look: blankLook(), builtInUnits: {}, recentColors: [] };
+	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), terrains: defaultTerrains(), gridPresets: [], look: blankLook(), builtInUnits: {}, recentColors: [] };
 }
 
 /** Saved settings as this version reads them: anything missing or unknown gets its default. */
@@ -92,6 +95,7 @@ export function migrateData(saved: unknown): LandmarksData {
 	if (Array.isArray(record.units)) data.units = record.units.map(readUnitDef).filter((u): u is UnitDef => u !== null);
 	if (Array.isArray(record.timeUnits)) data.timeUnits = record.timeUnits.map(readUnitDef).filter((u): u is UnitDef => u !== null);
 	if (Array.isArray(record.travel)) data.travel = record.travel.map(readTravelMode).filter((m): m is TravelModeDef => m !== null);
+	if (Array.isArray(record.terrains)) data.terrains = record.terrains.map(readTerrain).filter((t): t is TerrainDef => t !== null);
 	data.look = readSavedLook(record.look);
 	data.builtInUnits = readUnitTweaks(record.builtInUnits);
 	if (Array.isArray(record.gridPresets)) data.gridPresets = record.gridPresets.map(readGridPreset).filter((p): p is GridPreset => p !== null);
@@ -128,6 +132,23 @@ export function readTravelMode(saved: unknown): TravelModeDef | null {
 		speed: text(record.speed),
 		hoursPerDay: typeof hours === "number" && hours > 0 && hours <= 24 ? hours : null,
 	};
+}
+
+/** A saved terrain, or null for one without a name or a cost. Modes' costs that can't be read are dropped. */
+export function readTerrain(saved: unknown): TerrainDef | null {
+	if (typeof saved !== "object" || saved === null) return null;
+	const record = saved as Record<string, unknown>;
+	const name = text(record.name);
+	const cost = readSavedCost(record.cost);
+	if (!name || cost === null) return null;
+	const modes: Record<string, Cost> = {};
+	if (typeof record.modes === "object" && record.modes !== null && !Array.isArray(record.modes)) {
+		for (const [mode, value] of Object.entries(record.modes as Record<string, unknown>)) {
+			const own = readSavedCost(value);
+			if (mode.trim() && own !== null) modes[mode.trim()] = own;
+		}
+	}
+	return { name, cost, color: text(record.color), modes };
 }
 
 /** Saved changes to built-in units: only for units that are built in, and only what changes something. */

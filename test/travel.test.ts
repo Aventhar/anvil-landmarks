@@ -59,7 +59,7 @@ describe("durations", () => {
 });
 
 describe("travel times on a scene", () => {
-	const settings = { units: lengths, timeUnits: [watch], modes: defaultTravelModes() };
+	const settings = { units: lengths, timeUnits: [watch], modes: defaultTravelModes(), terrains: [] };
 	const scene = { scale: { pixels: 100, amount: 5, unit: "mi" }, units: "mi", travel: ["On foot", "Horse: 15 mi per day", "Balloon"] };
 
 	it("gives each mode's time, a scene's own speed first", () => {

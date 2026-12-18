@@ -216,9 +216,34 @@ How long a path takes, for each way of traveling the user defines.
   list the time for each of the scene's modes: "On foot: 2 days 3 h · Horse: 1 day".
 - Times are written in the largest sensible units ("2 days 3 h", not "51 h"), and
   respect custom time units when a mode's speed uses them.
-- **Later: terrain.** Areas could carry a cost, such as `Forest ×2` or `Road ×0.5`, and
-  a path's time would add up the parts crossing each. It's a natural extension of area
-  landmarks, but not for the first version.
+- **Terrain costs.** See below.
+
+### Terrain costs
+
+Parts of a scene slow travel down or speed it up, and a route's time counts each
+stretch at its own pace.
+
+- **Terrains are defined in settings**, beside travel modes: a name, a cost and a
+  color. A cost is a **multiplier** on open ground's time (Forest ×2, Road ×0.5), as
+  game rules say it, or **impassable**. A travel mode can have its own cost for a
+  terrain (a horse in forest ×3, a riverboat on water ×1 where water is impassable
+  to the rest). They share, export and import with units and modes, and scene
+  exports carry the terrains their landmarks name.
+- **Areas name a terrain** (`terrain: Swamp`), in the block, as a note's
+  `landmark-terrain`, or in the editor's Terrain menu. Where areas overlap, the
+  **smallest wins**, so a clearing in a forest is a clearing.
+- **Roads are paths with a terrain**, counted by **width** (`width: 30`, picture
+  pixels, 24 when unset): the ground within half the width of the line, rounded at
+  the ends and bends. A road wins over the areas it runs through, so a road through
+  a forest is road, and a bridge over impassable water can be crossed.
+- **Impassable blocks.** A route that crosses impassable terrain for a mode says so:
+  "Horse can't cross Swamp", in place of its time. Ground no terrain covers, and a
+  terrain a scene names that settings don't have, count as ×1.
+- **Where it shows**: measuring a line or a path adds a "Through" row ("Forest 3 mi ·
+  open ground 1 mi") and the times count the costs; a path landmark's popup and the
+  editor do the same for the path. On a grid with a rule, the cells counted are
+  weighted by the same mix of terrain.
+- An area or road without a color of its own takes its terrain's color.
 
 ### Units and travel modes live in settings
 
@@ -893,7 +918,12 @@ export. An exported file can be shared on its own: everything the scene needs is
     layers are left out. "Export scene to Canvas" and the scene tab's ⋯ menu open
     it; the canvas can open when it's written.*
 19. Later: fog, terrain costs for travel, tiling for huge pictures, import from
-    Canvas. *Fog built: `src/fog/fog.ts` (the model, tested on its own: cleared
+    Canvas. *Terrain costs built: `src/measure/terrain.ts` (tested on its own: costs,
+    regions from area and path landmarks, a route split exactly where it crosses an
+    area's edge or a road's sides and ends, the smallest area or any road winning,
+    and a mode's cost or what blocks it), `src/terrain-modal.ts` (Settings), the
+    editor's Terrain and Road width fields, and travel times taking the split. The
+    Ashen Reach has a forest, a swamp and a road. Fog built: `src/fog/fog.ts` (the model, tested on its own: cleared
     areas by name, strokes, what's under fog, the strokes file), `fog-draw.ts` (a
     sheet of its color with a mask: white everywhere, the cleared areas and clear
     strokes black, cover strokes white again, in order), `fog-panel.ts` and

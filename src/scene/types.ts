@@ -126,6 +126,10 @@ export interface BlockLandmark {
 	status: ReviewStatus | null;
 	/** What it's numbered in a review, shown on its pin: "3", "A2"; "" for none. */
 	number: string;
+	/** An area's or a path's terrain, as settings name it: "Forest"; "" for none. See src/measure/terrain.ts. */
+	terrain: string;
+	/** A road's width, in picture pixels, for a path with a terrain; null for the usual. */
+	width: number | null;
 }
 
 export type ReviewStatus = "open" | "resolved";

@@ -448,11 +448,11 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			vectorsFolder: () => normalizePath(anvilSubfolderOf(this.data.folder, "vectors")),
 			rasterFolder: () => normalizePath(anvilSubfolderOf(this.data.folder, "raster")),
 			definitions: () => {
-				const { units, timeUnits, travel, gridPresets } = this.data;
-				return { units, timeUnits, travel, grids: gridPresets };
+				const { units, timeUnits, travel, terrains, gridPresets } = this.data;
+				return { units, timeUnits, travel, terrains, grids: gridPresets };
 			},
 			applyDefinitions: async (definitions) => {
-				Object.assign(this.data, { units: definitions.units, timeUnits: definitions.timeUnits, travel: definitions.travel });
+				Object.assign(this.data, { units: definitions.units, timeUnits: definitions.timeUnits, travel: definitions.travel, terrains: definitions.terrains });
 				await this.save();
 			},
 		};

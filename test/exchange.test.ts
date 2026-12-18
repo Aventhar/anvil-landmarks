@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { Choice, Definitions, applyImport, exportText, planImport, readExchange } from "../src/measure/exchange";
-import { readTravelMode, readUnitDef } from "../src/settings";
+import { readTerrain, readTravelMode, readUnitDef } from "../src/settings";
 import { readGridPreset } from "../src/grid-presets";
 
-const readers = { unit: readUnitDef, mode: readTravelMode, grid: readGridPreset };
+const readers = { unit: readUnitDef, mode: readTravelMode, terrain: readTerrain, grid: readGridPreset };
 
 const mine: Definitions = {
 	units: [{ name: "league", plural: "", symbol: "", equals: { amount: 3, unit: "mi" } }],
@@ -12,6 +12,7 @@ const mine: Definitions = {
 		{ name: "On foot", icon: "🚶", speed: "3 mph", hoursPerDay: 8 },
 		{ name: "Horse", icon: "🐎", speed: "30 mi per day", hoursPerDay: 8 },
 	],
+	terrains: [{ name: "Forest", cost: 2, color: "", modes: { Horse: 3 } }],
 	grids: [{ name: "Wilderness", grid: "hex 6 mi flat", color: "", weight: 1, opacity: 0.4, major: null, labels: true, rule: "straight" }],
 };
 
@@ -25,7 +26,8 @@ describe("exporting and importing units and modes", () => {
 	it("writes the sections chosen, and reads them back", () => {
 		const text = exportText(mine, ["units", "travel"]);
 		expect(JSON.parse(text)).not.toHaveProperty("timeUnits");
-		expect(read(text)).toEqual({ ...mine, timeUnits: [], grids: [] });
+		expect(read(text)).toEqual({ ...mine, timeUnits: [], terrains: [], grids: [] });
+		expect(read(exportText(mine, ["terrains"])).terrains).toEqual(mine.terrains);
 		expect(read(exportText(mine, ["grids"])).grids).toEqual(mine.grids);
 	});
 
@@ -42,6 +44,7 @@ describe("exporting and importing units and modes", () => {
 				{ name: "Horse", icon: "🐎", speed: "40 mi per day", hoursPerDay: 8 },
 				{ name: "Cart", icon: "", speed: "2 mph", hoursPerDay: 8 },
 			],
+			terrains: [],
 			grids: [],
 		};
 		const plan = planImport(mine, theirs);

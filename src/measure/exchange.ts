@@ -1,11 +1,12 @@
 /**
- * Sharing units, travel modes and grid presets: a `<name>.units.json` file holds some or all of
+ * Sharing units, travel modes, terrains and grid presets: a `<name>.units.json` file holds some or all of
  * them, and importing one adds what it holds. As across the suite, importing never
  * silently replaces anything: what's the same is skipped, and what has the same name
  * but a different definition is listed for the user to choose. See DESIGN.md, "Units
  * and travel modes live in settings". Plain code, no Obsidian, so it's tested on its own.
  */
 
+import { TerrainDef } from "./terrain";
 import { TravelModeDef } from "./travel";
 import { UnitDef } from "./units";
 import { GridPreset } from "../grid-presets";
@@ -18,11 +19,12 @@ export interface Definitions {
 	units: UnitDef[];
 	timeUnits: UnitDef[];
 	travel: TravelModeDef[];
+	terrains: TerrainDef[];
 	grids: GridPreset[];
 }
 
 /** One thing a file can hold. */
-export type Definition = UnitDef | TravelModeDef | GridPreset;
+export type Definition = UnitDef | TravelModeDef | TerrainDef | GridPreset;
 
 export type Section = keyof Definitions;
 
@@ -30,6 +32,7 @@ export const SECTIONS: Array<{ key: Section; one: string; many: string }> = [
 	{ key: "units", one: "unit", many: "units" },
 	{ key: "timeUnits", one: "unit of time", many: "units of time" },
 	{ key: "travel", one: "travel mode", many: "travel modes" },
+	{ key: "terrains", one: "terrain", many: "terrains" },
 	{ key: "grids", one: "grid preset", many: "grid presets" },
 ];
 
@@ -37,6 +40,7 @@ export const SECTIONS: Array<{ key: Section; one: string; many: string }> = [
 export interface Readers {
 	unit: (saved: unknown) => UnitDef | null;
 	mode: (saved: unknown) => TravelModeDef | null;
+	terrain: (saved: unknown) => TerrainDef | null;
 	grid: (saved: unknown) => GridPreset | null;
 }
 
@@ -59,7 +63,7 @@ export function readExchange(text: string, readers: Readers): { definitions: Def
 		return { problem: "isn't JSON, so it can't be read." };
 	}
 	const record = typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : null;
-	if (!record || record.kind !== EXCHANGE_KIND) return { problem: "isn't a file of Anvil-Landmarks units, travel modes and grid presets." };
+	if (!record || record.kind !== EXCHANGE_KIND) return { problem: "isn't a file of Anvil-Landmarks units, travel modes, terrains and grid presets." };
 	const list = <T>(value: unknown, read: (saved: unknown) => T | null): T[] =>
 		Array.isArray(value) ? value.map(read).filter((v): v is T => v !== null) : [];
 	return {
@@ -67,6 +71,7 @@ export function readExchange(text: string, readers: Readers): { definitions: Def
 			units: list(record.units, readers.unit),
 			timeUnits: list(record.timeUnits, readers.unit),
 			travel: list(record.travel, readers.mode),
+			terrains: list(record.terrains, readers.terrain),
 			grids: list(record.grids, readers.grid),
 		},
 	};
@@ -112,7 +117,7 @@ export function applyImport(
 	plan: Incoming[],
 	choices: Map<Incoming, Choice>
 ): { definitions: Definitions; added: number; replaced: number; skipped: number } {
-	const result: Definitions = { units: [...mine.units], timeUnits: [...mine.timeUnits], travel: [...mine.travel], grids: [...mine.grids] };
+	const result: Definitions = { units: [...mine.units], timeUnits: [...mine.timeUnits], travel: [...mine.travel], terrains: [...mine.terrains], grids: [...mine.grids] };
 	let added = 0;
 	let replaced = 0;
 	let skipped = 0;

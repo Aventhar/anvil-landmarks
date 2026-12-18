@@ -15,8 +15,9 @@ import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
 import { BlockLandmark, Corner, Layer, LandmarkIcon, LandmarkShape, Overlay, Point, Problem, Scene, VIEWER_ALIGNS, ViewerAlign } from "../scene/types";
 import { measuring } from "../measure/current";
-import { figures, figuresText, sceneRuler } from "../measure/measure";
+import { figures, figuresText, lengthText, sceneRuler } from "../measure/measure";
 import { readSpeed, readTravelItem, timeUnitsFor, travelText, travelTimes } from "../measure/travel";
+import { DEFAULT_ROAD_WIDTH, costText, findTerrain, hasTerrain, routeTerrain, terrainRegions, terrainText } from "../measure/terrain";
 import { pathLength } from "../view/shapes";
 import { askLength, scaleFrom } from "./calibrate";
 import { gridText, iconText, scaleText, zoomLevelText } from "../scene/write";
@@ -2350,14 +2351,18 @@ export class SceneEditor extends Component {
 		const { shape } = landmark;
 		const { units, decimals } = measuring();
 		const measured = shape.kind === "point" ? [] : figures(shape.kind, shape.points, sceneRuler(draft, units), decimals);
-		const travel = shape.kind === "path" ? travelText(travelTimes(pathLength(shape.points), draft, measuring())) : "";
+		const notes = (this.state as EditorState).notes.map((n) => n.landmark);
+		const terrain = shape.kind === "path" ? routeTerrain(shape.points, terrainRegions([...draft.landmarks, ...notes])) : [];
+		const through = hasTerrain(terrain) ? ` Through ${terrainText(terrain, measuring().terrains, sceneRuler(draft, units), decimals)}.` : "";
+		const travel = shape.kind === "path" ? travelText(travelTimes(pathLength(shape.points), draft, measuring(), terrain)) : "";
 		new Setting(el)
 			.setName("Place")
 			.setDesc(
 				shape.kind === "point"
 					? `A point at ${Math.round(shape.at.x)}, ${Math.round(shape.at.y)}.`
-					: `${shape.kind === "area" ? "An area" : "A path"} through ${shape.points.length} points. ${figuresText(shape.kind === "path" ? measured.slice(0, 1) : measured)}.${travel ? ` ${travel}.` : ""}`
+					: `${shape.kind === "area" ? "An area" : "A path"} through ${shape.points.length} points. ${figuresText(shape.kind === "path" ? measured.slice(0, 1) : measured)}.${through}${travel ? ` ${travel}.` : ""}`
 			);
+		if (shape.kind !== "point") this.terrainFields(el, landmark);
 		zoomField(el, "landmark", landmark.zoom, (range) => {
 			landmark.zoom = range;
 			this.changed(true, false);
@@ -2393,6 +2398,49 @@ export class SceneEditor extends Component {
 						this.renderSelected();
 					})
 			);
+	}
+
+	/** An area's or a path's terrain, and a road's width. */
+	private terrainFields(el: HTMLElement, landmark: BlockLandmark): void {
+		const { terrains } = measuring();
+		const path = landmark.shape.kind === "path";
+		const known = findTerrain(terrains, landmark.terrain);
+		new Setting(el)
+			.setName("Terrain")
+			.setDesc(
+				path
+					? "A path with a terrain is a road: travel along it goes at the terrain's cost. Terrains are set in Settings."
+					: "Travel through it goes at the terrain's cost. Where areas overlap, the smallest counts. Terrains are set in Settings."
+			)
+			.addDropdown((d) => {
+				d.addOption("", "None");
+				for (const t of terrains) d.addOption(t.name, `${t.name} (${costText(t.cost)})`);
+				if (landmark.terrain && !known) d.addOption(landmark.terrain, `${landmark.terrain} (not in Settings)`);
+				d.setValue(known?.name ?? landmark.terrain).onChange((value) => {
+					landmark.terrain = value;
+					if (!value) landmark.width = null;
+					this.changed(false, false);
+					this.renderSelected();
+				});
+			});
+		if (!path || !landmark.terrain) return;
+		const { units, decimals } = measuring();
+		const ruler = sceneRuler((this.state as EditorState).draft, units);
+		const widthDesc = (w: number): string =>
+			`How wide the road is, in picture pixels${ruler.scaled ? `: ${lengthText(w, ruler, decimals)} across` : ""}. Routes within it travel on the road. Empty for ${DEFAULT_ROAD_WIDTH} px.`;
+		const width = new Setting(el).setName("Road width").setDesc(widthDesc(landmark.width ?? DEFAULT_ROAD_WIDTH));
+		width.addText((t) => {
+			t.inputEl.type = "number";
+			t.inputEl.min = "1";
+			t.setPlaceholder(String(DEFAULT_ROAD_WIDTH))
+				.setValue(landmark.width ? String(landmark.width) : "")
+				.onChange((value) => {
+					const n = Number(value);
+					landmark.width = value.trim() && n > 0 ? n : null;
+					width.setDesc(widthDesc(landmark.width ?? DEFAULT_ROAD_WIDTH));
+					this.changed(false, false);
+				});
+		});
 	}
 
 	/** The picture's real size, read from the file. Null when it can't be found or read. */

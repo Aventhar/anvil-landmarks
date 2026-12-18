@@ -33,6 +33,12 @@ function statusOf(value: unknown): ReviewStatus | null {
 	return "value" in read ? read.value : null;
 }
 
+/** A road's width, or null when it has none or it isn't a number above 0. */
+function widthOf(value: unknown): number | null {
+	const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+	return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 /** The property names. Fixed, not settings, so every vault's notes work the same way. */
 export const NOTE_PROPERTIES = {
 	on: "landmark-on",
@@ -46,6 +52,8 @@ export const NOTE_PROPERTIES = {
 	color: "landmark-color",
 	status: "landmark-status",
 	number: "landmark-number",
+	terrain: "landmark-terrain",
+	width: "landmark-width",
 } as const;
 
 /** Every landmark- property: what taking a note off its scene removes. */
@@ -112,6 +120,8 @@ export function readNoteLandmark(frontmatter: Record<string, unknown>, note: { p
 			color: colorProperty(frontmatter[P.color]),
 			status: statusOf(frontmatter[P.status]),
 			number: text(frontmatter[P.number]),
+			terrain: shape.kind === "point" ? "" : text(frontmatter[P.terrain]),
+			width: shape.kind === "path" ? widthOf(frontmatter[P.width]) : null,
 			note: note.path,
 		},
 	};
@@ -141,6 +151,8 @@ export function noteProperties(landmark: BlockLandmark, onScene: string, basenam
 		[P.color]: landmark.color ? currentColor(landmark.color) : undefined,
 		[P.status]: landmark.status ?? undefined,
 		[P.number]: landmark.number || undefined,
+		[P.terrain]: shape.kind !== "point" && landmark.terrain ? landmark.terrain : undefined,
+		[P.width]: shape.kind === "path" && landmark.width ? landmark.width : undefined,
 	};
 }
 

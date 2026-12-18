@@ -128,6 +128,8 @@ function landmarkLines(landmark: BlockLandmark): string[] {
 	if (landmark.color) lines.push(`    color: ${yamlString(currentColor(landmark.color))}`);
 	if (landmark.status) lines.push(`    status: ${landmark.status}`);
 	if (landmark.number) lines.push(`    number: ${yamlString(landmark.number)}`);
+	if (landmark.terrain && shape.kind !== "point") lines.push(`    terrain: ${yamlString(landmark.terrain)}`);
+	if (landmark.width && shape.kind === "path") lines.push(`    width: ${num(landmark.width)}`);
 	return lines;
 }
 

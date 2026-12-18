@@ -67,7 +67,7 @@ describe("editing points", () => {
 	it("adds a point on a layer that exists", () => {
 		const s = scene();
 		expect(addPoint(s, { x: 5, y: 6 }, "Fixed")).toBe(5);
-		expect(s.landmarks[5]).toEqual({ shape: { kind: "point", at: { x: 5, y: 6 } }, label: "", aliases: [], link: "", icon: null, layer: "Fixed", id: "", zoom: null, color: "", status: null, number: "" });
+		expect(s.landmarks[5]).toEqual({ shape: { kind: "point", at: { x: 5, y: 6 } }, label: "", aliases: [], link: "", icon: null, layer: "Fixed", id: "", zoom: null, color: "", status: null, number: "", terrain: "", width: null });
 		addPoint(s, { x: 1, y: 1 }, "Nowhere");
 		expect(s.landmarks[6].layer).toBe("");
 	});

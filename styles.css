@@ -1488,6 +1488,16 @@ button.anvil-color-swatch:focus-visible {
 	font-weight: normal;
 }
 
+.anvil-landmarks .lm-measure-row.is-blocked .lm-measure-value {
+	color: var(--text-error);
+	font-weight: normal;
+}
+
+.anvil-landmarks .lm-measure-terrain .lm-measure-value {
+	font-weight: normal;
+	white-space: normal;
+}
+
 .anvil-landmarks .lm-measure-note {
 	color: var(--text-muted);
 }
@@ -2308,4 +2318,15 @@ button.lm-recent-color:focus-visible {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 	font-weight: var(--font-semibold);
+}
+
+/* A terrain's color, beside its name in settings. */
+.lm-terrain-dot {
+	display: inline-block;
+	width: 0.7em;
+	height: 0.7em;
+	margin-inline-end: 0.4em;
+	border-radius: 50%;
+	background: var(--lm-terrain-color);
+	vertical-align: baseline;
 }

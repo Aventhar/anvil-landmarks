@@ -7,6 +7,11 @@ marsh and the old coast road are its landmarks, each a click away from its own n
 
 - **Scale**: the map's bar says 10 miles is 200 pixels, so the scene's scale is
   100 px = 5 mi. Measure a ride along the road and the travel modes say how long it takes.
+- **Terrain**: the Thornwood is forest, Cinder Marsh is swamp and the Old Coast Road is
+  a road 30 px wide, each named with `terrain:`. A measured route counts each stretch at
+  its terrain's cost: twice as long through the forest (three times on a horse), half
+  along the road. A horse can't cross the marsh at all, and the measure says so.
+  Terrains and their costs are in Settings, under Travel.
 - **GM notes** is a layer over the map, hidden from players: the bog-wight patrols, the
   smugglers' cave and their route out to Lantern Rock. Its two landmarks belong to that
   layer and hide with it. The **Player** and **GM** views switch between the two.
@@ -17,8 +22,9 @@ marsh and the old coast road are its landmarks, each a click away from its own n
   name it.
 - **Overlays**: a compass rose (a picture of its own) and the built-in scale bar stay
   in their corners as you zoom and pan; the scale bar picks a round length for the zoom.
-- **Look**: rust red for the pins' rings, the areas and the road, and dark labels on
-  parchment, set for this scene alone in `look:`.
+- **Look**: rust red for the pins' rings, and dark labels on parchment, set for this
+  scene alone in `look:`. The forest, the marsh and the road take their terrains'
+  colors.
 - **Fog**: what the players haven't seen yet. The party came ashore at Port Halloway
   and walked the coast road to Ashbury, through the edge of the Thornwood, so that's
   what's clear; the places under the fog hide with it. The **Player** view shows the
@@ -68,10 +74,14 @@ landmarks:
     icon: lucide:flame
   - area: 230,620 330,520 480,500 640,540 720,650 680,800 540,880 360,860 250,770
     label: The Thornwood
+    terrain: Forest
   - area: 1010,470 1210,455 1270,560 1190,660 1040,650 980,560
     label: Cinder Marsh
+    terrain: Swamp
   - path: 420,980 520,1030 600,1035 680,1015 860,975 990,930
     label: Old Coast Road
+    terrain: Road
+    width: 30
   - at: 1140, 800
     label: Smugglers' cave
     icon: lucide:skull

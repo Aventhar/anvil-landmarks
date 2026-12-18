@@ -22,7 +22,8 @@ import { App, Component, Keymap, MarkdownRenderer, Menu, TAbstractFile, TFile, s
 import { BlockLandmark, Calibration, Corner, FogContent, Layer, LandmarkShape, Point, ReviewStatus, Scene, Size } from "../scene/types";
 import { measuring, onMeasuringChange } from "../measure/current";
 import { MeasureKind, figures, figuresText, formatNumber, lengthText, sceneRuler } from "../measure/measure";
-import { TravelTime, travelText, travelTimes } from "../measure/travel";
+import { TravelTime, blockedText, travelText, travelTimes } from "../measure/travel";
+import { TerrainPart, findTerrain, hasTerrain, routeTerrain, terrainRegions, terrainText } from "../measure/terrain";
 import { inZoomRange, readIcon } from "../scene/values";
 import { MouseButtons, ToolbarPlace } from "../settings";
 import { Look, blankLook, lookCss, mergeLooks } from "../look";
@@ -1491,6 +1492,7 @@ export class SceneViewer extends Component {
 	private measuringChanged(): void {
 		this.drawTracing();
 		this.drawLayers();
+		this.drawMarks();
 		this.drawOverlays(true);
 		const popup = this.popupRef;
 		if (popup && !this.options.editing) {
@@ -1518,7 +1520,9 @@ export class SceneViewer extends Component {
 		};
 		for (const { ref, landmark } of [...shown].sort((a, b) => size(b.landmark.shape) - size(a.landmark.shape))) {
 			const group = drawShape(this.shapesEl, landmark.shape, refKey(ref));
-			if (group && landmark.color) group.setCssProps({ "--lm-mark-color": landmark.color });
+			// An area or road without a color of its own takes its terrain's.
+			const color = landmark.color || (landmark.terrain ? (findTerrain(measuring().terrains, landmark.terrain)?.color ?? "") : "");
+			if (group && color) group.setCssProps({ "--lm-mark-color": color });
 			group?.classList.toggle("is-note", ref.kind === "note");
 			group?.classList.toggle("is-review-resolved", landmark.status === "resolved");
 			group?.classList.toggle("is-selected", editing !== undefined && sameRef(ref, selected));
@@ -1618,6 +1622,12 @@ export class SceneViewer extends Component {
 		return this.options.notes ?? [];
 	}
 
+	/** How far a route goes through each terrain on this scene, block and note landmarks alike. */
+	private terrainOf(points: Point[]): TerrainPart[] {
+		const notes = this.notes().filter((n): n is NonNullable<typeof n> => n !== null);
+		return routeTerrain(points, terrainRegions([...this.options.scene.landmarks, ...notes]));
+	}
+
 	private landmark(ref: LandmarkRef): ReturnType<typeof landmarkAt> {
 		return landmarkAt(this.options.scene, this.notes(), ref);
 	}
@@ -1680,7 +1690,11 @@ export class SceneViewer extends Component {
 		if (shape.kind !== "point") {
 			const list = figures(shape.kind, shape.points, this.ruler(), measuring().decimals);
 			popup.createDiv({ cls: "lm-popup-figures", text: figuresText(shape.kind === "path" ? list.slice(0, 1) : list) });
-			const travel = shape.kind === "path" ? travelText(travelTimes(pathLength(shape.points), this.options.scene, measuring())) : "";
+			const terrain = shape.kind === "path" ? this.terrainOf(shape.points) : [];
+			if (hasTerrain(terrain)) {
+				popup.createDiv({ cls: "lm-popup-figures lm-popup-terrain", text: terrainText(terrain, measuring().terrains, this.ruler(), measuring().decimals) });
+			}
+			const travel = shape.kind === "path" ? travelText(travelTimes(pathLength(shape.points), this.options.scene, measuring(), terrain)) : "";
 			if (travel) popup.createDiv({ cls: "lm-popup-figures lm-popup-travel", text: travel });
 		}
 		const note = ref.kind === "note" ? this.options.app.vault.getFileByPath(landmark.link) : null;
@@ -2130,6 +2144,9 @@ export class SceneViewer extends Component {
 			label.appendText(mode.name);
 			if ("time" in mode) {
 				row.createSpan({ cls: "lm-measure-value", text: mode.time });
+			} else if ("blocked" in mode) {
+				row.addClass("is-blocked");
+				row.createSpan({ cls: "lm-measure-value", text: blockedText(mode.blocked) });
 			} else {
 				row.addClass("is-problem");
 				row.createSpan({ cls: "lm-measure-value", text: "—" });
@@ -2167,7 +2184,15 @@ export class SceneViewer extends Component {
 			row.createSpan({ cls: "lm-measure-value", text: `${cellsText(cells, onGrid.cell)} · ${lengthText(cells * onGrid.pixels, ruler, measuring().decimals)}` });
 		}
 		const length = cells !== null && onGrid ? cells * onGrid.pixels : pathLength(measured.points);
-		const travel = measured.kind === "ruler" || measured.kind === "path" ? travelTimes(length, this.options.scene, measuring()) : [];
+		const line = measured.kind === "ruler" || measured.kind === "path";
+		const terrain = line ? this.terrainOf(measured.points) : [];
+		const through = hasTerrain(terrain) ? terrainText(terrain, measuring().terrains, ruler, measuring().decimals) : "";
+		if (through) {
+			const row = rows.createDiv({ cls: "lm-measure-row lm-measure-terrain" });
+			row.createSpan({ cls: "lm-measure-label", text: "Through" });
+			row.createSpan({ cls: "lm-measure-value", text: through });
+		}
+		const travel = line ? travelTimes(length, this.options.scene, measuring(), terrain) : [];
 		if (travel.length) this.drawTravel(panel, travel);
 		if (ruler.note) panel.createDiv({ cls: "lm-measure-note", text: ruler.note });
 		const actions = panel.createDiv({ cls: "lm-measure-actions" });
@@ -2190,8 +2215,8 @@ export class SceneViewer extends Component {
 			el.addEventListener("click", action);
 		};
 		button("copy", "Copy the figures", () => {
-			const times = travelText(travel);
-			void navigator.clipboard.writeText(times ? `${figuresText(list)} · ${times}` : figuresText(list));
+			const parts = [figuresText(list), through ? `Through ${through}` : "", travelText(travel)].filter(Boolean);
+			void navigator.clipboard.writeText(parts.join(" · "));
 		});
 		button("x", "Clear", () => {
 			this.measured = null;

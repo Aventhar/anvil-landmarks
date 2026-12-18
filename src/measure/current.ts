@@ -5,10 +5,11 @@
  */
 
 import { Decimals, Measuring } from "./measure";
+import { TerrainDef } from "./terrain";
 import { TravelModeDef, TravelSettings } from "./travel";
 import { UnitDef, UnitTweaks, Units, setUnitTweaks } from "./units";
 
-let current: Measuring & TravelSettings = { units: new Units(), decimals: "auto", timeUnits: [], modes: [] };
+let current: Measuring & TravelSettings = { units: new Units(), decimals: "auto", timeUnits: [], modes: [], terrains: [] };
 const listeners = new Set<() => void>();
 
 export function measuring(): Measuring & TravelSettings {
@@ -21,13 +22,14 @@ export interface MeasuringSettings {
 	decimals: Decimals;
 	timeUnits: UnitDef[];
 	travel: TravelModeDef[];
+	terrains: TerrainDef[];
 	builtInUnits: UnitTweaks;
 }
 
-/** Sets the units, decimals and travel modes from settings, and tells the scenes showing. */
+/** Sets the units, decimals, travel modes and terrains from settings, and tells the scenes showing. */
 export function setMeasuring(settings: MeasuringSettings): void {
 	setUnitTweaks(settings.builtInUnits);
-	current = { units: new Units(settings.units), decimals: settings.decimals, timeUnits: settings.timeUnits, modes: settings.travel };
+	current = { units: new Units(settings.units), decimals: settings.decimals, timeUnits: settings.timeUnits, modes: settings.travel, terrains: settings.terrains };
 	for (const listener of listeners) listener();
 }
 

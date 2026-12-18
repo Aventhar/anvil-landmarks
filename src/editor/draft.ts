@@ -200,6 +200,8 @@ export function addShape(scene: Scene, shape: LandmarkShape, layer = ""): number
 		color: "",
 		status: null,
 		number: "",
+		terrain: "",
+		width: null,
 	});
 	return scene.landmarks.length - 1;
 }
