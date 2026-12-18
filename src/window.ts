@@ -13,7 +13,8 @@ import { SceneTarget } from "./editor/save";
 import { drawProblems } from "./problems-view";
 import { findSceneFences } from "./scene/fences";
 import { readSceneBlock } from "./scene/read";
-import { Problem, Scene, ViewerAlign, ViewSize } from "./scene/types";
+import { BlockLandmark, Problem, ReviewStatus, Scene, ViewerAlign, ViewSize } from "./scene/types";
+import { LandmarkRef } from "./view/landmarks";
 import { NoteLandmarkIndex } from "./view/note-index";
 import { SceneViewer } from "./view/viewer";
 import { contractPlace, findFocus, linkPath, windowScene } from "./window-plan";
@@ -27,6 +28,8 @@ export interface WindowHost {
 	editScene: ((target: SceneTarget) => void) | null;
 	/** Opens the scene sidebar on a scene. */
 	showSidebar(target: SceneTarget): void;
+	/** Resolves and reopens landmarks from their popup. */
+	setStatus?: (target: SceneTarget, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus) => void;
 }
 
 /** The first scene in a note, and which scene block it is. */
@@ -113,6 +116,7 @@ export function drawWindow(
 				openInTab: () => void host.openInTab(file, found.index),
 				edit: host.editScene ? () => host.editScene?.(target) : undefined,
 				sidebar: () => host.showSidebar(target),
+				setStatus: host.setStatus ? (ref, landmark, status) => host.setStatus?.(target, ref, landmark, status) : undefined,
 			})
 		);
 		if (problems.length) {

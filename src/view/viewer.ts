@@ -19,7 +19,7 @@ import { BoxKind, DrawShape, DrawStyle, Drawing, draggedBox, isBoxKind, outline,
 import { fittedSize, setSize } from "./fit-size";
 import { cellsText, gridCount, ruleGrid } from "../measure/grid-rules";
 import { App, Component, Keymap, MarkdownRenderer, Menu, TAbstractFile, TFile, setIcon } from "obsidian";
-import { Calibration, Corner, LandmarkShape, Point, Scene, Size } from "../scene/types";
+import { BlockLandmark, Calibration, Corner, LandmarkShape, Point, ReviewStatus, Scene, Size } from "../scene/types";
 import { measuring, onMeasuringChange } from "../measure/current";
 import { MeasureKind, figures, figuresText, formatNumber, lengthText, sceneRuler } from "../measure/measure";
 import { TravelTime, travelText, travelTimes } from "../measure/travel";
@@ -59,6 +59,7 @@ import { drawLayers } from "./layers";
 import { DEFAULT_OVERLAY_WIDTH, DEFAULT_SCALE_BAR_WIDTH, placeFromBox, scaleBar } from "../overlays";
 import { StudyLook, StudyPanel } from "../study/study-panel";
 import { TourPanel } from "../tour/tour-panel";
+import { STATUS_NAMES, badgeText, toggledStatus } from "../review";
 import { CompareSide, CompareSpec, clampDivider, compareChoices, defaultSides, dividerOnPicture, findSide, sameSide, sideLayers, sideName } from "../compare/compare";
 import { StudyMode } from "../scene/types";
 
@@ -219,6 +220,8 @@ export interface ViewerOptions {
 	edit?: () => void;
 	/** Shown as a toolbar button when given: opens the scene sidebar on this scene. */
 	sidebar?: () => void;
+	/** Resolves and reopens landmarks from their popup; left out, the popup only shows the status. */
+	setStatus?: SetStatus;
 	/**
 	 * Shown as a toolbar button when given: the next click on the picture makes a note
 	 * landmark there (in a Bases view), called with the point on the picture.
@@ -258,6 +261,24 @@ export interface ViewerStart {
 	/** Opens compared, two sides by name; left out, the scene's own `compare:`. */
 	compare?: CompareSpec | null;
 }
+
+/** Scenes hiding their resolved landmarks, by note path and scene: set from the sidebar, for this session. */
+const hidingResolved = new Set<string>();
+const sceneKey = (path: string, index: number): string => `${index}:${path}`;
+
+export function hidesResolved(path: string, index: number): boolean {
+	return hidingResolved.has(sceneKey(path, index));
+}
+
+/** Hides or shows a scene's resolved landmarks, in every viewer showing it. */
+export function setHideResolved(path: string, index: number, hide: boolean): void {
+	if (hide) hidingResolved.add(sceneKey(path, index));
+	else hidingResolved.delete(sceneKey(path, index));
+	for (const viewer of viewersOf(path, index)) viewer.applyReview();
+}
+
+/** Changes a landmark's review status where it's written: its scene block, or its note. */
+export type SetStatus = (ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus) => void;
 
 /** What the layers are drawn from, to tell when they need drawing again. */
 const layersKey = (scene: Scene): string => JSON.stringify([scene.layers, scene.scale]);
@@ -699,6 +720,11 @@ export class SceneViewer extends Component {
 		this.stageEl.setCssProps({ "--lm-compare-x": `${x}px` });
 		this.dividerEl?.setCssProps({ "--lm-compare-at": `${compare.at * 100}%` });
 		this.dividerEl?.querySelector(".lm-compare-handle")?.setAttribute("aria-valuenow", String(Math.round(compare.at * 100)));
+	}
+
+	/** Hides resolved landmarks, or shows them, as the scene sidebar has it for this scene. */
+	applyReview(): void {
+		this.rootEl?.toggleClass("is-hiding-resolved", !this.options.editing && this.sceneIndex !== null && hidesResolved(this.options.sourcePath, this.sceneIndex));
 	}
 
 	/** Opens the tour panel: on a tour by name, or the list of them. */
@@ -1192,6 +1218,7 @@ export class SceneViewer extends Component {
 			const group = drawShape(this.shapesEl, landmark.shape, refKey(ref));
 			if (group && landmark.color) group.setCssProps({ "--lm-mark-color": landmark.color });
 			group?.classList.toggle("is-note", ref.kind === "note");
+			group?.classList.toggle("is-review-resolved", landmark.status === "resolved");
 			group?.classList.toggle("is-selected", editing !== undefined && sameRef(ref, selected));
 		}
 		for (const { ref, landmark } of shown) {
@@ -1206,6 +1233,7 @@ export class SceneViewer extends Component {
 		this.light(this.litKey);
 		this.markFocus();
 		this.markTourStop();
+		this.applyReview();
 		this.applyStudyLooks();
 		this.applyZoomRanges(true);
 		const popup = this.popupRef;
@@ -1329,6 +1357,22 @@ export class SceneViewer extends Component {
 		setIcon(close, "x");
 		close.addEventListener("click", () => this.closePopup(true));
 		if (landmark.aliases.length) popup.createDiv({ cls: "lm-popup-aliases", text: `Also known as ${landmark.aliases.join(", ")}` });
+		const status = landmark.status;
+		if (status) {
+			const row = popup.createDiv({ cls: `lm-popup-status is-${status}` });
+			row.createSpan({ text: `${landmark.number ? `${badgeText(landmark.number)} · ` : ""}${STATUS_NAMES[status].name}` });
+			const setStatus = this.options.setStatus;
+			if (setStatus && !this.options.editing) {
+				const next = toggledStatus(status);
+				const b = row.createEl("button", { cls: "lm-popup-status-button" });
+				setIcon(b.createSpan(), STATUS_NAMES[status].icon);
+				b.createSpan({ text: STATUS_NAMES[status].action });
+				b.addEventListener("click", () => {
+					this.closePopup(true);
+					setStatus(ref, landmark, next);
+				});
+			}
+		}
 		const { shape } = landmark;
 		if (shape.kind !== "point") {
 			const list = figures(shape.kind, shape.points, this.ruler(), measuring().decimals);

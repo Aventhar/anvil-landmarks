@@ -14,15 +14,22 @@
  * other names are the note's own `aliases`.
  */
 
-import { BlockLandmark, LandmarkShape, Point, ZoomRange } from "./types";
+import { BlockLandmark, LandmarkShape, Point, ReviewStatus, ZoomRange } from "./types";
 import { currentColor } from "../palette-colors";
-import { isColor, readIcon, readPoint, readPoints, readZoomRange } from "./values";
+import { isColor, readIcon, readPoint, readPoints, readStatus, readZoomRange } from "./values";
 import { iconText, num, zoomRangeText } from "./write";
 
 /** A note's zoom range, or null when it has none or it can't be read: the note still shows. */
 function zoomOf(value: unknown): ZoomRange | null {
 	if (value === undefined || value === null || value === "") return null;
 	const read = readZoomRange(value);
+	return "value" in read ? read.value : null;
+}
+
+/** A note's review status, or null when it has none or it can't be read: the note still shows. */
+function statusOf(value: unknown): ReviewStatus | null {
+	if (value === undefined || value === null || value === "") return null;
+	const read = readStatus(value);
 	return "value" in read ? read.value : null;
 }
 
@@ -37,6 +44,8 @@ export const NOTE_PROPERTIES = {
 	label: "landmark-label",
 	zoom: "landmark-zoom",
 	color: "landmark-color",
+	status: "landmark-status",
+	number: "landmark-number",
 } as const;
 
 /** Every landmark- property: what taking a note off its scene removes. */
@@ -101,6 +110,8 @@ export function readNoteLandmark(frontmatter: Record<string, unknown>, note: { p
 			id: "",
 			zoom: zoomOf(frontmatter[P.zoom]),
 			color: colorProperty(frontmatter[P.color]),
+			status: statusOf(frontmatter[P.status]),
+			number: text(frontmatter[P.number]),
 			note: note.path,
 		},
 	};
@@ -128,6 +139,8 @@ export function noteProperties(landmark: BlockLandmark, onScene: string, basenam
 		[P.label]: landmark.label && landmark.label !== basename ? landmark.label : undefined,
 		[P.zoom]: landmark.zoom ? zoomRangeText(landmark.zoom) : undefined,
 		[P.color]: landmark.color ? currentColor(landmark.color) : undefined,
+		[P.status]: landmark.status ?? undefined,
+		[P.number]: landmark.number || undefined,
 	};
 }
 

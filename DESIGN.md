@@ -866,8 +866,16 @@ export. An exported file can be shared on its own: everything the scene needs is
     step with the camera. The toolbar's compare button (shown when there's a layer or
     a view) puts up the divider, with a handle to drag or move by keys, and a bar to
     choose and swap the sides. `compare: A | B` opens it, in a scene or a window (the
-    window's own over the scene's; not yet in the contract). Review status is still
-    to come.*
+    window's own over the scene's; not yet in the contract). Review status built:
+    `src/review.ts` (counts, badges, toggling; tested on its own). A landmark's
+    `status:` (open or resolved; todo, done, fixed and the like read as one of them)
+    and `number:`, or `landmark-status` and `landmark-number` on a note. Pins show
+    the number in a badge (a check when resolved without one); resolved ones fade.
+    The popup's Resolve / Reopen writes back: a note's property through
+    processFrontMatter, a block's landmark through the vault, found by its place in
+    the list while its shape and label still match. The sidebar counts them, hides
+    the resolved ones (per scene, in every viewer of it) and searches number and
+    status. The editor sets both in the landmark's Review row.*
 18. **Canvas export.**
 19. Later: reveal, terrain costs for travel, tiling for huge pictures, import from
     Canvas.

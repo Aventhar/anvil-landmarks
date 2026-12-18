@@ -78,7 +78,7 @@ export function labelText(value: string): string {
  * new landmark-at, -area or -path, and undefined for the other two, to remove them.
  */
 export function placeProperties(shape: LandmarkShape): Record<string, unknown> {
-	const all = noteProperties({ shape, label: "", aliases: [], link: "", icon: null, layer: "", id: "", zoom: null, color: "" }, "", "");
+	const all = noteProperties({ shape, label: "", aliases: [], link: "", icon: null, layer: "", id: "", zoom: null, color: "", status: null, number: "" }, "", "");
 	const P = NOTE_PROPERTIES;
 	return { [P.at]: all[P.at], [P.area]: all[P.area], [P.path]: all[P.path] };
 }

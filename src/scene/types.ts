@@ -122,7 +122,13 @@ export interface BlockLandmark {
 	zoom: ZoomRange | null;
 	/** Its pin's and outline's color, or "" for the scene's. */
 	color: string;
+	/** In a review: still to deal with, or dealt with; null when it isn't in one. */
+	status: ReviewStatus | null;
+	/** What it's numbered in a review, shown on its pin: "3", "A2"; "" for none. */
+	number: string;
 }
+
+export type ReviewStatus = "open" | "resolved";
 
 export type LayerContent =
 	| { kind: "image"; file: string }

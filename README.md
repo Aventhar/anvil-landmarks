@@ -35,7 +35,7 @@ from `Aventhar/anvil-landmarks`. Built so far:
   `landmark-on: "[[My map]]"` and `landmark-at: [1240, 860]` (or `landmark-area`,
   `landmark-path`; and optionally
   `landmark-icon`, `landmark-layer`, `landmark-label`, `landmark-zoom`,
-  `landmark-color`). It shows like any landmark,
+  `landmark-color`, `landmark-status`, `landmark-number`). It shows like any landmark,
   and its popup shows the note. Bases, search and the graph see them as ordinary
   properties.
 - **The scene editor** (desktop): the scene's picture, layers and landmarks, their
@@ -144,6 +144,13 @@ from `Aventhar/anvil-landmarks`. Built so far:
   below, or swap them. Two layers compare on the same ground: each side shows what's
   shown now, with its layer on and the other side's off. Landmarks and frames stay
   over both. `compare: Old map | New map` in a block or a window opens it that way.
+- **Review status**: for comments pinned to a screenshot or a mockup. A landmark's
+  `status:` is open or resolved and its `number:` shows on its pin (set both in the
+  editor, or `landmark-status` and `landmark-number` on a note). A comment's popup
+  has a Resolve or Reopen button, which writes the change back to the block or the
+  note; resolved ones fade, with a check when they have no number. The scene
+  sidebar counts them ("2 open, 3 resolved"), can hide the resolved ones, and finds
+  comments by number or status. As note landmarks, a base lists the open ones.
 - **Tours**: landmarks visited in order, for a walk round a garden, a building's
   safety points or a story's journey. The toolbar's route button takes one: each stop
   glides into view at the tour's zoom, ringed, with its words beside it; Back and Next

@@ -498,6 +498,52 @@ button.anvil-color-swatch:focus-visible {
 	box-shadow: var(--shadow-s);
 }
 
+/*
+ * Review status: a number on a badge at the pin's top right (or a check, once resolved,
+ * with no number), and resolved landmarks faded. The sidebar can hide them.
+ */
+.anvil-landmarks .lm-mark-badge {
+	position: absolute;
+	left: calc(var(--lm-pin) / 2 - 8px);
+	top: calc(var(--lm-pin) / -2 - 8px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 4px;
+	border-radius: 9px;
+	background-color: var(--lm-mark-accent);
+	color: var(--text-on-accent);
+	font-size: 11px;
+	font-weight: var(--font-semibold);
+	line-height: 1;
+	white-space: nowrap;
+	box-shadow: 0 0 0 2px var(--background-primary);
+	pointer-events: none;
+}
+
+.anvil-landmarks .lm-mark-badge svg {
+	width: 12px;
+	height: 12px;
+}
+
+.anvil-landmarks .lm-mark.is-review-resolved .lm-mark-badge {
+	background-color: var(--color-green);
+}
+
+.anvil-landmarks .lm-mark.is-review-resolved .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-review-resolved .lm-mark-label,
+.anvil-landmarks .lm-mark.is-review-resolved .lm-mark-dot,
+.anvil-landmarks .lm-shape.is-review-resolved {
+	opacity: 0.5;
+}
+
+.anvil-landmarks .lm-viewer.is-hiding-resolved .lm-mark.is-review-resolved,
+.anvil-landmarks .lm-viewer.is-hiding-resolved .lm-shape.is-review-resolved {
+	display: none;
+}
+
 /* Pointed at, focused or selected: brought to the front, and pointed at, lifted a little. */
 .anvil-landmarks .lm-mark:hover,
 .anvil-landmarks .lm-mark.is-lit,
@@ -910,6 +956,10 @@ button.anvil-color-swatch:focus-visible {
 	resize: vertical;
 }
 
+.anvil-landmarks input.lm-review-number {
+	width: 4.5em;
+}
+
 .anvil-landmarks input.lm-tour-zoom {
 	width: 6em;
 }
@@ -1156,6 +1206,41 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-popup-aliases {
 	color: var(--text-muted);
 	font-size: var(--anvil-text-small);
+}
+
+/* The sidebar's review line: what "Hide resolved" switches. */
+.anvil-landmarks .lm-sidebar-toggle-label {
+	color: var(--text-muted);
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-landmarks .lm-sidebar-status.is-resolved {
+	color: var(--color-green);
+}
+
+/* A landmark in a review: its number and status, and the button that changes it. */
+.anvil-landmarks .lm-popup-status {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--anvil-space-2);
+	font-size: var(--anvil-text-small);
+	font-weight: var(--font-semibold);
+}
+
+.anvil-landmarks .lm-popup-status.is-resolved {
+	color: var(--color-green);
+}
+
+.anvil-landmarks .lm-popup-status-button {
+	display: flex;
+	align-items: center;
+	gap: var(--anvil-space-1);
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-landmarks .lm-popup-status-button span {
+	display: flex;
 }
 
 .anvil-landmarks .lm-popup-link {

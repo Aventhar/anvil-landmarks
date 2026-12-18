@@ -2249,6 +2249,29 @@ export class SceneEditor extends Component {
 				)
 		);
 
+		new Setting(el)
+			.setName("Review")
+			.setDesc("For comments pinned to the picture: open until they're dealt with. Its number shows on its pin.")
+			.addText((t) =>
+				t
+					.setPlaceholder("No.")
+					.setValue(landmark.number)
+					.onChange((value) => {
+						landmark.number = value.trim();
+						this.changed(false, false);
+					})
+					.inputEl.addClass("lm-review-number")
+			)
+			.addDropdown((d) =>
+				d
+					.addOptions({ "": "Not in a review", open: "Open", resolved: "Resolved" })
+					.setValue(landmark.status ?? "")
+					.onChange((value) => {
+						landmark.status = value === "open" || value === "resolved" ? value : null;
+						this.changed(false, false);
+					})
+			);
+
 		const locked = layerLocked(draft, landmark.layer);
 		if (locked) el.createDiv({ cls: "lm-editor-hint", text: `On ${landmark.layer}, which is locked: it can't be moved, reshaped or taken off until the layer is unlocked.` });
 		new Setting(lockedFields(el, locked))

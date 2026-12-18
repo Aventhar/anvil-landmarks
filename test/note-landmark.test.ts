@@ -24,6 +24,8 @@ describe("reading a note's landmark properties", () => {
 				id: "",
 				zoom: null,
 				color: "",
+				status: null,
+				number: "",
 				note: "Garden/Tomatoes.md",
 			},
 		});
@@ -105,6 +107,8 @@ landmarks:
 				id: "",
 				zoom: null,
 				color: "",
+				status: null,
+				number: "",
 				note: "Places/Well.md",
 			},
 			removed: false,

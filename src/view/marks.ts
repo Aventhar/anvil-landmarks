@@ -4,6 +4,7 @@
  * so they stay the same size on screen however far in or out the view is.
  */
 
+import { STATUS_NAMES, badgeText } from "../review";
 import { App, getIcon, setIcon } from "obsidian";
 import { fontFamilyCss } from "../kit/glyphs";
 import { BlockLandmark, LandmarkIcon, LandmarkShape, Point } from "../scene/types";
@@ -81,6 +82,15 @@ export function drawMark(parent: HTMLElement, landmark: BlockLandmark, key: stri
 	}
 	mark.toggleClass("is-plain", !point && !landmark.icon && landmark.label !== "");
 	if (landmark.label) mark.createDiv({ cls: "lm-mark-label", text: landmark.label, attr: { "aria-hidden": "true" } });
+	// In a review: its number on a badge, and resolved ones faded with a check.
+	if (landmark.status) mark.addClass(`is-review-${landmark.status}`);
+	const number = badgeText(landmark.number);
+	if (number || landmark.status === "resolved") {
+		const badge = mark.createDiv({ cls: "lm-mark-badge", attr: { "aria-hidden": "true" } });
+		if (number) badge.setText(number);
+		else setIcon(badge, "check");
+	}
+	if (landmark.status) mark.setAttribute("aria-label", `${number ? `${number}. ` : ""}${name}, ${STATUS_NAMES[landmark.status].name.toLowerCase()}`);
 	return mark;
 }
 

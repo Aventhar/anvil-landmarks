@@ -5,7 +5,7 @@
  */
 
 import { PICTURE_EXTENSIONS, isPicture } from "../kit/pictures";
-import { Calibration, Grid, LandmarkIcon, Point, Scale, Size, ViewerAlign, VIEWER_ALIGNS, ViewSize, ZoomRange } from "./types";
+import { Calibration, Grid, LandmarkIcon, Point, ReviewStatus, Scale, Size, ViewerAlign, VIEWER_ALIGNS, ViewSize, ZoomRange } from "./types";
 
 export type Read<T> = { value: T } | { problem: string };
 
@@ -267,4 +267,12 @@ export function readZoomLevel(value: unknown): Read<number> {
 	const match = typeof value === "string" ? /^\s*(\d+(?:\.\d+)?)\s*(%?)\s*$/.exec(value) : null;
 	const n = match ? Number(match[1]) / (match[2] ? 100 : 1) : NaN;
 	return n > 0 ? ok(n) : bad("should be a zoom, such as 200%.");
+}
+
+/** "open" or "resolved", with other words people use for them: to do, done, fixed, closed. */
+export function readStatus(value: unknown): Read<ReviewStatus> {
+	const word = typeof value === "string" ? value.trim().toLowerCase() : typeof value === "boolean" ? (value ? "resolved" : "open") : "";
+	if (["open", "todo", "to do", "new", "unresolved"].includes(word)) return ok("open");
+	if (["resolved", "done", "fixed", "closed"].includes(word)) return ok("resolved");
+	return bad("should be open or resolved.");
 }

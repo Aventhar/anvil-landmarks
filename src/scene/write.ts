@@ -121,6 +121,8 @@ function landmarkLines(landmark: BlockLandmark): string[] {
 	if (landmark.id) lines.push(`    id: ${yamlString(landmark.id)}`);
 	if (landmark.zoom) lines.push(`    zoom: ${yamlString(zoomRangeText(landmark.zoom))}`);
 	if (landmark.color) lines.push(`    color: ${yamlString(currentColor(landmark.color))}`);
+	if (landmark.status) lines.push(`    status: ${landmark.status}`);
+	if (landmark.number) lines.push(`    number: ${yamlString(landmark.number)}`);
 	return lines;
 }
 

@@ -45,8 +45,10 @@ import { drawProblems } from "./src/problems-view";
 import { GlyphPickerHost, GlyphPickerModal } from "./src/kit/ui/glyph-picker";
 import { iconOfPick, pickOf } from "./src/icon-pick";
 import { lucideId } from "./src/view/marks";
-import { LandmarkIcon } from "./src/scene/types";
-import { NOTE_PROPERTIES } from "./src/scene/note-landmark";
+import { BlockLandmark, LandmarkIcon, ReviewStatus } from "./src/scene/types";
+import { NOTE_PROPERTIES, NoteLandmark } from "./src/scene/note-landmark";
+import { changeScene } from "./src/sidebar/changes";
+import { LandmarkRef } from "./src/view/landmarks";
 import { readIcon } from "./src/scene/values";
 import { iconText } from "./src/scene/write";
 
@@ -92,7 +94,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					this.noteIndex,
 					edit,
 					(file, index) => void this.showSidebar({ file, index }),
-					(file, index) => new ExportSceneModal(this.exchangeHost(), file, index).open()
+					(file, index) => new ExportSceneModal(this.exchangeHost(), file, index).open(),
+					(target, ref, landmark, status) => void this.setLandmarkStatus(target, ref, landmark, status)
 				)
 		);
 		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
@@ -145,6 +148,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 						openInTab: () => void this.blockTarget(source, el, ctx).then((t) => t && this.openInTab(t.file, t.index)),
 						edit: canEdit ? () => void this.blockTarget(source, el, ctx).then((t) => t && this.editScene(t)) : undefined,
 						sidebar: () => void this.blockTarget(source, el, ctx).then((t) => t && this.showSidebar(t)),
+						setStatus: (ref, landmark, status) => void this.blockTarget(source, el, ctx).then((t) => t && this.setLandmarkStatus(t, ref, landmark, status)),
 					})
 				);
 				ctx.addChild(child);
@@ -555,7 +559,39 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			openInTab: (file, index) => this.openInTab(file, index),
 			editScene: Platform.isMobile ? null : (target) => void this.editScene(target),
 			showSidebar: (target) => void this.showSidebar(target),
+			setStatus: (target, ref, landmark, status) => void this.setLandmarkStatus(target, ref, landmark, status),
 		};
+	}
+
+	/**
+	 * Resolves or reopens a landmark where it's written: a note landmark's own
+	 * landmark-status, or the scene block's landmark, found again by its place.
+	 */
+	async setLandmarkStatus(target: SceneTarget, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus): Promise<void> {
+		if (ref.kind === "note") {
+			const note = this.app.vault.getFileByPath((landmark as NoteLandmark).note ?? landmark.link);
+			if (!note) return void new Notice("The landmark's note isn't in the vault any more.");
+			await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
+				fm[NOTE_PROPERTIES.status] = status;
+			});
+			return;
+		}
+		let problem = "";
+		await this.app.vault.process(target.file, (text) => {
+			const result = changeScene(text, target.index, (scene) => {
+				// The landmark the popup was opened on: at its index, if it's still the same one there.
+				const same = (l: BlockLandmark): boolean => JSON.stringify(l.shape) === JSON.stringify(landmark.shape) && l.label === landmark.label;
+				const found = same(scene.landmarks[ref.index] ?? landmark) && scene.landmarks[ref.index] ? scene.landmarks[ref.index] : scene.landmarks.find(same);
+				if (found) found.status = status;
+				else problem = "The landmark has changed since the popup opened. Try again.";
+			});
+			if ("problem" in result) {
+				problem = result.problem;
+				return text;
+			}
+			return result.text;
+		});
+		if (problem) new Notice(problem);
 	}
 
 	/** What Anvil-Landmarks offers the suite: windows onto scenes, drawn anywhere. */

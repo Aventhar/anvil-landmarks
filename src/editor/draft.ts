@@ -198,6 +198,8 @@ export function addShape(scene: Scene, shape: LandmarkShape, layer = ""): number
 		id: "",
 		zoom: null,
 		color: "",
+		status: null,
+		number: "",
 	});
 	return scene.landmarks.length - 1;
 }

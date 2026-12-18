@@ -22,7 +22,7 @@ means editing those paths.
 | Willow Cottage | Floor plan | Rooms as areas; calibrating from one wall of known length; a one-foot grid; a Wiring layer and an Electrics view |
 | Kitchen Garden | Garden | Areas for beds; note landmarks: Tomatoes (a point) and Rhubarb (an area) place themselves on the scene with `landmark-` properties; Tomatoes has a window onto the garden, focused on itself; a tour, Garden walk, takes in six stops |
 | Seas of the Moon | Study | A photograph with features at their pixel positions; aliases that study mode accepts as right; a scale from a known size; a window that opens in study mode, to test yourself |
-| Checkout Review | Design review | Numbered comments pinned to a screenshot; the revised screen as a layer, with a view for each version, to compare either side of a divider |
+| Checkout Review | Design review | Numbered comments pinned to a screenshot, open or resolved; the revised screen as a layer, with a view for each version, to compare either side of a divider |
 
 ## Credits
 

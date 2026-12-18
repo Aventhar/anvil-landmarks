@@ -19,7 +19,8 @@ import { BlockLandmark, Layer, Scene } from "../scene/types";
 import { gridText } from "../scene/write";
 import { NoteLandmarkIndex } from "../view/note-index";
 import { SCENE_VIEW_TYPE, SceneView } from "../view/scene-view";
-import { viewersOf } from "../view/viewer";
+import { hidesResolved, setHideResolved, viewersOf } from "../view/viewer";
+import { STATUS_NAMES, reviewCount, reviewText } from "../review";
 import { LandmarkRef } from "../view/landmarks";
 import { MeasureKind } from "../measure/measure";
 import { STUDY_MODES } from "../study/study";
@@ -635,6 +636,19 @@ const landmarksSection: SidebarSection = {
 			el.createDiv({ cls: "lm-sidebar-empty", text: "No landmarks yet." });
 			return;
 		}
+		const count = reviewCount(all.map((a) => a.landmark));
+		if (count.open || count.resolved) {
+			new Setting(el)
+				.setName("Review")
+				.setDesc(reviewText(count))
+				.addToggle((t) =>
+					t
+						.setTooltip("Hide the resolved ones, for now")
+						.setValue(hidesResolved(context.file.path, context.index))
+						.onChange((on) => setHideResolved(context.file.path, context.index, on))
+				)
+				.then((s) => s.controlEl.prepend(createSpan({ cls: "lm-sidebar-toggle-label", text: "Hide resolved" })));
+		}
 		const input = el.createEl("input", {
 			cls: "lm-sidebar-search",
 			attr: { type: "search", placeholder: "Find a landmark…", "aria-label": "Find a landmark", spellcheck: "false" },
@@ -646,7 +660,7 @@ const landmarksSection: SidebarSection = {
 			const words = context.search.text.toLowerCase().split(/\s+/).filter(Boolean);
 			const found = all
 				.filter(({ landmark }) => {
-					const names = [landmark.label, ...landmark.aliases, landmark.layer].join(" ").toLowerCase();
+					const names = [landmark.label, ...landmark.aliases, landmark.layer, landmark.number, landmark.status ?? ""].join(" ").toLowerCase();
 					return words.every((w) => names.includes(w));
 				})
 				.sort((a, b) => landmarkName(a.landmark).localeCompare(landmarkName(b.landmark)));
@@ -655,7 +669,8 @@ const landmarksSection: SidebarSection = {
 				const row = list.createDiv({ cls: "lm-tree-row", attr: { role: "listitem", tabindex: "0" } });
 				setIcon(row.createSpan({ cls: "lm-tree-icon" }), ref.kind === "note" ? "file-text" : shapeIcon(landmark));
 				row.createSpan({ cls: "lm-tree-name", text: landmarkName(landmark) });
-				if (landmark.layer) row.createSpan({ cls: "lm-tree-label", text: landmark.layer });
+				if (landmark.status) row.createSpan({ cls: `lm-tree-label lm-sidebar-status is-${landmark.status}`, text: `${landmark.number ? `${landmark.number} · ` : ""}${STATUS_NAMES[landmark.status].name}` });
+				else if (landmark.layer) row.createSpan({ cls: "lm-tree-label", text: landmark.layer });
 				const go = (): void => {
 					const viewers = viewersOf(context.file.path, context.index);
 					if (!viewers.length) new Notice("Show the scene first: in its note, or in its own tab.");
