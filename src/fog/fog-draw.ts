@@ -38,7 +38,11 @@ export function drawFog(el: HTMLElement, layer: Layer & { content: FogContent },
 	svg.setAttribute("aria-hidden", "true");
 	svg.setAttribute("data-layer", layer.name);
 	svg.setCssProps({ "--lm-layer-opacity": String(layer.opacity) });
-	const size = { x: "0", y: "0", width: String(picture.width), height: String(picture.height) };
+	// Soft edges blur the fog once masked. The sheet and its mask reach past the
+	// picture, so the blur doesn't fade the fog at the picture's own edges.
+	const soft = layer.content.soft;
+	const margin = soft * 3;
+	const size = { x: String(-margin), y: String(-margin), width: String(picture.width + 2 * margin), height: String(picture.height + 2 * margin) };
 	const mask = doc.createElementNS(SVG, "mask");
 	mask.setAttribute("id", id);
 	mask.setAttribute("maskUnits", "userSpaceOnUse");
@@ -62,7 +66,20 @@ export function drawFog(el: HTMLElement, layer: Layer & { content: FogContent },
 	sheet.setAttribute("class", "lm-fog-sheet");
 	sheet.setAttribute("fill", layer.content.color || FOG_COLOR);
 	sheet.setAttribute("mask", `url(#${id})`);
-	svg.appendChild(sheet);
+	if (soft > 0) {
+		const filter = doc.createElementNS(SVG, "filter");
+		filter.setAttribute("id", `${id}-soft`);
+		filter.setAttribute("filterUnits", "userSpaceOnUse");
+		for (const [key, value] of Object.entries(size)) filter.setAttribute(key, value);
+		const blur = doc.createElementNS(SVG, "feGaussianBlur");
+		blur.setAttribute("stdDeviation", String(soft / 2));
+		filter.appendChild(blur);
+		defs.appendChild(filter);
+		const group = doc.createElementNS(SVG, "g");
+		group.setAttribute("filter", `url(#${id}-soft)`);
+		group.appendChild(sheet);
+		svg.appendChild(group);
+	} else svg.appendChild(sheet);
 	el.appendChild(svg);
 	return mask;
 }

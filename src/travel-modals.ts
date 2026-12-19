@@ -13,7 +13,7 @@ import { readIcon } from "./scene/values";
 import { iconText } from "./scene/write";
 import type { LandmarkIcon } from "./scene/types";
 import { readTerrain, readTravelMode, readUnitDef } from "./settings";
-import { costText } from "./measure/terrain";
+import { costText, readCost } from "./measure/terrain";
 import { freePath } from "./anvil-folder";
 
 /** Adding or changing a travel mode: its name, icon, speed and hours of travel a day. */
@@ -46,8 +46,13 @@ export class TravelModeModal extends Modal {
 				const icon = readIcon(draft.icon);
 				if ("problem" in icon) return `The icon ${icon.problem}`;
 			}
+			if (groundWritten) {
+				const ground = readCost(groundWritten);
+				if ("problem" in ground) return `Its cost on open ground ${ground.problem}`;
+			}
 			return "";
 		};
+		let groundWritten = draft.ground !== undefined ? costText(draft.ground) : "";
 		let save: ((enabled: boolean) => void) | null = null;
 		let iconInput: TextComponent | null = null;
 		const check = (): void => {
@@ -116,12 +121,27 @@ export class TravelModeModal extends Modal {
 				});
 			});
 		new Setting(this.contentEl)
+			.setName("On open ground")
+			.setDesc("Its cost where no terrain is marked. Empty for ×1. Impassable for a boat that keeps to water, or ×2 for a cart off the roads.")
+			.addText((t) =>
+				t
+					.setValue(groundWritten)
+					.setPlaceholder("×1")
+					.onChange((v) => {
+						groundWritten = v.trim();
+						check();
+					})
+			);
+		new Setting(this.contentEl)
 			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
 			.addButton((b) => {
 				b.setButtonText(this.mode ? "Save" : "Add")
 					.setCta()
 					.onClick(() => {
 						if (problem()) return check();
+						const ground = groundWritten ? readCost(groundWritten) : null;
+						delete draft.ground;
+						if (ground && "cost" in ground && ground.cost !== 1) draft.ground = ground.cost;
 						this.done({ ...draft });
 						this.close();
 					});
@@ -304,7 +324,7 @@ class ImportChoicesModal extends Modal {
 function describe(item: Definition): string {
 	if ("grid" in item) return describePreset(item);
 	if ("cost" in item) return terrainSummary(item);
-	if ("speed" in item) return `${item.speed}${item.hoursPerDay ? `, ${item.hoursPerDay} h a day` : ""}`;
+	if ("speed" in item) return `${item.speed}${item.hoursPerDay ? `, ${item.hoursPerDay} h a day` : ""}${item.ground !== undefined ? `, ${costText(item.ground)} on open ground` : ""}`;
 	return item.equals ? `${item.equals.amount} ${item.equals.unit}` : "a unit of its own";
 }
 

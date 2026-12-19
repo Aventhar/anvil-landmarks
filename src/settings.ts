@@ -126,12 +126,15 @@ export function readTravelMode(saved: unknown): TravelModeDef | null {
 	const name = text(record.name);
 	if (!name) return null;
 	const hours = record.hoursPerDay;
-	return {
+	const mode: TravelModeDef = {
 		name,
 		icon: text(record.icon),
 		speed: text(record.speed),
 		hoursPerDay: typeof hours === "number" && hours > 0 && hours <= 24 ? hours : null,
 	};
+	const ground = readSavedCost(record.ground);
+	if (ground !== null && ground !== 1) mode.ground = ground;
+	return mode;
 }
 
 /** A saved terrain, or null for one without a name or a cost. Modes' costs that can't be read are dropped. */

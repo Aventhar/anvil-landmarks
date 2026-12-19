@@ -238,12 +238,15 @@ stretch at its own pace.
   a forest is road, and a bridge over impassable water can be crossed.
 - **Impassable blocks.** A route that crosses impassable terrain for a mode says so:
   "Horse can't cross Swamp", in place of its time. Ground no terrain covers, and a
-  terrain a scene names that settings don't have, count as ×1.
+  terrain a scene names that settings don't have, count as open ground: ×1, unless
+  the travel mode has a cost of its own there ("On open ground": impassable for a
+  riverboat that keeps to water, ×2 for a cart off the roads).
 - **Where it shows**: measuring a line or a path adds a "Through" row ("Forest 3 mi ·
   open ground 1 mi") and the times count the costs; a path landmark's popup and the
-  editor do the same for the path. On a grid with a rule, the cells counted are
-  weighted by the same mix of terrain.
-- An area or road without a color of its own takes its terrain's color.
+  editor do the same for the path. On a grid with a rule, each step costs the
+  terrain it lands in, as tabletop games charge difficult terrain.
+- An area or road without a color of its own takes its terrain's color, and a road
+  shows the ground it covers as a faint band its width.
 
 ### Units and travel modes live in settings
 
@@ -492,7 +495,7 @@ All through the registry and published contracts, as SUITE.md requires.
   - Moving the Anvil folder moves the palette (`PaletteStore.moveFolder`).
 - **Contract** (`anvil-kit/src/contracts/landmarks.ts`), version 1, kept small.
   *Published since 0.7.0 with `render` (anvil-kit 1.5.0; contract version 2 with
-  `viewSize` and `align` in kit 1.6.0); the rest are added as
+  `viewSize` and `align` in kit 1.6.0, and `tour` and `compare` in kit 1.7.0); the rest are added as
   callers need them, which keeps the version:*
   - `render(el, spec, sourcePath, owner)`, which draws a window: `SceneWindowSpec`
     is a window block's fields (`show`, and optionally `focus`, `zoom`, `view`,
@@ -536,8 +539,19 @@ Canvas positions are pixels too, so scenes line up with it one to one.
   groups with the image as their background (`backgroundStyle: cover`) instead.
 - **Scenes in canvases**: a canvas note node holding a Landmarks block should show the
   live scene. To be tested early: embeds in canvases behave a little differently.
-- **Import from Canvas**, later: a canvas laid out over an image becomes a landmark
-  layer.
+- **Import from Canvas**: **Make a scene from a canvas** (a command, and on a
+  canvas's file menu) writes a note beside the canvas, named after it, with a scene:
+  the biggest picture on the canvas (a group with a picture behind it, or a picture
+  card) is the scene's picture, and everything is measured from its corner, scaled
+  to the picture's own pixels if it was drawn bigger or smaller. Other pictures
+  become image layers; groups without a picture, areas; text cards, points (the first
+  line the name, a `[[link]]` or web address the link, "3 · Open" a review); note
+  cards, points linking to the note; arrows of a color, a tour, named by an arrow's
+  label. A card named as a group gives that area its link and review instead of a
+  point of its own, so a scene exported to Canvas comes back as it was, apart from
+  areas, which come back as the box round them. Web page cards are left out, and
+  the notice says so. *Built: `src/exchange/canvas-import.ts`, tested on its own,
+  with a round trip through the export.*
 
 ## The scene editor
 
@@ -884,7 +898,7 @@ export. An exported file can be shared on its own: everything the scene needs is
     when the scene has tours) opens the panel over the picture; each stop glides into
     view (at once with reduced motion, or with the window in the background) and is
     ringed as a focus is. Left and right arrows step, Esc ends. A window's `tour:`
-    opens on one (in the block only: not yet in the contract). The editor's tree has
+    opens on one (in the contract too, since kit 1.7.0). The editor's tree has
     a Tours heading; a tour's fields set its name, zoom and stops (add from the
     scene's named landmarks, reorder, words and zoom for each). Before / after built:
     `src/compare/compare.ts` (sides, the layers each shows, the divider; tested on
@@ -895,7 +909,7 @@ export. An exported file can be shared on its own: everything the scene needs is
     step with the camera. The toolbar's compare button (shown when there's a layer or
     a view) puts up the divider, with a handle to drag or move by keys, and a bar to
     choose and swap the sides. `compare: A | B` opens it, in a scene or a window (the
-    window's own over the scene's; not yet in the contract). Review status built:
+    window's own over the scene's; in the contract since kit 1.7.0, written as in a block). Review status built:
     `src/review.ts` (counts, badges, toggling; tested on its own). A landmark's
     `status:` (open or resolved; todo, done, fixed and the like read as one of them)
     and `number:`, or `landmark-status` and `landmark-number` on a note. Pins show
@@ -939,7 +953,10 @@ export. An exported file can be shared on its own: everything the scene needs is
     are drawn into the mask as they're brushed, and the file is written when each
     ends, one write after another. The editor shows fog at half strength and never
     hides landmarks; it sets the color and the cleared list. Scene exports carry the
-    strokes file as a drawing. The Ashen Reach sample has fog in its Player view.*
+    strokes file as a drawing. The Ashen Reach sample has fog in its Player view.
+    Soft edges (`soft: 24`, picture pixels; `true` for 24) blur the masked sheet
+    with an SVG filter; the sheet and mask reach three blurs past the picture so
+    its own edges don't fade.*
     *Performance, checked before listing with 2,100 landmarks and a hex grid on a
     12000 x 8000 JPEG: the zoom-range pass looked up each landmark's elements with a
     search of its own (1.3 s per zoom and per redraw), now one pass (4 ms); and the

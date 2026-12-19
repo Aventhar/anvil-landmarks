@@ -4,7 +4,7 @@
  * asks what to bring.
  */
 
-import { App, Modal, Notice, Setting, TFile, normalizePath } from "obsidian";
+import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, normalizePath } from "obsidian";
 import { freePath } from "../anvil-folder";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
@@ -12,9 +12,14 @@ import { Scene, Size } from "../scene/types";
 import { findPicture } from "../view/picture";
 import { layerRatio } from "../view/layers";
 import { measuring } from "../measure/current";
+import { findTerrain } from "../measure/terrain";
+import { currentColor } from "../palette-colors";
+import { currentVaultLook } from "../view/viewer";
 import { CanvasChoices, CanvasLayer, canvasText, sceneCanvas } from "./canvas";
 import { SceneExchangeHost, ensureFolder } from "./scene-exchange";
 import { safeName } from "./scene-package";
+import { canvasScene, pictureNode, pictureOf, readCanvas } from "./canvas-import";
+import { writeScene } from "../scene/write";
 
 /** A picture's own size, as the browser reads it, or null if it can't be read. */
 async function naturalSize(app: App, file: TFile): Promise<Size | null> {
@@ -76,7 +81,9 @@ export async function exportCanvas(host: SceneExchangeHost, file: TFile, index: 
 	}
 
 	const notes = index === 0 ? host.noteIndex.on(file.path).landmarks : [];
-	const data = sceneCanvas({ name: file.basename, scene, notes, picture: { path: pictureFile.path, size: pictureSize }, layers }, choices);
+	const areaColor = currentColor(scene.look?.color || currentVaultLook().color);
+	const terrainColor = (name: string): string => currentColor(findTerrain(measuring().terrains, name)?.color ?? "");
+	const data = sceneCanvas({ name: file.basename, scene, notes, picture: { path: pictureFile.path, size: pictureSize }, layers, areaColor, terrainColor }, choices);
 	const folder = host.exportsFolder();
 	await ensureFolder(app, folder);
 	const name = safeName(choices.name) || file.basename;
@@ -153,5 +160,64 @@ export class CanvasExportModal extends Modal {
 
 	onClose(): void {
 		this.contentEl.empty();
+	}
+}
+
+/**
+ * Makes a scene from a canvas: a note beside it, named after it, with the scene's
+ * block. Says what was left out, and opens the note.
+ */
+export async function importCanvas(app: App, canvas: TFile): Promise<{ path: string; skipped: string[] } | { problem: string }> {
+	const read = readCanvas(await app.vault.read(canvas));
+	if ("problem" in read) return { problem: `${canvas.name} ${read.problem}` };
+	const node = pictureNode(read);
+	if (!node) return { problem: `${canvas.name} has no picture on it to make a scene of. Put the map or picture on the canvas first.` };
+	const path = pictureOf(node) ?? "";
+	const file = findPicture(app, path, canvas.path);
+	if (!file) return { problem: `The canvas's picture, "${path}", isn't in the vault.` };
+	const size = await naturalSize(app, file);
+	if (!size) return { problem: `The size of ${file.name} couldn't be read.` };
+	const { scene, skipped } = canvasScene(read, node, size);
+	scene.picture = file.path;
+	const folder = canvas.parent && !canvas.parent.isRoot() ? `${canvas.parent.path}/` : "";
+	const notePath = freePath(normalizePath(`${folder}${canvas.basename}.md`), (p) => app.vault.getAbstractFileByPath(p) !== null);
+	await app.vault.create(notePath, `\`\`\`anvil-landmarks\n${writeScene(scene)}\`\`\`\n`);
+	return { path: notePath, skipped };
+}
+
+/** Imports a canvas and opens the scene, saying what was left out. */
+export async function importCanvasAndOpen(app: App, canvas: TFile): Promise<void> {
+	const result = await importCanvas(app, canvas);
+	if ("problem" in result) {
+		new Notice(result.problem);
+		return;
+	}
+	const left = result.skipped.length ? ` Left out: ${[...new Set(result.skipped)].join(", ")}.` : "";
+	new Notice(`Made a scene from ${canvas.basename} in ${result.path}.${left}`, left ? 8000 : 4000);
+	const note = app.vault.getFileByPath(result.path);
+	if (note) await app.workspace.getLeaf("tab").openFile(note);
+}
+
+/** Choosing a canvas in the vault to make a scene from. */
+export class CanvasFileModal extends FuzzySuggestModal<TFile> {
+	constructor(
+		app: App,
+		private chosen: (file: TFile) => void
+	) {
+		super(app);
+		this.setPlaceholder("Make a scene from the canvas…");
+		this.emptyStateText = "No canvases in the vault.";
+	}
+
+	getItems(): TFile[] {
+		return this.app.vault.getFiles().filter((f) => f.extension === "canvas");
+	}
+
+	getItemText(file: TFile): string {
+		return file.path;
+	}
+
+	onChooseItem(file: TFile): void {
+		this.chosen(file);
 	}
 }

@@ -95,6 +95,7 @@ function layerLines(layer: Layer): string[] {
 		lines.push(`    fog: ${content.file ? yamlString(content.file) : "true"}`);
 		if (content.cleared.length) lines.push(`    cleared: ${list(content.cleared)}`);
 		if (content.color) lines.push(`    color: ${yamlString(currentColor(content.color))}`);
+		if (content.soft) lines.push(`    soft: ${num(content.soft)}`);
 	}
 	if (content.kind === "grid") {
 		lines.push(`    grid: ${yamlString(gridText(content.grid))}`);

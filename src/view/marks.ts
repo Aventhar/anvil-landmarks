@@ -106,13 +106,20 @@ const SVG = "http://www.w3.org/2000/svg";
  * filled outline, a path as a line, with a wider see-through line along it so it's
  * easy to point at. Lines stay the same width on screen at any zoom.
  */
-export function drawShape(svg: SVGSVGElement, shape: LandmarkShape, key: string): SVGGElement | null {
+export function drawShape(svg: SVGSVGElement, shape: LandmarkShape, key: string, roadWidth: number | null = null): SVGGElement | null {
 	if (shape.kind === "point") return null;
 	const doc = svg.ownerDocument;
 	const group = doc.createElementNS(SVG, "g");
 	group.setAttribute("class", `lm-shape is-${shape.kind}`);
 	group.setAttribute("data-key", key);
 	const tag = shape.kind === "area" ? "polygon" : "polyline";
+	// A road shows the ground it covers: a band its width, on the picture, under its line.
+	if (shape.kind === "path" && roadWidth) {
+		const band = doc.createElementNS(SVG, tag);
+		band.setAttribute("class", "lm-shape-road");
+		band.setAttribute("stroke-width", String(roadWidth));
+		group.appendChild(band);
+	}
 	for (const part of shape.kind === "path" ? ["lm-shape-hit", "lm-shape-line"] : ["lm-shape-line"]) {
 		const el = doc.createElementNS(SVG, tag);
 		el.setAttribute("class", part);

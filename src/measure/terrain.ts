@@ -256,19 +256,27 @@ export function hasTerrain(parts: TerrainPart[]): boolean {
 	return parts.some((p) => p.terrain !== "" && p.pixels > 0);
 }
 
+/** What open ground is called when a mode can't cross it. */
+export const OPEN_GROUND = "open ground";
+
 /**
- * How many times longer a route takes for a travel mode than on open ground, or the
- * terrain that stops it. A terrain not in settings counts as open ground.
+ * How many times longer a route takes for a travel mode than it would at its speed,
+ * or the terrain that stops it. Open ground costs the mode's own ground cost, ×1
+ * unless it says otherwise; a terrain not in settings counts as open ground.
  */
-export function routeCost(parts: TerrainPart[], terrains: TerrainDef[], mode: string): { factor: number } | { blocked: string } {
+export function routeCost(
+	parts: TerrainPart[],
+	terrains: TerrainDef[],
+	mode: { name: string; ground?: Cost }
+): { factor: number } | { blocked: string } {
 	const total = parts.reduce((sum, p) => sum + p.pixels, 0);
 	if (!(total > 0)) return { factor: 1 };
 	let weighted = 0;
 	for (const part of parts) {
 		const def = part.terrain ? findTerrain(terrains, part.terrain) : undefined;
-		const cost = def ? costFor(def, mode) : 1;
+		const cost = def ? costFor(def, mode.name) : (mode.ground ?? 1);
 		if (cost === "impassable") {
-			if (part.pixels > 0.5) return { blocked: def?.name ?? part.terrain };
+			if (part.pixels > 0.5) return { blocked: def?.name ?? OPEN_GROUND };
 			continue;
 		}
 		weighted += part.pixels * cost;

@@ -152,6 +152,8 @@ export interface FogContent {
 	cleared: string[];
 	/** A CSS color, or "" for the usual near black. */
 	color: string;
+	/** How far its edges fade, in picture pixels; 0 for sharp edges. */
+	soft: number;
 }
 
 export interface Layer {

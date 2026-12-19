@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.6.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.7.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Choosing a font from everywhere one can come from: Obsidian's font settings, the
  * Import fonts tool, fonts loaded in Obsidian (its own, themes', snippets', other plugins'),

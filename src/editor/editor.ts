@@ -740,7 +740,7 @@ export class SceneEditor extends Component {
 		if (!state) return;
 		state.draft.layers.push({
 			name: freeLayerName("Fog", state.draft.layers),
-			content: { kind: "fog", file: "", cleared: [], color: "" },
+			content: { kind: "fog", file: "", cleared: [], color: "", soft: 0 },
 			at: { x: 0, y: 0 },
 			size: null,
 			scale: null,
@@ -2084,6 +2084,18 @@ export class SceneEditor extends Component {
 					this.changed(false, false);
 				},
 			});
+			new Setting(fixed)
+				.setName("Soft edges")
+				.setDesc("How far the fog fades at its edges, in picture pixels. 0 for sharp edges.")
+				.addSlider((sl) =>
+					sl
+						.setLimits(0, 120, 4)
+						.setValue(content.soft)
+						.onChange((value) => {
+							content.soft = value;
+							this.changed(false, false);
+						})
+				);
 			new Setting(fixed)
 				.setName("Cleared areas")
 				.setDesc("Area landmarks cleared, by name, one to a line.")

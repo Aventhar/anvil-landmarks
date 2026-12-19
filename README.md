@@ -185,7 +185,9 @@ editor and drawing are desktop only.
   one and a width to make it a road, and a measured route counts each stretch at its
   cost: "Through Forest 3 mi · open ground 1 mi", and "Horse can't cross Swamp" where
   a mode can't go. Overlapping areas go by the smallest; roads win over the areas
-  they cross, so a bridge works.
+  they cross, so a bridge works. A travel mode can have its own cost on open ground
+  (a riverboat that keeps to water), and on a grid each step costs the terrain it
+  lands in.
 
 ### Exploring, teaching and reviewing
 
@@ -232,6 +234,7 @@ editor and drawing are desktop only.
       fog: Anvil/Drawings/Keep fog.svg   # true, before any brushing
       cleared: [Great hall, Cellar]
       color: "#202830"                   # optional; near black otherwise
+      soft: 24                           # optional; edges fade this far, in pixels
   ```
 - **Before / after**: the toolbar's compare button puts a divider across the scene,
   with one side of it on each half: a view, a layer, or the picture alone. Drag the
@@ -260,7 +263,12 @@ editor and drawing are desktop only.
   menu) writes a `.canvas` to Exports, to plan round a scene: the picture at its full
   size, with the layers shown over it, each area a group round its outline, and each
   landmark a card where it is (a note landmark's card is its note). Tours can come as
-  arrows from stop to stop. Landmarks on hidden layers are left out.
+  arrows from stop to stop. Landmarks on hidden layers are left out. Areas keep their
+  color, or take their review's, their terrain's or the scene's.
+- **Import from Canvas**: **Make a scene from a canvas** (a command, and on a
+  canvas's file menu) turns a canvas laid out over a map into a scene, in a note
+  beside it: the biggest picture is the scene's, other pictures are layers, groups
+  are areas, cards are landmarks, and arrows are tours.
 
 The plan, step by step, is in [DESIGN.md](DESIGN.md).
 
@@ -322,6 +330,80 @@ With Anvil-Landmarks in particular (planned; see [DESIGN.md](DESIGN.md)):
   as a finished card, in the layout it uses.
 - **Windows inside layouts**: Anvil-Landmarks publishes how it draws a window
   (`render`, in anvil-kit's contracts), so a layout can show a place's spot on its map.
+
+## What it touches
+
+Anvil-Landmarks makes one network request, and only when you ask for it: **Install…**
+under *Sample scenes* downloads the sample files in `examples/` from this repository
+on GitHub, as tagged for the version you have. Each file is checked against the
+fingerprint this version was built with, and nothing is installed if one doesn't
+match. It sends nothing about you or your vault. It has no telemetry and no remote
+code, and it writes nothing outside your vault. Pictures are always files in your
+vault: a scene never loads one from the web.
+
+It writes to notes only when you ask it to:
+
+- **Saving in the scene editor** writes that scene's block, and the `landmark-`
+  properties of the landmark notes you changed. A block changed since the editor
+  read it isn't overwritten without asking.
+- **Resolve** or **Reopen** in a comment's popup writes its `status:`, in the block or
+  the note.
+- **Clearing fog** writes the layer's `cleared:` list, and brushing writes its strokes
+  file.
+- **Choose this note's landmark icon** writes that note's `landmark-icon`.
+- **Import scene**, **Make a scene from a canvas** and installing the samples add new
+  notes. A file already at a path is never replaced.
+
+Notes are changed through Obsidian's own locked read-modify-write, so an edit made
+meanwhile isn't lost.
+
+It creates files in the Anvil folder, `Anvil/` unless you change it (or Anvil-Tools'
+folder, when it follows that): drawings and fog strokes in `Drawings/`, icon pictures
+an imported scene brings in `Vectors/` and `Raster/`, and exports (scenes, canvases,
+units and terrains) in `Exports/`. Your colors are kept in `Palettes/palette.json`,
+shared with the other Anvil plugins.
+
+A scene someone sends you is **data, not code**: it can't run anything. Its landmark
+notes are notes like any other, so treat them as you would a note someone sends you.
+
+## Development
+
+Requires Node.js 20.19 or later.
+
+```
+npm install
+npm run dev     # watch and rebuild on save
+npm run build   # typecheck + production bundle
+npm run check   # typecheck only
+npm test        # run the tests
+npm run lint    # Obsidian's own lint rules and CSS check, as its plugin review runs them
+```
+
+The tests in `test/` cover what runs without Obsidian: reading and writing scene
+blocks, note landmarks, measuring, units, travel and terrain, grids, fog, tours,
+review status, Canvas export and import, scene packages and settings from earlier
+versions.
+
+`npm run lint` runs [eslint-plugin-obsidianmd](https://github.com/obsidianmd/eslint-plugin),
+the rules Obsidian's community plugin review applies, including its check that no
+Obsidian API is newer than `minAppVersion` in `manifest.json`. It then runs
+`npm run lint:css`, the review's check of `styles.css` for browser features Obsidian
+only partly supports. Both should report nothing.
+
+Clone into `<vault>/.obsidian/plugins/anvil-landmarks/`. A fresh clone has no `main.js`
+until you build. `src/kit/` is generated from
+[anvil-kit](https://github.com/Aventhar/anvil-kit): change it there, never here.
+
+Release with `npm version patch|minor|major`, which carries the new number into
+`manifest.json` and `versions.json`, then tag the bare version (`0.18.0`, not
+`v0.18.0`). Pushing the tag runs the tests and lint, builds, attests the build and
+leaves a draft GitHub release with `main.js`, `manifest.json` and `styles.css`
+attached.
+
+## Design
+
+Architecture, the block's schema and the reasoning behind the tradeoffs are in
+[DESIGN.md](DESIGN.md). Contributing is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

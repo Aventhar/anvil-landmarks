@@ -7,6 +7,7 @@
 import { Grid, GridRule, Point, Scene } from "../scene/types";
 import { Cell, cellAt, gridPixels, hexSteps } from "../view/grid";
 import { Units } from "./units";
+import { TerrainPart, TerrainRegion, terrainAt } from "./terrain";
 
 /**
  * Cells moved along a line through points, by a grid's rule. Steps count a diagonal as
@@ -63,4 +64,26 @@ export function ruleGrid(scene: Pick<Scene, "layers" | "scale">, units: Units): 
 /** "6 squares", "1 hex". */
 export function cellsText(count: number, cell: string): string {
 	return `${count} ${count === 1 ? cell : cell === "hex" ? "hexes" : `${cell}s`}`;
+}
+
+/**
+ * On a grid with a rule, the terrain a route's steps go into, as tabletop games charge
+ * difficult terrain: each step costs the terrain where it lands. Leg by leg, a leg's
+ * steps are spread evenly along it. In picture pixels, a step being a cell's length.
+ * Nothing on a straight grid, or with no terrain.
+ */
+export function gridTerrain(grid: Grid, s: number, points: Point[], rule: GridRule, regions: TerrainRegion[]): TerrainPart[] {
+	if (!regions.length || gridCount(grid, s, points, rule) === null) return [];
+	const totals = new Map<string, number>();
+	for (let i = 1; i < points.length; i++) {
+		const [a, b] = [points[i - 1], points[i]];
+		const steps = gridCount(grid, s, [a, b], rule) ?? 0;
+		for (let k = 1; k <= steps; k++) {
+			const t = k / steps;
+			const terrain = terrainAt(regions, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+			const named = [...totals.keys()].find((key) => key.toLowerCase() === terrain.toLowerCase()) ?? terrain;
+			totals.set(named, (totals.get(named) ?? 0) + s);
+		}
+	}
+	return [...totals].map(([terrain, pixels]) => ({ terrain, pixels }));
 }

@@ -14,7 +14,7 @@ import { TravelModeDef } from "./measure/travel";
 import { Definitions } from "./measure/exchange";
 import { ExportModal, ImportFileModal, TravelModeModal, importFile, terrainSummary } from "./travel-modals";
 import { TerrainModal } from "./terrain-modal";
-import { TerrainDef } from "./measure/terrain";
+import { TerrainDef, costText } from "./measure/terrain";
 import { BUILT_IN_PRESETS, GridPreset, describePreset } from "./grid-presets";
 import { GridPresetModal } from "./grid-modals";
 import { lookRows } from "./look-fields";
@@ -471,7 +471,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 	private modeItems(): SettingGroupItem[] {
 		return this.plugin.data.travel.map((mode) => ({
 			name: `${mode.icon ? `${mode.icon} ` : ""}${mode.name}`,
-			desc: `${mode.speed}${mode.hoursPerDay ? `, ${mode.hoursPerDay} hours of travel a day` : ", round the clock"}.`,
+			desc: `${mode.speed}${mode.hoursPerDay ? `, ${mode.hoursPerDay} hours of travel a day` : ", round the clock"}${mode.ground !== undefined ? `, ${costText(mode.ground)} on open ground` : ""}.`,
 			render: (setting) => {
 				setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editMode(mode)));
 				setting.addExtraButton((b) =>

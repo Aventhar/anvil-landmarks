@@ -73,6 +73,10 @@ export interface CanvasInput {
 	picture: { path: string; size: Size };
 	/** The image, frame and drawing layers shown, in order, lowest first. */
 	layers: CanvasLayer[];
+	/** The color areas take without one of their own: the scene's look, else the vault's; "" for none. */
+	areaColor?: string;
+	/** A terrain's color, by its name, or "". */
+	terrainColor?: (terrain: string) => string;
 }
 
 export interface CanvasChoices {
@@ -93,9 +97,13 @@ const TEXT_PAD = 34;
 const STATUS_COLOR = { open: "1", resolved: "4" } as const;
 const TOUR_COLORS = ["6", "5", "2", "3"];
 
-/** A color Canvas takes: "#rrggbb" as it is, "#rgb" spelled out; anything else, none. */
+/**
+ * A color Canvas takes: "#rrggbb" as it is, "#rgb" spelled out, a palette color by
+ * the value it falls back to; anything else, none.
+ */
 export function canvasColor(css: string): CanvasColor | undefined {
-	const value = css.trim().toLowerCase();
+	const fallback = /^var\(\s*--[\w-]+\s*,\s*(#[0-9a-f]{3,6})\s*\)$/i.exec(css.trim());
+	const value = (fallback ? fallback[1] : css).trim().toLowerCase();
 	if (/^#[0-9a-f]{6}$/.test(value)) return value;
 	const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(value);
 	return short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}` : undefined;
@@ -155,7 +163,12 @@ export function sceneCanvas(input: CanvasInput, choices: CanvasChoices, newId: (
 	for (const { ref, landmark } of shown) {
 		if (landmark.shape.kind !== "area") continue;
 		const box = bounds(landmark.shape.points);
-		const color = canvasColor(landmark.color) ?? (landmark.status ? STATUS_COLOR[landmark.status] : undefined);
+		// Its own color, its review's, its terrain's, or the scene's.
+		const color =
+			canvasColor(landmark.color) ??
+			(landmark.status ? STATUS_COLOR[landmark.status] : undefined) ??
+			(landmark.terrain ? canvasColor(input.terrainColor?.(landmark.terrain) ?? "") : undefined) ??
+			canvasColor(input.areaColor ?? "");
 		const group: CanvasNode = {
 			id: newId(),
 			type: "group",

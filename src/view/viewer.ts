@@ -17,13 +17,13 @@
 
 import { BoxKind, DrawShape, DrawStyle, Drawing, draggedBox, isBoxKind, outline, shapeAt, shapePath, thinned } from "../drawing/model";
 import { fittedSize, setSize } from "./fit-size";
-import { cellsText, gridCount, ruleGrid } from "../measure/grid-rules";
+import { cellsText, gridCount, gridTerrain, ruleGrid } from "../measure/grid-rules";
 import { App, Component, Keymap, MarkdownRenderer, Menu, TAbstractFile, TFile, setIcon } from "obsidian";
 import { BlockLandmark, Calibration, Corner, FogContent, Layer, LandmarkShape, Point, ReviewStatus, Scene, Size } from "../scene/types";
 import { measuring, onMeasuringChange } from "../measure/current";
 import { MeasureKind, figures, figuresText, formatNumber, lengthText, sceneRuler } from "../measure/measure";
 import { TravelTime, blockedText, travelText, travelTimes } from "../measure/travel";
-import { TerrainPart, findTerrain, hasTerrain, routeTerrain, terrainRegions, terrainText } from "../measure/terrain";
+import { DEFAULT_ROAD_WIDTH, TerrainPart, TerrainRegion, findTerrain, hasTerrain, routeTerrain, terrainRegions, terrainText } from "../measure/terrain";
 import { inZoomRange, readIcon } from "../scene/values";
 import { MouseButtons, ToolbarPlace } from "../settings";
 import { Look, blankLook, lookCss, mergeLooks } from "../look";
@@ -101,6 +101,9 @@ export function setMouseButtons(buttons: MouseButtons): void {
 
 /** How landmarks look in every scene: the setting, which a scene's own look changes. */
 let vaultLook: Look = blankLook();
+
+/** The vault's look, as settings have it. */
+export const currentVaultLook = (): Look => vaultLook;
 
 /** Sets the vault's look, and redraws the look of the viewers already showing. */
 export function setLook(look: Look): void {
@@ -1519,7 +1522,8 @@ export class SceneViewer extends Component {
 			return box.width * box.height;
 		};
 		for (const { ref, landmark } of [...shown].sort((a, b) => size(b.landmark.shape) - size(a.landmark.shape))) {
-			const group = drawShape(this.shapesEl, landmark.shape, refKey(ref));
+			const road = landmark.shape.kind === "path" && landmark.terrain ? (landmark.width ?? DEFAULT_ROAD_WIDTH) : null;
+			const group = drawShape(this.shapesEl, landmark.shape, refKey(ref), road);
 			// An area or road without a color of its own takes its terrain's.
 			const color = landmark.color || (landmark.terrain ? (findTerrain(measuring().terrains, landmark.terrain)?.color ?? "") : "");
 			if (group && color) group.setCssProps({ "--lm-mark-color": color });
@@ -1624,8 +1628,12 @@ export class SceneViewer extends Component {
 
 	/** How far a route goes through each terrain on this scene, block and note landmarks alike. */
 	private terrainOf(points: Point[]): TerrainPart[] {
+		return routeTerrain(points, this.terrainRegions());
+	}
+
+	private terrainRegions(): TerrainRegion[] {
 		const notes = this.notes().filter((n): n is NonNullable<typeof n> => n !== null);
-		return routeTerrain(points, terrainRegions([...this.options.scene.landmarks, ...notes]));
+		return terrainRegions([...this.options.scene.landmarks, ...notes]);
 	}
 
 	private landmark(ref: LandmarkRef): ReturnType<typeof landmarkAt> {
@@ -2185,7 +2193,12 @@ export class SceneViewer extends Component {
 		}
 		const length = cells !== null && onGrid ? cells * onGrid.pixels : pathLength(measured.points);
 		const line = measured.kind === "ruler" || measured.kind === "path";
-		const terrain = line ? this.terrainOf(measured.points) : [];
+		// On a grid with a rule, each step costs the terrain it goes into.
+		const terrain = !line
+			? []
+			: onGrid && cells !== null
+				? gridTerrain(onGrid.grid, onGrid.pixels, measured.points, onGrid.rule, this.terrainRegions())
+				: this.terrainOf(measured.points);
 		const through = hasTerrain(terrain) ? terrainText(terrain, measuring().terrains, ruler, measuring().decimals) : "";
 		if (through) {
 			const row = rows.createDiv({ cls: "lm-measure-row lm-measure-terrain" });

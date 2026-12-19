@@ -54,8 +54,8 @@ describe("fog layers in a scene block", () => {
 		const { scene, where } = read();
 		expect(where).toEqual([]);
 		const [fog, mist] = fogLayers(scene);
-		expect(fog.content).toEqual({ kind: "fog", file: "Drawings/Keep fog.svg", cleared: ["Hall", "cellar"], color: "#202830" });
-		expect(mist.content).toEqual({ kind: "fog", file: "", cleared: [], color: "" });
+		expect(fog.content).toEqual({ kind: "fog", file: "Drawings/Keep fog.svg", cleared: ["Hall", "cellar"], color: "#202830", soft: 0 });
+		expect(mist.content).toEqual({ kind: "fog", file: "", cleared: [], color: "", soft: 0 });
 		expect(mist.hidden).toBe(true);
 	});
 
@@ -64,6 +64,20 @@ describe("fog layers in a scene block", () => {
 		expect(read(writeScene(scene)).scene.layers).toEqual(scene.layers);
 		expect(writeScene(scene)).toContain("    fog: true\n");
 		expect(writeScene(scene)).toContain("    cleared: [Hall, cellar]\n");
+	});
+
+	it("read soft edges as pixels, true for the usual, and write them back", () => {
+		const soft = (value: string): { soft: number; where: string[] } => {
+			const { scene, where } = read(["picture: keep.png", "layers:", "  - name: Fog", "    fog: true", `    soft: ${value}`].join("\n"));
+			const content = scene.layers[0].content;
+			return { soft: content.kind === "fog" ? content.soft : -1, where };
+		};
+		expect(soft("30")).toEqual({ soft: 30, where: [] });
+		expect(soft("true")).toEqual({ soft: 24, where: [] });
+		expect(soft("false").soft).toBe(0);
+		expect(soft("fuzzy")).toEqual({ soft: 0, where: ["layers, item 1, soft"] });
+		const { scene } = read(["picture: keep.png", "layers:", "  - name: Fog", "    fog: true", "    soft: 30"].join("\n"));
+		expect(writeScene(scene)).toContain("    soft: 30\n");
 	});
 
 	it("won't hold fog and a picture in one layer", () => {
@@ -139,7 +153,7 @@ describe("the strokes file", () => {
 });
 
 describe("fog in words", () => {
-	const content = (cleared: string[], file: string): FogContent => ({ kind: "fog", file, cleared, color: "" });
+	const content = (cleared: string[], file: string): FogContent => ({ kind: "fog", file, cleared, color: "", soft: 0 });
 	it("says what's cleared", () => {
 		expect(fogText(content([], ""))).toBe("Fog, all covered");
 		expect(fogText(content(["Hall"], ""))).toBe("Fog: 1 area cleared");

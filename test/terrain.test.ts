@@ -14,8 +14,9 @@ import {
 import { defaultTravelModes, travelText, travelTimes } from "../src/measure/travel";
 import { Units } from "../src/measure/units";
 import { sceneRuler } from "../src/measure/measure";
-import { BlockLandmark, Point } from "../src/scene/types";
-import { readTerrain, migrateData } from "../src/settings";
+import { BlockLandmark, Grid, Point } from "../src/scene/types";
+import { gridTerrain } from "../src/measure/grid-rules";
+import { readTerrain, readTravelMode, migrateData } from "../src/settings";
 import { readSceneBlock } from "../src/scene/read";
 import { writeScene } from "../src/scene/write";
 
@@ -102,12 +103,16 @@ describe("terrain costs", () => {
 			{ terrain: "", pixels: 100 },
 			{ terrain: "Forest", pixels: 100 },
 		];
-		expect(routeCost(parts, terrains, "On foot")).toEqual({ factor: 1.5 });
-		expect(routeCost(parts, terrains, "Horse")).toEqual({ factor: 2 });
-		expect(routeCost([{ terrain: "water", pixels: 5 }], terrains, "On foot")).toEqual({ blocked: "Water" });
-		expect(routeCost([{ terrain: "Water", pixels: 5 }], terrains, "Riverboat")).toEqual({ factor: 1 });
+		expect(routeCost(parts, terrains, { name: "On foot" })).toEqual({ factor: 1.5 });
+		expect(routeCost(parts, terrains, { name: "Horse" })).toEqual({ factor: 2 });
+		expect(routeCost([{ terrain: "water", pixels: 5 }], terrains, { name: "On foot" })).toEqual({ blocked: "Water" });
+		expect(routeCost([{ terrain: "Water", pixels: 5 }], terrains, { name: "Riverboat" })).toEqual({ factor: 1 });
+		// Open ground at a mode's own cost: a boat that keeps to water.
+		expect(routeCost(parts, terrains, { name: "Riverboat", ground: "impassable" })).toEqual({ blocked: "open ground" });
+		expect(routeCost([{ terrain: "Water", pixels: 5 }], terrains, { name: "Riverboat", ground: "impassable" })).toEqual({ factor: 1 });
+		expect(routeCost(parts, terrains, { name: "Cart", ground: 2 })).toEqual({ factor: 2 });
 		// A terrain not in settings counts as open ground.
-		expect(routeCost([{ terrain: "Bog", pixels: 5 }], terrains, "On foot")).toEqual({ factor: 1 });
+		expect(routeCost([{ terrain: "Bog", pixels: 5 }], terrains, { name: "On foot" })).toEqual({ factor: 1 });
 	});
 
 	it("says how far a route goes through each terrain", () => {
@@ -118,6 +123,22 @@ describe("terrain costs", () => {
 			{ terrain: "Bog", pixels: 50 },
 		];
 		expect(terrainText(parts, terrains, ruler, "auto")).toBe("Forest 3 mi · open ground 1 mi · Bog (not in Settings) 0.5 mi");
+	});
+});
+
+describe("terrain on a grid", () => {
+	const grid: Grid = { kind: "square", size: 10, unit: "", orientation: "flat", offset: { x: 0, y: 0 }, angle: 0 };
+
+	it("charges each step the terrain it goes into", () => {
+		const regions = terrainRegions([area(square(50, 0, 50), "Forest")]);
+		// Ten steps along the row, landing at 15, 25 ... 105: five of them in the forest.
+		expect(near(gridTerrain(grid, 10, [{ x: 5, y: 5 }, { x: 105, y: 5 }], "steps", regions))).toEqual({ "": 50, Forest: 50 });
+	});
+
+	it("leaves a straight grid, or no terrain, to the route", () => {
+		const regions = terrainRegions([area(square(50, -50, 50), "Forest")]);
+		expect(gridTerrain(grid, 10, [{ x: 5, y: 5 }, { x: 105, y: 5 }], "straight", regions)).toEqual([]);
+		expect(gridTerrain(grid, 10, [{ x: 5, y: 5 }, { x: 105, y: 5 }], "steps", [])).toEqual([]);
 	});
 });
 
@@ -178,5 +199,7 @@ describe("terrain in blocks and settings", () => {
 		expect(migrateData({ terrains: [] }).terrains).toEqual([]);
 		expect(readTerrain({ name: "Bog", cost: 4, modes: { Horse: "impassable", Cart: -1 } })).toEqual({ name: "Bog", cost: 4, color: "", modes: { Horse: "impassable" } });
 		expect(readTerrain({ name: "Bog" })).toBeNull();
+		expect(readTravelMode({ name: "Boat", speed: "5 knots", ground: "impassable" })).toMatchObject({ ground: "impassable" });
+		expect(readTravelMode({ name: "Walk", speed: "3 mph", ground: 1 })).not.toHaveProperty("ground");
 	});
 });

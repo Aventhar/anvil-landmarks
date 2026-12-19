@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.6.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.7.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * What Anvil-Landmarks offers the rest of the suite.
  *
@@ -7,7 +7,8 @@
  * compiler holds the two together.
  *
  * Version 2. Adding a method keeps the version; removing or changing one raises it.
- * Version 2 replaced the window's `height` with `viewSize` and `align`.
+ * Version 2 replaced the window's `height` with `viewSize` and `align`; kit 1.7.0
+ * added `tour` and `compare`, which keeps it version 2.
  */
 
 import type { Component } from "obsidian";
@@ -48,6 +49,13 @@ export interface SceneWindowSpec {
 	viewSize?: string | null;
 	/** Where the window sits when it's narrower than the note. Left out, centered. */
 	align?: LandmarksAlign | null;
+	/** Opens on a tour of the scene's, by name, at its first stop. */
+	tour?: string | null;
+	/**
+	 * Opens before/after, written as in a block's `compare:`: "Old map | New map", each
+	 * side a view, a layer, or "Picture alone". Left out, the scene's own, if any.
+	 */
+	compare?: string | null;
 }
 
 export interface AnvilLandmarksApi extends AnvilApi {

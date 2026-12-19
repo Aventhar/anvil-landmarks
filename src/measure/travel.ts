@@ -7,7 +7,7 @@
 
 import { Scene } from "../scene/types";
 import { sceneRuler } from "./measure";
-import { TerrainDef, TerrainPart, routeCost } from "./terrain";
+import { Cost, TerrainDef, TerrainPart, routeCost } from "./terrain";
 import { Unit, UnitDef, Units, pluralOf, timeBase } from "./units";
 
 /** A travel mode as settings keep it. */
@@ -19,6 +19,11 @@ export interface TravelModeDef {
 	speed: string;
 	/** Hours of travel in a day, or null for traveling round the clock. */
 	hoursPerDay: number | null;
+	/**
+	 * Its cost on ground no terrain covers, when it isn't ×1: impassable for a riverboat
+	 * that keeps to water. Left out when ×1.
+	 */
+	ground?: Cost;
 }
 
 /** The modes a vault starts with, for the samples to work out of the box. */
@@ -160,7 +165,7 @@ export function travelTimes(
 		if (speed.distance.root !== unit.root) {
 			return { name: mode.name, icon, problem: `goes in ${speed.distance.def.name}s, which don't convert from ${unit.def.name}s.` };
 		}
-		const cost = routeCost(terrain, settings.terrains, mode.name);
+		const cost = routeCost(terrain, settings.terrains, mode);
 		if ("blocked" in cost) return { name: mode.name, icon, blocked: cost.blocked };
 		const distance = pixels * cost.factor * ruler.perPixel * unit.factor;
 		const perSecond = (speed.amount * speed.distance.factor) / speed.per.factor;

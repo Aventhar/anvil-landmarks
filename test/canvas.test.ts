@@ -85,6 +85,17 @@ describe("a scene as a canvas", () => {
 		expect(nodes.findIndex((n) => n.type === "group" && n.label === "Pond")).toBeLessThan(nodes.findIndex((n) => n.type === "text"));
 	});
 
+	it("colors an area without its own color by its terrain, else the scene's", () => {
+		const scene = read();
+		const input = { name: "Garden", scene, notes: [], picture: { path: "Maps/garden.png", size: { width: 1000, height: 800 } }, layers: [] };
+		const pond = (nodes: CanvasNode[]): CanvasNode | undefined => nodes.find((n) => n.type === "group" && n.label === "Pond");
+		expect(pond(sceneCanvas(input, { layers: false, tours: false }, ids()).nodes)?.color).toBeUndefined();
+		expect(pond(sceneCanvas({ ...input, areaColor: "#a33b2a" }, { layers: false, tours: false }, ids()).nodes)?.color).toBe("#a33b2a");
+		scene.landmarks[1].terrain = "Water";
+		const watery = { ...input, areaColor: "#a33b2a", terrainColor: (t: string) => (t === "Water" ? "#3a6fa0" : "") };
+		expect(pond(sceneCanvas(watery, { layers: false, tours: false }, ids()).nodes)?.color).toBe("#3a6fa0");
+	});
+
 	it("puts a path's card halfway along, with its review line and status color", () => {
 		const card = byText(build().nodes, "Hedge");
 		expect(card?.type === "text" && card.text).toBe("**Hedge**\n\n4 · Open");
@@ -124,6 +135,7 @@ describe("canvas helpers", () => {
 		expect(canvasColor("#abc")).toBe("#aabbcc");
 		expect(canvasColor("red")).toBeUndefined();
 		expect(canvasColor("")).toBeUndefined();
+		expect(canvasColor("var(--anvil-color-rust, #A33B2A)")).toBe("#a33b2a");
 	});
 
 	it("write a card's number without a status", () => {

@@ -78,6 +78,7 @@ const LAYER_KEYS = new Set([
 	"drawing",
 	"grid",
 	"fog",
+	"soft",
 	"cleared",
 	"color",
 	"weight",
@@ -361,7 +362,7 @@ function readLayers(value: unknown, check: Checker, key: string): Layer[] {
 				: drawing
 					? { kind: "drawing", file: drawing }
 					: hasFog
-						? { kind: "fog", file: fogFile, cleared: names(item.cleared), color: text(item.color) }
+						? { kind: "fog", file: fogFile, cleared: names(item.cleared), color: text(item.color), soft: softOf(item.soft, `${where}, soft`, check) }
 						: { kind: "group" };
 		if (hasGrid) {
 			const grid = readGrid(item.grid);
@@ -396,6 +397,18 @@ function readLayers(value: unknown, check: Checker, key: string): Layer[] {
 		});
 	});
 	return layers;
+}
+
+/** A fog's soft edges: `soft: 30` pixels, `soft: true` for the usual, else sharp. */
+export const SOFT_FOG = 24;
+
+function softOf(value: unknown, where: string, check: Checker): number {
+	if (value === undefined || value === null || value === "" || value === false) return 0;
+	if (value === true) return SOFT_FOG;
+	const n = typeof value === "number" ? value : Number(value);
+	if (Number.isFinite(n) && n >= 0) return n;
+	check.warn(where, "should be how far the edges fade, in picture pixels, such as 24, or true. The edges stay sharp for now.");
+	return 0;
 }
 
 function readLandmarks(value: unknown, check: Checker): BlockLandmark[] {

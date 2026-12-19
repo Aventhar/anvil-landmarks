@@ -7,6 +7,7 @@
  */
 
 import { tourNamed } from "./tour/tour";
+import { readCompareText } from "./compare/compare";
 import { App, Component, TAbstractFile, TFile, debounce } from "obsidian";
 import { SceneWindowSpec } from "./kit/contracts/landmarks";
 import { SceneTarget } from "./editor/save";
@@ -46,9 +47,9 @@ export async function firstScene(app: App, file: TFile): Promise<{ scene: Scene;
 export interface WindowPlace {
 	viewSize: ViewSize | null;
 	align: ViewerAlign;
-	/** A tour to open on, by name, or "": a block's own, not yet in the contract. */
+	/** A tour to open on, by name, or "". */
 	tour?: string;
-	/** Two sides to open compared, over the scene's own; a block's own, not yet in the contract. */
+	/** Two sides to open compared, over the scene's own. */
 	compare?: { left: string; right: string } | null;
 }
 
@@ -101,7 +102,9 @@ export function drawWindow(
 		problems.unshift(...asked.problems);
 		const focus = spec.focus ? findFocus(scene, notes, spec.focus) : null;
 		if (spec.focus && !focus) problems.push(`No landmark in the scene goes by "${spec.focus}", so the window shows the whole picture.`);
-		const tour = place?.tour ?? "";
+		const tour = place?.tour ?? spec.tour ?? "";
+		const compare = place?.compare ?? (spec.compare ? readCompareText(spec.compare) : null);
+		if (spec.compare && !place && !compare) problems.push(`"${spec.compare}" isn't two sides to compare, such as Old map | New map.`);
 		if (tour && !tourNamed(scene, tour)) problems.push(`The scene has no tour called "${tour}".`);
 		const target: SceneTarget = { file, index: found.index };
 		viewer = life.addChild(
@@ -112,7 +115,7 @@ export function drawWindow(
 				inTab: false,
 				notes,
 				camera,
-				start: { focus, zoom: spec.zoom ?? null, study: spec.study ?? null, tour: tour || null, compare: place?.compare ?? null },
+				start: { focus, zoom: spec.zoom ?? null, study: spec.study ?? null, tour: tour || null, compare },
 				openInTab: () => void host.openInTab(file, found.index),
 				edit: host.editScene ? () => host.editScene?.(target) : undefined,
 				sidebar: () => host.showSidebar(target),

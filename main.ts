@@ -26,7 +26,7 @@ import { onApi, publishApi } from "./src/kit/registry";
 import { AnvilLandmarksApi, LANDMARKS_API_VERSION, LANDMARKS_PLUGIN_ID } from "./src/kit/contracts/landmarks";
 import { WindowHost, drawWindow } from "./src/window";
 import { ExportSceneModal, ImportSceneModal, SceneExchangeHost, SceneFileModal } from "./src/exchange/scene-exchange";
-import { CanvasExportModal } from "./src/exchange/canvas-export";
+import { CanvasExportModal, CanvasFileModal, importCanvasAndOpen } from "./src/exchange/canvas-export";
 import { fogHost } from "./src/fog/fog-files";
 import { BASES_VIEW_ID, SceneBaseView, sceneBaseOptions } from "./src/bases/scene-base-view";
 import { SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
@@ -244,6 +244,26 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				return true;
 			},
 		});
+		this.addCommand({
+			id: "import-scene-canvas",
+			name: "Make a scene from a canvas",
+			callback: () => {
+				const active = this.app.workspace.getActiveFile();
+				if (active?.extension === "canvas") void importCanvasAndOpen(this.app, active);
+				else new CanvasFileModal(this.app, (file) => void importCanvasAndOpen(this.app, file)).open();
+			},
+		});
+		this.registerEvent(
+			this.app.workspace.on("file-menu", (menu, file) => {
+				if (!(file instanceof TFile) || file.extension !== "canvas") return;
+				menu.addItem((item) =>
+					item
+						.setTitle("Make a scene from this canvas")
+						.setIcon("map")
+						.onClick(() => void importCanvasAndOpen(this.app, file))
+				);
+			})
+		);
 		this.addCommand({
 			id: "import-scene",
 			name: "Import scene",
