@@ -488,10 +488,12 @@ button.anvil-color-swatch:focus-visible {
 
 /*
  * The look: the vault's, with the scene's over it, set on the viewer as --lm-look-*
- * properties (empty for the theme's). A landmark's own color is --lm-mark-color.
+ * properties (empty for the theme's). A landmark's own color is --lm-mark-color, and
+ * its own pin size --lm-mark-pin and --lm-mark-icon.
  */
 .anvil-landmarks .lm-mark {
-	--lm-pin: var(--lm-look-pin, 28px);
+	--lm-pin: var(--lm-mark-pin, var(--lm-look-pin, 28px));
+	--lm-icon: var(--lm-mark-icon, var(--lm-look-icon, 16px));
 	--lm-mark-accent: var(--lm-mark-color, var(--lm-look-color, var(--interactive-accent)));
 	position: absolute;
 	left: var(--lm-mark-x, 0);
@@ -619,20 +621,20 @@ button.anvil-color-swatch:focus-visible {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: var(--lm-look-icon, 16px);
-	height: var(--lm-look-icon, 16px);
+	width: var(--lm-icon, 16px);
+	height: var(--lm-icon, 16px);
 	line-height: 1;
 }
 
 .anvil-landmarks .lm-mark-icon svg {
-	width: var(--lm-look-icon, 16px);
-	height: var(--lm-look-icon, 16px);
+	width: var(--lm-icon, 16px);
+	height: var(--lm-icon, 16px);
 }
 
 /* An emoji or a font's character, drawn as text. */
 .anvil-landmarks .lm-icon-text {
 	font-family: var(--lm-icon-font, inherit);
-	font-size: calc(var(--lm-look-icon, 16px) - 1px);
+	font-size: calc(var(--lm-icon, 16px) - 1px);
 }
 
 .anvil-landmarks .lm-icon-image {
@@ -647,44 +649,63 @@ button.anvil-color-swatch:focus-visible {
 	color: var(--text-faint);
 }
 
+/*
+ * A label sits beside its pin, at one of its sides or corners: --lm-label-x and -y are
+ * -1, 0 or 1 (left or up, middle, right or down), the landmark's own over the look's,
+ * bottom when neither says. It's set out from the pin's middle by half the pin and a
+ * gap, and turned so its near edge or corner faces the pin.
+ */
 .anvil-landmarks .lm-mark-label {
+	--lm-label-x: var(--lm-mark-label-x, var(--lm-look-label-x, 0));
+	--lm-label-y: var(--lm-mark-label-y, var(--lm-look-label-y, 1));
+	--lm-label-gap: calc(var(--lm-pin) / 2 + 4px);
 	position: absolute;
-	top: calc(var(--lm-pin) / 2 + 4px);
-	left: 0;
+	top: calc(var(--lm-label-y) * var(--lm-label-gap));
+	left: calc(var(--lm-label-x) * var(--lm-label-gap));
 	max-width: 14em;
 	overflow: hidden;
 	padding: 0 var(--anvil-space-2);
 	border-radius: var(--anvil-radius-s);
-	background-color: var(--lm-look-label-background, var(--background-primary));
-	color: var(--lm-look-label-color, var(--text-normal));
-	font-family: var(--lm-look-label-font, inherit);
-	font-size: var(--lm-look-label-size, var(--anvil-text-small));
+	background-color: var(--lm-mark-label-background, var(--lm-look-label-background, var(--background-primary)));
+	color: var(--lm-mark-label-color, var(--lm-look-label-color, var(--text-normal)));
+	font-family: var(--lm-mark-label-font, var(--lm-look-label-font, inherit));
+	font-size: var(--lm-mark-label-size, var(--lm-look-label-size, var(--anvil-text-small)));
 	line-height: 1.5;
 	white-space: nowrap;
 	text-overflow: ellipsis;
-	transform: translateX(-50%);
+	transform: translate(calc(-50% + var(--lm-label-x) * 50%), calc(-50% + var(--lm-label-y) * 50%));
 	box-shadow: var(--shadow-s);
 }
 
 /* Labels with no background: no shadow either, but a halo so they read on the picture. */
-.anvil-landmarks .lm-viewer.is-labels-bare .lm-mark .lm-mark-label {
+.anvil-landmarks .lm-viewer.is-labels-bare .lm-mark:not(.has-label-background) .lm-mark-label,
+.anvil-landmarks .lm-mark.is-label-bare .lm-mark-label {
 	box-shadow: none;
 	text-shadow: 0 0 3px var(--background-primary), 0 0 2px var(--background-primary);
 }
 
 /*
- * Labels shown only when pointed at, or never. Pointed at, focused, selected or open
- * shows one in "pointed"; study mode's answers show theirs either way.
+ * Labels shown only when pointed at, only when clicked, or never: the scene's look, or
+ * a landmark's own. Pointed at, focused, selected or open shows one in "pointed"; open,
+ * selected or focused in "clicked"; study mode's answers show theirs either way.
  */
-.anvil-landmarks .lm-viewer.is-labels-never .lm-mark:not(.is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
-.anvil-landmarks .lm-viewer.is-labels-pointed .lm-mark:not(:hover, :focus-visible, .is-lit, .is-open, .is-selected, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label {
+.anvil-landmarks .lm-viewer.is-labels-never .lm-mark:not(.has-label-shown, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
+.anvil-landmarks .lm-viewer.is-labels-pointed .lm-mark:not(.has-label-shown, :hover, :focus-visible, .is-lit, .is-open, .is-selected, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
+.anvil-landmarks .lm-viewer.is-labels-clicked .lm-mark:not(.has-label-shown, .is-open, .is-selected, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
+.anvil-landmarks .lm-mark.is-label-never:not(.is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
+.anvil-landmarks .lm-mark.is-label-pointed:not(:hover, :focus-visible, .is-lit, .is-open, .is-selected, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
+.anvil-landmarks .lm-mark.is-label-clicked:not(.is-open, .is-selected, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label {
 	display: none;
 }
 
-/* An area or path with a label and no icon: just the label, in its middle. */
+/*
+ * An area or path with a label and no icon: just the label, on its middle, unless the
+ * landmark gives it a position of its own; then it sits that way from the middle.
+ */
 .anvil-landmarks .lm-mark.is-plain .lm-mark-label {
-	top: 0;
-	transform: translate(-50%, -50%);
+	--lm-label-x: var(--lm-mark-label-x, 0);
+	--lm-label-y: var(--lm-mark-label-y, 0);
+	--lm-label-gap: 4px;
 }
 
 /* An area or path with neither: a small dot, to point at and focus. */

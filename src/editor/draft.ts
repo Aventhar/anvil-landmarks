@@ -198,6 +198,7 @@ export function addShape(scene: Scene, shape: LandmarkShape, layer = ""): number
 		id: "",
 		zoom: null,
 		color: "",
+		size: null,
 		status: null,
 		number: "",
 		terrain: "",

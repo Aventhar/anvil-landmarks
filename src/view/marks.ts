@@ -10,6 +10,7 @@ import { fontFamilyCss } from "../kit/glyphs";
 import { BlockLandmark, LandmarkIcon, LandmarkShape, Point } from "../scene/types";
 import { anchorOf, pointsAttr } from "./shapes";
 import { landmarkName } from "../editor/draft";
+import { PIN_PIXELS, labelLookCss } from "../look";
 
 /** The icon a landmark without one is drawn with, and one whose icon can't be found. */
 export const DEFAULT_ICON = "map-pin";
@@ -60,7 +61,8 @@ export function drawIcon(el: HTMLElement, icon: LandmarkIcon | null, app: App, s
 }
 
 /**
- * One mark: a focusable pin and label, named for screen readers. A point's sits on it;
+ * One mark: a focusable pin and label, named for screen readers. The label sits below
+ * the pin unless the look or the landmark puts it at another side or corner. A point's sits on it;
  * an area's in its middle and a path's halfway along, where an area or path with a
  * label and no icon shows just the label, and one with neither a small dot.
  */
@@ -73,6 +75,7 @@ export function drawMark(parent: HTMLElement, landmark: BlockLandmark, key: stri
 	});
 	placeMark(mark, anchorOf(shape));
 	if (landmark.color) mark.setCssProps({ "--lm-mark-color": landmark.color });
+	if (landmark.size) mark.setCssProps({ "--lm-mark-pin": `${PIN_PIXELS[landmark.size].pin}px`, "--lm-mark-icon": `${PIN_PIXELS[landmark.size].icon}px` });
 	const point = shape.kind === "point";
 	if (point || landmark.icon) {
 		const pin = mark.createDiv({ cls: "lm-mark-pin", attr: { "aria-hidden": "true" } });
@@ -81,7 +84,15 @@ export function drawMark(parent: HTMLElement, landmark: BlockLandmark, key: stri
 		mark.createDiv({ cls: "lm-mark-dot", attr: { "aria-hidden": "true" } });
 	}
 	mark.toggleClass("is-plain", !point && !landmark.icon && landmark.label !== "");
-	if (landmark.label) mark.createDiv({ cls: "lm-mark-label", text: landmark.label, attr: { "aria-hidden": "true" } });
+	if (landmark.label) {
+		mark.createDiv({ cls: "lm-mark-label", text: landmark.label, attr: { "aria-hidden": "true" } });
+		// Its own label settings, over the scene's.
+		if (landmark.labelLook) {
+			const css = labelLookCss(landmark.labelLook);
+			mark.setCssProps(css.props);
+			for (const [cls, on] of Object.entries(css.classes)) mark.toggleClass(cls, on);
+		}
+	}
 	// In a review: its number on a badge, and resolved ones faded with a check.
 	if (landmark.status) mark.addClass(`is-review-${landmark.status}`);
 	const number = badgeText(landmark.number);

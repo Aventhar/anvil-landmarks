@@ -16,7 +16,9 @@
 
 import { BlockLandmark, LandmarkShape, Point, ReviewStatus, ZoomRange } from "./types";
 import { currentColor } from "../palette-colors";
-import { isColor, readIcon, readPoint, readPoints, readStatus, readZoomRange } from "./values";
+import { isColor, readIcon, readPinSize, readPoint, readPoints, readStatus, readZoomRange } from "./values";
+import { LABEL_LOOK_KEYS, labelLookEntries, readLabelLook } from "../look";
+import type { LabelLook, PinSize } from "../look";
 import { iconText, num, zoomRangeText } from "./write";
 
 /** A note's zoom range, or null when it has none or it can't be read: the note still shows. */
@@ -50,6 +52,13 @@ export const NOTE_PROPERTIES = {
 	label: "landmark-label",
 	zoom: "landmark-zoom",
 	color: "landmark-color",
+	size: "landmark-size",
+	labelShown: "landmark-label-shown",
+	labelPosition: "landmark-label-position",
+	labelColor: "landmark-label-color",
+	labelBackground: "landmark-label-background",
+	labelFont: "landmark-label-font",
+	labelSize: "landmark-label-size",
 	status: "landmark-status",
 	number: "landmark-number",
 	terrain: "landmark-terrain",
@@ -118,10 +127,13 @@ export function readNoteLandmark(frontmatter: Record<string, unknown>, note: { p
 			id: "",
 			zoom: zoomOf(frontmatter[P.zoom]),
 			color: colorProperty(frontmatter[P.color]),
+			size: sizeOf(frontmatter[P.size]),
 			status: statusOf(frontmatter[P.status]),
 			number: text(frontmatter[P.number]),
 			terrain: shape.kind === "point" ? "" : text(frontmatter[P.terrain]),
 			width: shape.kind === "path" ? widthOf(frontmatter[P.width]) : null,
+			// A label setting that can't be read is left out, as a bad color is.
+			...labelLookOf(frontmatter),
 			note: note.path,
 		},
 	};
@@ -149,6 +161,8 @@ export function noteProperties(landmark: BlockLandmark, onScene: string, basenam
 		[P.label]: landmark.label && landmark.label !== basename ? landmark.label : undefined,
 		[P.zoom]: landmark.zoom ? zoomRangeText(landmark.zoom) : undefined,
 		[P.color]: landmark.color ? currentColor(landmark.color) : undefined,
+		[P.size]: landmark.size ?? undefined,
+		...labelProperties(landmark.labelLook),
 		[P.status]: landmark.status ?? undefined,
 		[P.number]: landmark.number || undefined,
 		[P.terrain]: shape.kind !== "point" && landmark.terrain ? landmark.terrain : undefined,
@@ -169,8 +183,28 @@ export function noteNameFor(label: string): string {
 	return name || "Landmark";
 }
 
+/** A note landmark's pin size, or null when it has none or it isn't one. */
+function sizeOf(value: unknown): PinSize | null {
+	const read = readPinSize(value);
+	return "value" in read ? read.value : null;
+}
+
 /** A note landmark's color, or "" when it has none or it isn't one. */
 function colorProperty(value: unknown): string {
 	const color = text(value);
 	return isColor(color) ? color : "";
+}
+
+/** A note landmark's own label settings, from its landmark-label- properties: none when it has none. */
+function labelLookOf(frontmatter: Record<string, unknown>): { labelLook?: LabelLook } {
+	const look = readLabelLook(frontmatter, "landmark-", () => undefined);
+	return look ? { labelLook: look } : {};
+}
+
+/** The landmark-label- properties for a landmark's label settings, undefined for each it doesn't set. */
+function labelProperties(look: LabelLook | null | undefined): Record<string, unknown> {
+	const props: Record<string, unknown> = {};
+	for (const key of Object.keys(LABEL_LOOK_KEYS)) props[`landmark-${key}`] = undefined;
+	for (const [key, value] of labelLookEntries(look)) props[`landmark-${key}`] = value;
+	return props;
 }

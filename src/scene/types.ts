@@ -4,7 +4,7 @@
  * its top-left corner: x to the right, y down.
  */
 
-import type { Look } from "../look";
+import type { LabelLook, Look, PinSize } from "../look";
 
 export interface Point {
 	x: number;
@@ -122,6 +122,10 @@ export interface BlockLandmark {
 	zoom: ZoomRange | null;
 	/** Its pin's and outline's color, or "" for the scene's. */
 	color: string;
+	/** Its pin's size, or null for the scene's. */
+	size: PinSize | null;
+	/** Its label's own settings (when it shows, where, color, background, font, size), over the scene's; none when it has none. */
+	labelLook?: LabelLook | null;
 	/** In a review: still to deal with, or dealt with; null when it isn't in one. */
 	status: ReviewStatus | null;
 	/** What it's numbered in a review, shown on its pin: "3", "A2"; "" for none. */

@@ -5,6 +5,7 @@
  */
 
 import { PICTURE_EXTENSIONS, isPicture } from "../kit/pictures";
+import type { PinSize } from "../look";
 import { Calibration, Grid, LandmarkIcon, Point, ReviewStatus, Scale, Size, ViewerAlign, VIEWER_ALIGNS, ViewSize, ZoomRange } from "./types";
 
 export type Read<T> = { value: T } | { problem: string };
@@ -270,6 +271,13 @@ export function readZoomLevel(value: unknown): Read<number> {
 }
 
 /** "open" or "resolved", with other words people use for them: to do, done, fixed, closed. */
+/** A landmark's own pin size: small, medium or large (s, m and l will do). */
+export function readPinSize(value: unknown): Read<PinSize> {
+	const word = typeof value === "string" ? value.trim().toLowerCase() : "";
+	const size = ({ s: "small", m: "medium", l: "large" } as Record<string, PinSize>)[word] ?? word;
+	return size === "small" || size === "medium" || size === "large" ? ok(size) : bad("should be small, medium or large.");
+}
+
 export function readStatus(value: unknown): Read<ReviewStatus> {
 	const word = typeof value === "string" ? value.trim().toLowerCase() : typeof value === "boolean" ? (value ? "resolved" : "open") : "";
 	if (["open", "todo", "to do", "new", "unresolved"].includes(word)) return ok("open");

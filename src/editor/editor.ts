@@ -42,7 +42,7 @@ import { GridPreset, freeLayerName, presetFrom, presetLayer } from "../grid-pres
 import { GridPresetModal, presetMenu } from "../grid-modals";
 import { GridTarget, gridFields } from "../grid-fields";
 import { zoomField } from "../zoom-field";
-import { Look, blankLook, isBlankLook } from "../look";
+import { LabelLook, Look, PIN_NAMES, PIN_SIZES, PinSize, blankLabelLook, blankLook, isBlankLabelLook, isBlankLook, mergeLooks } from "../look";
 import { drawLookRows, lookRows } from "../look-fields";
 import { PictureFileModal } from "../picture-modal";
 import { CORNERS, DEFAULT_OFFSET, DEFAULT_OVERLAY_WIDTH, DEFAULT_SCALE_BAR_WIDTH } from "../overlays";
@@ -2447,6 +2447,56 @@ export class SceneEditor extends Component {
 						this.renderSelected();
 					})
 			);
+		// Only what has a pin: a point, or an area or path with an icon.
+		if (landmark.shape.kind === "point" || landmark.icon) {
+			const draft = (this.state as EditorState).draft;
+			const scenes = PIN_NAMES[draft.look?.pin ?? this.host.data.look.pin ?? "medium"];
+			new Setting(el)
+				.setName("Pin size")
+				.setDesc("Its pin and icon. Make the capital bigger than the villages, or a minor note smaller.")
+				.addDropdown((d) => {
+					d.addOption("", `Scene's (${scenes})`);
+					for (const size of PIN_SIZES) d.addOption(size, PIN_NAMES[size]);
+					d.setValue(landmark.size ?? "").onChange((value) => {
+						landmark.size = (value || null) as PinSize | null;
+						this.changed(true, false);
+					});
+				});
+		}
+		if (landmark.label) this.labelFields(el, landmark);
+	}
+
+	/** A landmark's own label settings, each over the scene's look: when it shows, where, and how it looks. */
+	private labelFields(el: HTMLElement, landmark: BlockLandmark): void {
+		const draft = (this.state as EditorState).draft;
+		new Setting(el).setName("Label").setHeading().setDesc("This landmark's label. What's left as the scene's follows the scene's look.");
+		const rowsEl = el.createDiv();
+		// The look's label fields, over the scene's merged look; written back as the landmark's own.
+		const look: Look = { ...blankLook(), ...(landmark.labelLook ?? {}) };
+		const draw = (): void => {
+			rowsEl.empty();
+			drawLookRows(
+				rowsEl,
+				lookRows(
+					{
+						app: this.app,
+						look,
+						under: mergeLooks(this.host.data.look, draft.look),
+						underName: "scene's",
+						fonts: () => this.host.fontFamilies(),
+						changed: (redraw) => {
+							const own = blankLabelLook();
+							for (const key of Object.keys(own) as Array<keyof LabelLook>) (own as Record<string, unknown>)[key] = look[key];
+							landmark.labelLook = isBlankLabelLook(own) ? null : own;
+							this.changed(false, false);
+							if (redraw) draw();
+						},
+					},
+					"label"
+				)
+			);
+		};
+		draw();
 	}
 
 	/** An area's or a path's terrain, and a road's width. */

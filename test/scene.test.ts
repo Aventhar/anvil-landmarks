@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readSceneBlock } from "../src/scene/read";
+import { writeScene } from "../src/scene/write";
 import { Scene, SceneWindow } from "../src/scene/types";
 import { readCalibration, readGrid, readIcon, readPoint, readPoints, readScale, readSize } from "../src/scene/values";
 
@@ -150,6 +151,7 @@ describe("a scene block", () => {
 			id: "",
 			zoom: null,
 			color: "",
+			size: null,
 			status: null,
 			number: "",
 			terrain: "",
@@ -208,6 +210,57 @@ landmarks:
 		const { block, problems } = readSceneBlock("picture: a.png\nzooom: 2\nlandmarks:\n  - at: 1, 2\n    colour: red");
 		expect(block).not.toBeNull();
 		expect(problems.map((p) => p.where)).toEqual(["zooom", "landmarks, item 1, colour"]);
+	});
+
+	it("reads and writes a landmark's own pin size", () => {
+		const { block, problems } = readSceneBlock(
+			["picture: Map.png", "landmarks:", "  - at: 10, 10", "    size: Large", "  - at: 20, 20", "    size: s", "  - at: 30, 30", "    size: huge"].join("\n")
+		);
+		if (block?.kind !== "scene") throw new Error("no scene");
+		expect(block.landmarks.map((l) => l.size)).toEqual(["large", "small", null]);
+		expect(problems.map((p) => p.message)).toEqual([expect.stringContaining("should be small, medium or large.")]);
+		expect(writeScene(block)).toContain("    size: large\n");
+		const again = readSceneBlock(writeScene(block)).block;
+		expect(again?.kind === "scene" && again.landmarks.map((l) => l.size)).toEqual(["large", "small", null]);
+	});
+
+	it("reads and writes a landmark's own label settings", () => {
+		const { block, problems } = readSceneBlock(
+			[
+				"picture: Map.png",
+				"landmarks:",
+				"  - at: 10, 10",
+				"    label: Keep",
+				"    label-shown: on click",
+				"    label-position: top left",
+				"    label-color: white",
+				"    label-background: none",
+				"    label-font: Georgia",
+				"    label-size: 16px",
+				"  - at: 20, 20",
+				"    label: Plain",
+				"  - at: 30, 30",
+				"    label: Odd",
+				"    label-position: sideways",
+			].join("\n")
+		);
+		if (block?.kind !== "scene") throw new Error("no scene");
+		expect(block.landmarks[0].labelLook).toEqual({
+			labels: "clicked",
+			labelPosition: "top-left",
+			labelColor: "white",
+			labelBackground: "none",
+			labelFont: "Georgia",
+			labelSize: 16,
+		});
+		expect(block.landmarks[1].labelLook).toBeUndefined();
+		expect(block.landmarks[2].labelLook).toBeUndefined();
+		expect(problems.map((p) => p.where)).toEqual(["landmarks, item 3, label-position"]);
+		const written = writeScene(block);
+		expect(written).toContain("    label-shown: clicked\n    label-position: top-left\n");
+		expect(written).toContain("    label-size: 16\n");
+		const again = readSceneBlock(written).block;
+		expect(again?.kind === "scene" && again.landmarks[0].labelLook).toEqual(block.landmarks[0].labelLook);
 	});
 
 	it("ignores a bad optional value, keeping the rest", () => {

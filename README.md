@@ -84,11 +84,16 @@ editor and drawing are desktop only.
 - **Areas and paths**: an area is any outline (a room, a country, a face), a path a
   line through points (a route, a wire). Pointing at one lights it up, and its label
   sits in its middle or halfway along.
-- **Look**: pin size and color, when labels show (always, when pointed at, or
-  never), the lift when pointed at, and labels' color, background, font and size,
-  with the fonts from Anvil-Tools' Import fonts tool offered. Set for every scene in
-  Settings, changed for one scene in the editor (`look:` in its block), and a color
-  of its own for any landmark (`color:`, or `landmark-color` on a note).
+- **Look**: pin size and color, when labels show (always, when pointed at, when
+  clicked, or never), where labels sit (below the pin, or any side or corner), the
+  lift when pointed at, and labels' color, background, font and size, with the fonts
+  from Anvil-Tools' Import fonts tool offered. Set for every scene in Settings,
+  changed for one scene in the editor (`look:` in its block, such as
+  `label-position: top-right`), and any landmark can have its own: a color and pin
+  size (`color:` and `size:` small, medium or large), and its label's own settings
+  under Label in the editor (`label-shown`, `label-position`, `label-color`,
+  `label-background`, `label-font`, `label-size`). On a note, each is the same name
+  with `landmark-` in front: `landmark-color`, `landmark-label-position` and so on.
 - **The box**: the box a scene shows in, styled like a block in Anvil-Layouts: its
   border (width, style and color), corner radius, a shadow, a matte between the border
   and the picture, and the background. The border can be a picture of your own (an
@@ -167,7 +172,9 @@ editor and drawing are desktop only.
   `landmark-on: "[[My map]]"` and `landmark-at: [1240, 860]` (or `landmark-area`,
   `landmark-path`; and optionally
   `landmark-icon`, `landmark-layer`, `landmark-label`, `landmark-zoom`,
-  `landmark-color`, `landmark-status`, `landmark-number`). It shows like any landmark,
+  `landmark-color`, `landmark-size`, `landmark-label-shown`, `landmark-label-position`,
+  `landmark-label-color`, `landmark-label-background`, `landmark-label-font`,
+  `landmark-label-size`, `landmark-status`, `landmark-number`). It shows like any landmark,
   and its popup shows the note. Bases, search and the graph see them as ordinary
   properties.
 - **Windows onto another scene**: a block that shows a scene from another note,

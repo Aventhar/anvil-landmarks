@@ -9,7 +9,7 @@
  */
 
 import { compareText } from "../compare/compare";
-import { lookLines } from "../look";
+import { labelLookEntries, lookLines } from "../look";
 import { viewSizeText } from "./values";
 import { currentColor } from "../palette-colors";
 import { overlayPlaceText } from "../overlays";
@@ -131,6 +131,8 @@ function landmarkLines(landmark: BlockLandmark): string[] {
 	if (landmark.id) lines.push(`    id: ${yamlString(landmark.id)}`);
 	if (landmark.zoom) lines.push(`    zoom: ${yamlString(zoomRangeText(landmark.zoom))}`);
 	if (landmark.color) lines.push(`    color: ${yamlString(currentColor(landmark.color))}`);
+	if (landmark.size) lines.push(`    size: ${landmark.size}`);
+	for (const [key, value] of labelLookEntries(landmark.labelLook)) lines.push(`    ${key}: ${typeof value === "string" ? yamlString(value) : num(value)}`);
 	if (landmark.status) lines.push(`    status: ${landmark.status}`);
 	if (landmark.number) lines.push(`    number: ${yamlString(landmark.number)}`);
 	if (landmark.terrain && shape.kind !== "point") lines.push(`    terrain: ${yamlString(landmark.terrain)}`);

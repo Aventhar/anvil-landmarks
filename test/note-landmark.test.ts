@@ -24,6 +24,7 @@ describe("reading a note's landmark properties", () => {
 				id: "",
 				zoom: null,
 				color: "",
+				size: null,
 				status: null,
 				number: "",
 				terrain: "",
@@ -78,6 +79,34 @@ describe("writing a note's landmark properties", () => {
 	});
 });
 
+describe("a note landmark's pin size", () => {
+	it("is read from landmark-size and written back", () => {
+		const read = readNoteLandmark({ "landmark-on": "[[Map]]", "landmark-at": [1, 2], "landmark-size": "small" }, note);
+		if ("problem" in read) throw new Error(read.problem);
+		expect(read.landmark.size).toBe("small");
+		expect(noteProperties(read.landmark, "[[Map]]", "Tomatoes")["landmark-size"]).toBe("small");
+		const bad = readNoteLandmark({ "landmark-on": "[[Map]]", "landmark-at": [1, 2], "landmark-size": "enormous" }, note);
+		expect("landmark" in bad && bad.landmark.size).toBeNull();
+		expect("landmark" in bad && noteProperties(bad.landmark, "[[Map]]", "Tomatoes")["landmark-size"]).toBeUndefined();
+	});
+});
+
+describe("a note landmark's label settings", () => {
+	it("are read from landmark-label- properties and written back", () => {
+		const read = readNoteLandmark(
+			{ "landmark-on": "[[Map]]", "landmark-at": [1, 2], "landmark-label-position": "right", "landmark-label-shown": "hover", "landmark-label-size": "huge" },
+			note
+		);
+		if ("problem" in read) throw new Error(read.problem);
+		expect(read.landmark.labelLook).toMatchObject({ labels: "pointed", labelPosition: "right", labelSize: null });
+		const props = noteProperties(read.landmark, "[[Map]]", "Tomatoes");
+		expect(props["landmark-label-position"]).toBe("right");
+		expect(props["landmark-label-shown"]).toBe("pointed");
+		expect(props["landmark-label-color"]).toBeUndefined();
+		expect("landmark-label-color" in props).toBe(true);
+	});
+});
+
 describe("note landmarks in the editor", () => {
 	const scene = (): Scene =>
 		readSceneBlock(`picture: map.png
@@ -109,6 +138,7 @@ landmarks:
 				id: "",
 				zoom: null,
 				color: "",
+				size: null,
 				status: null,
 				number: "",
 				terrain: "",

@@ -3,7 +3,8 @@
  * scene's, over the vault's). Each field left unset follows what's under it: the
  * vault's look for a scene, the theme for the vault. Rows are given as name,
  * description and a render, so Settings can list them as definitions and the editor
- * draw them as Settings.
+ * draw them as Settings. A landmark's own label settings use the label rows, over the
+ * scene's look.
  */
 
 import { addColorSwatch, colorName } from "./color-field";
@@ -17,8 +18,11 @@ import {
 	BoxShadow,
 	LABEL_SIZE_MAX,
 	LABEL_SIZE_MIN,
+	LABEL_POSITION_NAMES,
+	LabelPosition,
 	LabelsShown,
 	Look,
+	PIN_NAMES,
 	PinSize,
 	readLookValue,
 } from "./look";
@@ -36,6 +40,8 @@ export interface LookFieldsOptions {
 	look: Look;
 	/** For a scene's look, the vault's, which its unset fields follow; null for the vault's own. */
 	under: Look | null;
+	/** Whose look `under` is, in words: "vault's" unless said. */
+	underName?: string;
 	/** The Import fonts tool's families, offered first in the font picker. */
 	fonts: () => string[];
 	/** Called after each change; `redraw` when the rows should be drawn again to show it. */
@@ -51,8 +57,17 @@ const THEME_CSS = {
 	boxBackground: "var(--background-secondary)",
 };
 
-const PIN_NAMES: Record<PinSize, string> = { small: "Small", medium: "Medium", large: "Large" };
-const LABEL_NAMES: Record<LabelsShown, string> = { always: "Always", pointed: "When pointed at", never: "Never" };
+const LABEL_NAMES: Record<LabelsShown, string> = { always: "Always", pointed: "When pointed at", clicked: "When clicked", never: "Never" };
+
+/** The label rows' names, shorter under a landmark's Label heading. */
+const LABEL_ROW_NAMES: Record<string, string> = {
+	Labels: "Shows",
+	"Label position": "Position",
+	"Label color": "Color",
+	"Label background": "Background",
+	"Label font": "Font",
+	"Label size": "Size",
+};
 
 /** What the theme gives, for each field left unset all the way down. */
 const THEME = {
@@ -78,22 +93,24 @@ const SHADOW_NAMES: Record<BoxShadow, string> = { none: "None", soft: "Soft", st
 const REPEAT_NAMES: Record<string, string> = { stretch: "Stretch", repeat: "Repeat", round: "Repeat, fitted", space: "Repeat, spaced" };
 
 /** The look's rows: how landmarks look, or the box the scene shows in. */
-export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" = "landmarks"): LookRow[] {
+export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" | "label" = "landmarks"): LookRow[] {
 	const { look, under, changed } = options;
 	const scene = under !== null;
+	const underName = options.underName ?? "vault's";
+	const back = scene ? `Back to the ${underName}` : "Back to the theme's";
 	/** What an unset field follows, in words. */
 	const follows = (field: keyof typeof THEME, describe: (value: string) => string = (v) => v): string => {
 		const value = under?.[field];
-		if (value !== undefined && value !== null && value !== "") return `the vault's look: ${describe(String(value))}`;
+		if (value !== undefined && value !== null && value !== "") return `the ${underName} look: ${describe(String(value))}`;
 		return THEME[field];
 	};
-	const inherited = (value: string): string => (scene ? `Vault's (${value})` : value);
+	const inherited = (value: string): string => (scene ? `${underName.charAt(0).toUpperCase()}${underName.slice(1)} (${value})` : value);
 
 	const reset = (setting: Setting, isSet: boolean, clear: () => void): void => {
 		setting.addExtraButton((b) =>
 			b
 				.setIcon("rotate-ccw")
-				.setTooltip(scene ? "Back to the vault's" : "Back to the theme's")
+				.setTooltip(back)
 				.setDisabled(!isSet)
 				.onClick(() => {
 					clear();
@@ -102,7 +119,11 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" =
 		);
 	};
 
-	return part === "box" ? boxRows() : landmarkRows();
+	if (part === "box") return boxRows();
+	if (part === "landmarks") return landmarkRows();
+	return landmarkRows()
+		.filter((row) => row.name in LABEL_ROW_NAMES)
+		.map((row) => ({ ...row, name: LABEL_ROW_NAMES[row.name] }));
 
 	function landmarkRows(): LookRow[] {
 		const colorRow = (field: "color" | "labelColor", name: string, what: string): LookRow => ({
@@ -122,7 +143,7 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" =
 				setting.addExtraButton((b) =>
 					b
 						.setIcon("rotate-ccw")
-						.setTooltip(scene ? "Back to the vault's" : "Back to the theme's")
+						.setTooltip(back)
 						.setDisabled(!look[field])
 						.onClick(() => {
 							look[field] = "";
@@ -151,13 +172,28 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" =
 			colorRow("color", "Color", "Pins, dots, and areas' and paths' outlines:"),
 			{
 				name: "Labels",
-				desc: "When landmarks' labels show. Pointed at also covers focused, selected and open; popups always show the name.",
+				desc: "When labels show. When pointed at also covers focused, selected and open; when clicked, only while open or selected. Popups always show the name.",
 				render: (setting) => {
 					setting.addDropdown((d) => {
 						if (scene) d.addOption("", inherited(LABEL_NAMES[under?.labels ?? "always"]));
 						for (const [key, label] of Object.entries(LABEL_NAMES)) d.addOption(key, label);
 						d.setValue(look.labels ?? (scene ? "" : "always")).onChange((value) => {
 							look.labels = (value || null) as LabelsShown | null;
+							changed(false);
+						});
+					});
+				},
+			},
+			{
+				name: "Label position",
+				desc: "Where labels sit around their pins. An area's or path's label with no icon stays on its middle unless the landmark sets its own.",
+				render: (setting) => {
+					setting.addDropdown((d) => {
+						d.addOption("", inherited(under?.labelPosition ? LABEL_POSITION_NAMES[under.labelPosition] : "Bottom"));
+						if (!scene) d.selectEl.options[0].text = "Bottom";
+						for (const [key, label] of Object.entries(LABEL_POSITION_NAMES)) if (scene || key !== "bottom") d.addOption(key, label);
+						d.setValue(look.labelPosition ?? "").onChange((value) => {
+							look.labelPosition = (value || null) as LabelPosition | null;
 							changed(false);
 						});
 					});
@@ -221,7 +257,7 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" =
 					setting.addExtraButton((b) =>
 						b
 							.setIcon("rotate-ccw")
-							.setTooltip(scene ? "Back to the vault's" : "Back to the theme's")
+							.setTooltip(back)
 							.setDisabled(!background)
 							.onClick(() => {
 								look.labelBackground = "";
@@ -247,7 +283,7 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" =
 					setting.addExtraButton((b) =>
 						b
 							.setIcon("rotate-ccw")
-							.setTooltip(scene ? "Back to the vault's" : "Back to the theme's")
+							.setTooltip(back)
 							.setDisabled(!look.labelFont)
 							.onClick(() => {
 								look.labelFont = "";

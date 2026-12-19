@@ -155,7 +155,7 @@ export function colorOfCanvas(color: string | undefined): string {
 const STATUS_COLORS = new Set(["1", "4"]);
 
 function blankLandmark(shape: BlockLandmark["shape"], label: string): BlockLandmark {
-	return { shape, label, aliases: [], link: "", icon: null, layer: "", id: "", zoom: null, color: "", status: null, number: "", terrain: "", width: null };
+	return { shape, label, aliases: [], link: "", icon: null, layer: "", id: "", zoom: null, color: "", size: null, status: null, number: "", terrain: "", width: null };
 }
 
 /**

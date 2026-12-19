@@ -818,18 +818,28 @@ export. An exported file can be shared on its own: everything the scene needs is
       moved in the stack. Overlays lock too (`locked: true`): not dragged, moved,
       changed or deleted. Locked from the editor's tree and panes, and the sidebar.
     - **Look settings**, as in Anvil-Layouts' editor: pin size and color, when
-      labels show (always, when pointed at or selected, never), and the hover lift
+      labels show (always, when pointed at or selected, when clicked, never), where
+      they sit around their pins (eight ways), and the hover lift
       on or off. Labels' color, background, font and size, with the fonts imported
       by Anvil-Tools offered. *Built: `src/look.ts` reads and writes a look and
       turns it into `--lm-look-*` properties and classes on each viewer;
       `src/look-fields.ts` draws its fields for Settings (the vault's look, a Look
       card) and the editor (a scene's, under Look in its settings). A scene's
       `look:` sets any of `pin` (small, medium, large), `color`, `labels` (always,
-      pointed, never), `lift`, `label-color`, `label-background` (a color or none),
+      pointed, clicked, never), `label-position` (top, bottom, left, right or a
+      corner: `--lm-look-label-x` and `-y`, -1, 0 or 1), `lift`, `label-color`, `label-background` (a color or none),
       `label-font` and `label-size`; what it leaves out follows the vault's, and
       what that leaves out, the theme. A landmark's own `color:` (`landmark-color`
-      on a note) colors its pin and outline. Study mode's answers show their
-      labels whatever the look says.*
+      on a note) colors its pin and outline, and its own `size:` (small, medium,
+      large; `landmark-size` on a note) sizes its pin and icon, set on the mark as
+      `--lm-mark-pin` and `--lm-mark-icon` over the look's. Its label's own settings
+      (`label-shown`, `label-position`, `label-color`, `label-background`,
+      `label-font`, `label-size`; `landmark-label-…` on a note) are a `LabelLook`,
+      the look's label fields, set on the mark as `--lm-mark-label-*` properties and
+      `is-label-*` classes over the viewer's; the editor draws them under Label with
+      the same rows, over the scene's look. An area's or path's label with no icon
+      stays on its middle unless the landmark sets a position. Study mode's answers
+      show their labels whatever the look says.*
     - **Shown at some zooms only**: see Landmarks. *Built: `zoom:` on landmarks and
       layers, `landmark-zoom` on note landmarks, read by `readZoomRange` in
       `src/scene/values.ts`; set in the editor, and for layers in the sidebar.*

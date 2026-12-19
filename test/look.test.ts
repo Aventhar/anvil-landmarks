@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { blankLook, boxBorderCss, fontCss, isBlankLook, lookCss, lookLines, mergeLooks, readLook, readSavedLook } from "../src/look";
+import { blankLook, boxBorderCss, fontCss, isBlankLook, labelLookCss, labelOffset, lookCss, lookLines, mergeLooks, readLabelPosition, readLook, readLookValue, readSavedLook } from "../src/look";
 import { readSceneBlock } from "../src/scene/read";
 import { writeScene } from "../src/scene/write";
 import { noteProperties, readNoteLandmark } from "../src/scene/note-landmark";
@@ -34,7 +34,7 @@ describe("the look", () => {
 		expect(props["--lm-look-color"]).toBe("");
 		expect(props["--lm-look-label-background"]).toBe("transparent");
 		expect(props["--lm-look-label-font"]).toBe("var(--font-text)");
-		expect(classes).toEqual({ "is-labels-pointed": false, "is-labels-never": true, "is-no-lift": false, "is-labels-bare": true });
+		expect(classes).toEqual({ "is-labels-pointed": false, "is-labels-clicked": false, "is-labels-never": true, "is-no-lift": false, "is-labels-bare": true });
 		expect(fontCss('Old "Map"')).toBe('"Old Map", var(--font-interface)');
 	});
 
@@ -157,5 +157,47 @@ describe("built-in units, your way", () => {
 			kilometer: { name: "", plural: "", hidden: true },
 			meter: { name: "metre", plural: "", hidden: false },
 		});
+	});
+});
+
+describe("label positions and when labels show", () => {
+	it("reads a position in any order or spelling", () => {
+		expect(readLabelPosition("top left")).toBe("top-left");
+		expect(readLabelPosition("Left-Top")).toBe("top-left");
+		expect(readLabelPosition("below")).toBe("bottom");
+		expect(readLabelPosition("bottom_right")).toBe("bottom-right");
+		expect(readLabelPosition("left right")).toBeNull();
+		expect(readLabelPosition("middle")).toBeNull();
+		expect(readLabelPosition("")).toBeNull();
+	});
+
+	it("turns a position into which way the label sits", () => {
+		expect(labelOffset("top-left")).toEqual({ x: -1, y: -1 });
+		expect(labelOffset("right")).toEqual({ x: 1, y: 0 });
+		expect(labelOffset("bottom")).toEqual({ x: 0, y: 1 });
+	});
+
+	it("reads persistent, on hover and on click", () => {
+		expect(readLookValue("labels", "persistent")).toEqual({ value: "always" });
+		expect(readLookValue("labels", "on hover")).toEqual({ value: "pointed" });
+		expect(readLookValue("labels", "On click")).toEqual({ value: "clicked" });
+		expect(readLookValue("labels", "clicked")).toEqual({ value: "clicked" });
+		expect("problem" in readLookValue("labels", "sometimes")).toBe(true);
+	});
+
+	it("gives a scene's position and On click to its viewer", () => {
+		const look = readLook({ labels: "clicked", "label-position": "top-right" }, () => undefined) ?? blankLook();
+		const css = lookCss(look);
+		expect(css.props["--lm-look-label-x"]).toBe("1");
+		expect(css.props["--lm-look-label-y"]).toBe("-1");
+		expect(css.classes["is-labels-clicked"]).toBe(true);
+		expect(lookCss(blankLook()).props["--lm-look-label-x"]).toBe("");
+		expect(lookLines(look, (s) => s)).toContain("  label-position: top-right");
+	});
+
+	it("gives a landmark's own label settings to its mark", () => {
+		const css = labelLookCss({ labels: "never", labelPosition: "left", labelColor: "red", labelBackground: "none", labelFont: "", labelSize: 12 });
+		expect(css.props).toMatchObject({ "--lm-mark-label-x": "-1", "--lm-mark-label-y": "0", "--lm-mark-label-color": "red", "--lm-mark-label-size": "12px" });
+		expect(css.classes).toMatchObject({ "is-label-bare": true, "has-label-shown": true, "is-label-never": true, "has-label-background": false });
 	});
 });

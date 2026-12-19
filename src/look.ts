@@ -12,8 +12,13 @@ import { currentColor } from "./palette-colors";
 import { FRAME_REPEATS, readFrameSlice } from "./kit/frames";
 
 export type PinSize = "small" | "medium" | "large";
-/** When labels show: always, only when pointed at, focused, selected or open, or never. */
-export type LabelsShown = "always" | "pointed" | "never";
+/**
+ * When labels show: always; when pointed at (also focused, selected or open); when
+ * clicked (only while open, selected or focused); or never.
+ */
+export type LabelsShown = "always" | "pointed" | "clicked" | "never";
+/** Where a label sits around its pin: one of its sides or corners. */
+export type LabelPosition = "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 /** The box's border, as CSS draws it. */
 export type BoxBorderStyle = "solid" | "dashed" | "dotted" | "double" | "groove" | "ridge";
@@ -27,7 +32,27 @@ export const BOX_RADIUS_MAX = 64;
 export const BOX_MATTE_MAX = 96;
 
 export const PIN_SIZES: PinSize[] = ["small", "medium", "large"];
-export const LABELS_SHOWN: LabelsShown[] = ["always", "pointed", "never"];
+export const PIN_NAMES: Record<PinSize, string> = { small: "Small", medium: "Medium", large: "Large" };
+export const LABELS_SHOWN: LabelsShown[] = ["always", "pointed", "clicked", "never"];
+export const LABEL_POSITIONS: LabelPosition[] = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"];
+export const LABEL_POSITION_NAMES: Record<LabelPosition, string> = {
+	"top-left": "Top left",
+	top: "Top",
+	"top-right": "Top right",
+	left: "Left",
+	right: "Right",
+	"bottom-left": "Bottom left",
+	bottom: "Bottom",
+	"bottom-right": "Bottom right",
+};
+
+/** Which way a label sits from its pin, across and down: -1, 0 or 1 each. */
+export function labelOffset(position: LabelPosition): { x: number; y: number } {
+	return {
+		x: position.endsWith("left") ? -1 : position.endsWith("right") ? 1 : 0,
+		y: position.startsWith("top") ? -1 : position.startsWith("bottom") ? 1 : 0,
+	};
+}
 
 /** Pins' sizes on screen, in pixels, and their icons'. */
 export const PIN_PIXELS: Record<PinSize, { pin: number; icon: number }> = {
@@ -46,6 +71,8 @@ export interface Look {
 	/** Pins, dots, and areas' and paths' outlines. */
 	color: string;
 	labels: LabelsShown | null;
+	/** Where labels sit around their pins; bottom when unset. */
+	labelPosition: LabelPosition | null;
 	/** Pins grow a little and lift when pointed at. */
 	lift: boolean | null;
 	labelColor: string;
@@ -79,6 +106,7 @@ export function blankLook(): Look {
 		pin: null,
 		color: "",
 		labels: null,
+		labelPosition: null,
 		lift: null,
 		labelColor: "",
 		labelBackground: "",
@@ -132,6 +160,7 @@ export function lookCss(look: Look): { props: Record<string, string>; classes: R
 			"--lm-look-label-background": look.labelBackground === "none" ? "transparent" : look.labelBackground,
 			"--lm-look-label-font": fontCss(look.labelFont),
 			"--lm-look-label-size": look.labelSize ? `${look.labelSize}px` : "",
+			...labelPositionCss("--lm-look-label", look.labelPosition),
 			"--lm-box-border": boxBorderCss(look),
 			"--lm-box-radius": look.boxRadius === null ? "" : `${look.boxRadius}px`,
 			"--lm-box-shadow": look.boxShadow === null ? "" : BOX_SHADOW_CSS[look.boxShadow],
@@ -140,6 +169,7 @@ export function lookCss(look: Look): { props: Record<string, string>; classes: R
 		},
 		classes: {
 			"is-labels-pointed": look.labels === "pointed",
+			"is-labels-clicked": look.labels === "clicked",
 			"is-labels-never": look.labels === "never",
 			"is-no-lift": look.lift === false,
 			"is-labels-bare": look.labelBackground === "none",
@@ -170,6 +200,7 @@ export const LOOK_KEYS: Record<string, keyof Look> = {
 	pin: "pin",
 	color: "color",
 	labels: "labels",
+	"label-position": "labelPosition",
 	lift: "lift",
 	"label-color": "labelColor",
 	"label-background": "labelBackground",
@@ -220,8 +251,19 @@ export function readLookValue(field: keyof Look, raw: unknown): Read<unknown> {
 			return PIN_SIZES.includes(size as PinSize) ? { value: size } : { problem: "should be small, medium or large." };
 		}
 		case "labels": {
-			const shown = value.toLowerCase().replace(/^(hover|pointed at)$/, "pointed");
-			return LABELS_SHOWN.includes(shown as LabelsShown) ? { value: shown } : { problem: "should be always, pointed (only when pointed at) or never." };
+			const shown = value
+				.toLowerCase()
+				.replace(/^(persistent|shown)$/, "always")
+				.replace(/^(on )?(hover|pointed at)$/, "pointed")
+				.replace(/^(on )?(click|clicked|open)$/, "clicked")
+				.replace(/^(hidden|none)$/, "never");
+			return LABELS_SHOWN.includes(shown as LabelsShown)
+				? { value: shown }
+				: { problem: "should be always, pointed (only when pointed at), clicked (only when clicked open) or never." };
+		}
+		case "labelPosition": {
+			const position = readLabelPosition(value);
+			return position ? { value: position } : { problem: "should be top, bottom, left, right, top-left, top-right, bottom-left or bottom-right." };
 		}
 		case "lift": {
 			if (typeof raw === "boolean") return { value: raw };
@@ -303,4 +345,102 @@ export function lookLines(look: Look | null, quote: (s: string) => string): stri
 		lines.push(`  ${key}: ${typeof written === "string" ? quote(written) : String(written)}`);
 	}
 	return lines;
+}
+
+/** "top left", "Top-Left", "left top", "above", "below": a label position, or null. */
+export function readLabelPosition(value: string): LabelPosition | null {
+	const words = value
+		.toLowerCase()
+		.replace(/above/g, "top")
+		.replace(/below/g, "bottom")
+		.split(/[\s_-]+/)
+		.filter(Boolean);
+	const up = words.filter((w) => w === "top" || w === "bottom");
+	const across = words.filter((w) => w === "left" || w === "right");
+	if (up.length > 1 || across.length > 1 || up.length + across.length !== words.length || !words.length) return null;
+	return [...up, ...across].join("-") as LabelPosition;
+}
+
+/** A label position as CSS custom properties, `${prefix}-x` and `-y`; none when unset. */
+function labelPositionCss(prefix: string, position: LabelPosition | null): Record<string, string> {
+	if (!position) return { [`${prefix}-x`]: "", [`${prefix}-y`]: "" };
+	const { x, y } = labelOffset(position);
+	return { [`${prefix}-x`]: String(x), [`${prefix}-y`]: String(y) };
+}
+
+/** A landmark's own label settings, each over the scene's: the look's label fields. */
+export type LabelLook = Pick<Look, "labels" | "labelPosition" | "labelColor" | "labelBackground" | "labelFont" | "labelSize">;
+
+/** A landmark's label settings, as a block writes them (a note adds landmark- before each), and the field each sets. */
+export const LABEL_LOOK_KEYS: Record<string, keyof LabelLook> = {
+	"label-shown": "labels",
+	"label-position": "labelPosition",
+	"label-color": "labelColor",
+	"label-background": "labelBackground",
+	"label-font": "labelFont",
+	"label-size": "labelSize",
+};
+
+export function blankLabelLook(): LabelLook {
+	return { labels: null, labelPosition: null, labelColor: "", labelBackground: "", labelFont: "", labelSize: null };
+}
+
+/**
+ * A landmark's label settings from its keys, `prefix` before each ("landmark-" for a
+ * note's). What can't be read is left out, with a warning; null when none is set.
+ */
+export function readLabelLook(record: Record<string, unknown>, prefix: string, warn: (key: string, message: string) => void): LabelLook | null {
+	const look = blankLabelLook();
+	let set = false;
+	for (const [key, field] of Object.entries(LABEL_LOOK_KEYS)) {
+		const raw = record[prefix + key];
+		if (raw === null || raw === undefined || raw === "") continue;
+		const read = readLookValue(field, raw);
+		if ("problem" in read) warn(prefix + key, `${read.problem} It's ignored for now.`);
+		else {
+			(look as unknown as Record<string, unknown>)[field] = read.value;
+			set = true;
+		}
+	}
+	return set ? look : null;
+}
+
+/** A landmark's label settings as key and value pairs, to write; none for what's unset. */
+export function labelLookEntries(look: LabelLook | null | undefined): Array<[string, string | number]> {
+	if (!look) return [];
+	const entries: Array<[string, string | number]> = [];
+	for (const [key, field] of Object.entries(LABEL_LOOK_KEYS)) {
+		const value = look[field];
+		if (value === null || value === "") continue;
+		entries.push([key, typeof value === "string" && COLOR_FIELDS.has(field) ? currentColor(value) : value]);
+	}
+	return entries;
+}
+
+/** Whether a landmark's label settings set nothing. */
+export function isBlankLabelLook(look: LabelLook | null | undefined): boolean {
+	return !look || labelLookEntries(look).length === 0;
+}
+
+/** The CSS custom properties and classes a landmark's mark gets for its own label settings. */
+export function labelLookCss(look: LabelLook | null | undefined): { props: Record<string, string>; classes: Record<string, boolean> } {
+	const l = look ?? blankLabelLook();
+	return {
+		props: {
+			"--lm-mark-label-color": l.labelColor,
+			"--lm-mark-label-background": l.labelBackground === "none" ? "transparent" : l.labelBackground,
+			"--lm-mark-label-font": fontCss(l.labelFont),
+			"--lm-mark-label-size": l.labelSize ? `${l.labelSize}px` : "",
+			...labelPositionCss("--lm-mark-label", l.labelPosition),
+		},
+		classes: {
+			"is-label-bare": l.labelBackground === "none",
+			"has-label-background": !!l.labelBackground && l.labelBackground !== "none",
+			"has-label-shown": l.labels !== null,
+			"is-label-always": l.labels === "always",
+			"is-label-pointed": l.labels === "pointed",
+			"is-label-clicked": l.labels === "clicked",
+			"is-label-never": l.labels === "never",
+		},
+	};
 }
