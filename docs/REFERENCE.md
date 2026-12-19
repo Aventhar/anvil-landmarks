@@ -1,4 +1,7 @@
-# Anvil-Landmarks
+# Anvil-Landmarks reference
+
+This is the detailed reference: block syntax, every key, and developer notes. The user
+manual is the [README](../README.md).
 
 Turn any picture into a scene you can explore: zoom and pan it, layer pictures and
 drawings over it, and mark places on it, called landmarks, that link to notes. For
@@ -9,16 +12,16 @@ Anvil suite for Obsidian.
 `Aventhar/anvil-landmarks` with [BRAT](https://github.com/TfTHacker/obsidian42-brat).
 Everything below works today.
 
-![A campaign map in its own tab: a route measured from Ashbury through the Thornwood and Greyford into Cinder Marsh, with its length, the terrain it crosses and the travel time for each mode](docs/measuring-travel.jpg)
+![A campaign map in its own tab: a route measured from Ashbury through the Thornwood and Greyford into Cinder Marsh, with its length, the terrain it crosses and the travel time for each mode](measuring-travel.jpg)
 
 *A map from the samples, measured. The panel gives the route's length, the terrain it
 crosses and how long each way of traveling takes; the horse can't cross the marsh.*
 
 <table>
 <tr>
-<td width="33%"><img src="docs/note-popup.jpg" alt="A garden plan with the Rhubarb bed's popup open, showing the bed's area and its note"></td>
-<td width="33%"><img src="docs/scene-editor.jpg" alt="The scene editor: scene settings on the left, the map on its canvas on the right"></td>
-<td width="33%"><img src="docs/before-after.jpg" alt="Two versions of a checkout page either side of a divider, with numbered review comments"></td>
+<td width="33%"><img src="note-popup.jpg" alt="A garden plan with the Rhubarb bed's popup open, showing the bed's area and its note"></td>
+<td width="33%"><img src="scene-editor.jpg" alt="The scene editor: scene settings on the left, the map on its canvas on the right"></td>
+<td width="33%"><img src="before-after.jpg" alt="Two versions of a checkout page either side of a divider, with numbered review comments"></td>
 </tr>
 <tr>
 <td>A garden plan. A bed that has a note of its own shows that note when clicked,
@@ -102,7 +105,7 @@ editor and drawing are desktop only.
   Settings → Box, changed for one scene under Box in the editor (`border:`,
   `matte:`, `border-picture:` and the rest in its `look:`). Windows show it too.
 
-  ![The campaign map in a note, hung in a gilt picture frame with a parchment matte and a shadow](docs/framed-box.jpg)
+  ![The campaign map in a note, hung in a gilt picture frame with a parchment matte and a shadow](framed-box.jpg)
 - **Your colors**: every color field (the look, a landmark's, a grid's) offers the
   named colors you keep, the same palette every Anvil plugin shares, kept in
   `Palettes/palette.json` in the Anvil folder. Picking one links the field to it:
@@ -277,7 +280,7 @@ editor and drawing are desktop only.
       soft: 24                           # optional; edges fade this far, in pixels
   ```
 
-  ![The campaign map in its Player view: fog covers everything but the coast road, the Thornwood and the towns the party has seen](docs/fog-player-view.jpg)
+  ![The campaign map in its Player view: fog covers everything but the coast road, the Thornwood and the towns the party has seen](fog-player-view.jpg)
 
 - **Before / after**: the toolbar's compare button puts a divider across the scene,
   with one side of it on each half: a view, a layer, or the picture alone. Drag the
@@ -313,7 +316,7 @@ editor and drawing are desktop only.
   beside it: the biggest picture is the scene's, other pictures are layers, groups
   are areas, cards are landmarks, and arrows are tours.
 
-The plan, step by step, is in [DESIGN.md](DESIGN.md).
+The plan, step by step, is in [DESIGN.md](../DESIGN.md).
 
 ## Samples
 
@@ -329,7 +332,7 @@ Five finished scenes, one for each kind of use, install from Settings → Anvil-
   self-test window.
 - **Checkout Review**: comments pinned to a screenshot, with the revised screen as a layer.
 
-See [examples/README.md](examples/README.md) for what each one shows.
+See [examples/README.md](../examples/README.md) for what each one shows.
 
 ## Better together
 
@@ -374,7 +377,7 @@ With Anvil-Landmarks in particular:
   (`render`, in anvil-kit's contracts), tours and before/after included, so another
   Anvil plugin can show a scene inside its own pages.
 
-Still to come (see [DESIGN.md](DESIGN.md)):
+Still to come (see [DESIGN.md](../DESIGN.md)):
 
 - **Landmark notes drawn with Anvil-Layouts**: a landmark's popup showing its note
   as a finished card, in the layout it uses.
@@ -453,8 +456,8 @@ attached.
 ## Design
 
 Architecture, the block's schema and the reasoning behind the tradeoffs are in
-[DESIGN.md](DESIGN.md). Contributing is in [CONTRIBUTING.md](CONTRIBUTING.md).
+[DESIGN.md](../DESIGN.md). Contributing is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](../LICENSE)

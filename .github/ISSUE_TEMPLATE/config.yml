@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: How it works
-    url: https://github.com/Aventhar/anvil-landmarks#features
-    about: The README describes every feature, with sample scenes to try.
+    url: https://github.com/Aventhar/anvil-landmarks#contents
+    about: The user manual covers every feature, with troubleshooting and sample scenes to try.
   - name: Help with Obsidian itself
     url: https://forum.obsidian.md
     about: Questions about Obsidian rather than Anvil-Landmarks.

@@ -28,7 +28,7 @@ other plugins. Read it before proposing something large.
 For anything bigger than a small fix, open an issue first so we can agree on the
 approach.
 
-Setup is in the README under [Development](README.md#development). Requires
+Setup is in the reference under [Development](docs/REFERENCE.md#development). Requires
 Node.js 20.19 or later. Before you open the pull request, these must pass:
 
 ```
@@ -48,7 +48,7 @@ The release workflow runs the same checks. Some things to keep in mind:
 - **Notes are the user's.** The plugin writes to notes only when the user asks it to
   (saving in the editor, resolving a comment, clearing fog, choosing a note's icon,
   importing), and never loses what it can't read: a block it can't parse is left as
-  it is, with its problems listed. See [What it touches](README.md#what-it-touches).
+  it is, with its problems listed. See [What it touches](docs/REFERENCE.md#what-it-touches).
 - **No network or remote code.** The one request it makes, downloading the samples,
   happens only when the user asks for it, and is checked against fingerprints.
 - **The kit is generated.** `src/kit/` comes from anvil-kit's `npm run sync`. Change
@@ -56,7 +56,7 @@ The release workflow runs the same checks. Some things to keep in mind:
 - **Tests.** Logic that runs without Obsidian (the block, measuring, terrain, fog,
   exchange) belongs in plain modules with tests in `test/`. Add or update tests with
   your change.
-- **Docs.** If you change what a user sees or does, update the README.
+- **Docs.** If you change what a user sees or does, update the README (the user manual) and, for syntax and details, docs/REFERENCE.md.
 
 Keep each pull request to one change, and describe in it what you tested inside
 Obsidian.

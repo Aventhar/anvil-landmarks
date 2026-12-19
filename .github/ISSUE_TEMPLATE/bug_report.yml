@@ -44,7 +44,7 @@ body:
     attributes:
       label: Anvil-Landmarks version
       description: Settings → Community plugins, under Anvil-Landmarks.
-      placeholder: "0.20.0"
+      placeholder: "1.0.0"
     validations:
       required: true
   - type: input
