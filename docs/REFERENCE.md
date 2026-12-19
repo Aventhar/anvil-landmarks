@@ -8,9 +8,9 @@ drawings over it, and mark places on it, called landmarks, that link to notes. F
 maps, floor plans, diagrams, photos, design reviews, study and more. Part of the
 Anvil suite for Obsidian.
 
-**Install:** until it's listed in Obsidian's Community plugins, add
-`Aventhar/anvil-landmarks` with [BRAT](https://github.com/TfTHacker/obsidian42-brat).
-Everything below works today.
+**Install:** from Obsidian's Community plugins (search for "Anvil-Landmarks"). To try
+a version before it reaches the list, add `Aventhar/anvil-landmarks` with
+[BRAT](https://github.com/TfTHacker/obsidian42-brat).
 
 ![A campaign map in its own tab: a route measured from Ashbury through the Thornwood and Greyford into Cinder Marsh, with its length, the terrain it crosses and the travel time for each mode](measuring-travel.jpg)
 

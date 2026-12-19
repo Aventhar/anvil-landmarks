@@ -14,7 +14,7 @@ route's length, the ground it crosses, and how long each way of traveling takes.
 
 - [Installing](#installing)
   - [From Community plugins](#from-community-plugins)
-  - [With BRAT](#with-brat)
+  - [With BRAT, for testing pre-releases](#with-brat)
   - [By hand](#by-hand)
   - [Requirements](#requirements)
 - [Getting started](#getting-started)
@@ -94,12 +94,13 @@ route's length, the ground it crosses, and how long each way of traveling takes.
 2. Select **Browse** and search for **Anvil-Landmarks**.
 3. Select **Install**, then **Enable**.
 
-Anvil-Landmarks has been submitted to Obsidian's community list. Until it appears
-there, install it with BRAT instead.
+Updates arrive the same way as for any community plugin: **Settings → Community
+plugins → Check for updates**.
 
 ### With BRAT
 
-BRAT is a community plugin that installs plugins straight from GitHub.
+Use BRAT only if you want to try a version before it reaches the community list. BRAT
+installs plugins straight from GitHub.
 
 1. In **Settings → Community plugins → Browse**, search for **BRAT**, then install and
    enable it.
@@ -107,7 +108,7 @@ BRAT is a community plugin that installs plugins straight from GitHub.
 3. Type `Aventhar/anvil-landmarks` and select **Add plugin**.
 4. In **Settings → Community plugins**, make sure **Anvil-Landmarks** is turned on.
 
-BRAT keeps the plugin up to date for you.
+BRAT keeps the plugin up to date for you, pre-releases included.
 
 ### By hand
 
