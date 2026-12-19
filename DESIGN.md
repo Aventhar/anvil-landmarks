@@ -539,7 +539,7 @@ Canvas positions are pixels too, so scenes line up with it one to one.
   groups with the image as their background (`backgroundStyle: cover`) instead.
 - **Scenes in canvases**: a canvas note node holding a Landmarks block should show the
   live scene. To be tested early: embeds in canvases behave a little differently.
-- **Import from Canvas**: **Make a scene from a canvas** (a command, and on a
+- **Import from Canvas**: **Import scene from Canvas** (a command, and on a
   canvas's file menu) writes a note beside the canvas, named after it, with a scene:
   the biggest picture on the canvas (a group with a picture behind it, or a picture
   card) is the scene's picture, and everything is measured from its corner, scaled
@@ -748,12 +748,25 @@ export. An exported file can be shared on its own: everything the scene needs is
     no such view or landmark) it says. Toolbar buttons open and edit the scene
     shown. The same code is `render` in the API, for Anvil-Layouts' scene block.* A **frame** layer: a picture with see-through parts (an old
     map's border, a photo mount) drawn over everything, sized to the picture.
-    *Frames built: `frame:` in a layer, stretched over the whole picture and drawn
-    over areas, paths and other layers but under the pins, so landmarks stay
-    clickable. The editor's Layers heading adds a picture layer or a frame, picked
-    from the vault's pictures. Views don't choose frames (`inViews` in
-    `src/scene/views.ts`): a frame shows in every view unless it's hidden itself, and
-    a view that names one is let off it when read.*
+    *Frames built, then folded into picture layers (0.20.0): a frame was no different
+    from a picture layer, so an image layer now takes `on-top: true` (drawn over
+    areas, paths and other layers but under the pins, so landmarks stay clickable)
+    and `size: picture` (stretched over the whole picture). Views choose it like any
+    layer. A block's old `frame:` is still read, as an image layer on top and
+    stretched that every view shows (it's added to the views, in layer order), and
+    written back the new way. The box around the scene took the frame's other job:
+    see **The box** under Look.*
+    **The box** (0.20.0): the viewer's box styled like an Anvil-Layouts block, as
+    part of the look (vault's in Settings → Box, a scene's under Box in the editor):
+    `border` (pixels, 0 or none for no line), `border-style`, `border-color`,
+    `corner-radius`, `shadow` (none, soft, strong), `matte` (padding in the
+    background), `background`, and a picture border (`border-picture`,
+    `border-slice`, `border-repeat`) drawn with CSS border-image by anvil-kit's
+    `pictureFrameCss`, the same code Anvil-Layouts' blocks use. Without a border
+    width the picture gets an invisible 24-pixel border to be drawn in. The look
+    sets `--lm-box-*` properties on `.lm-viewer`; a tab of its own keeps no corners
+    or shadow. The box fits the note measuring what it adds around the picture's
+    area (border, matte, toolbar strip), refit whenever the look changes.
     Then, before step 11:
     - **Grid layers**: see Layers. *Built: `src/view/grid.ts` works the lines,
       coordinates, snapping and line-up handles out; `src/view/layers.ts` draws image,

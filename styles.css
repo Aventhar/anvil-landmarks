@@ -307,10 +307,20 @@ button.anvil-color-swatch:focus-visible {
 	max-width: 100%;
 	height: var(--lm-viewer-height, 480px);
 	margin-inline: auto;
+}
+
+/* The box the picture shows in: the look's border, matte and background, from Settings → Box or a scene's look:, else these. */
+.anvil-landmarks .lm-box {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
 	overflow: hidden;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--anvil-radius-m);
-	background-color: var(--background-secondary);
+	padding: var(--lm-box-matte, 0);
+	border: var(--lm-box-border, 1px solid var(--background-modifier-border));
+	border-radius: var(--lm-box-radius, var(--anvil-radius-m));
+	box-shadow: var(--lm-box-shadow, none);
+	background-color: var(--lm-box-background, var(--background-secondary));
 }
 
 /* A scene narrower than its note sits where its align: says; centered by default. */
@@ -322,10 +332,15 @@ button.anvil-color-swatch:focus-visible {
 	margin-inline: auto 0;
 }
 
+/* In a tab of its own the box fills it: no line, corners or shadow unless the look asks for a border. */
 .anvil-landmarks .lm-viewer-tab {
 	height: 100%;
-	border: none;
+}
+
+.anvil-landmarks .lm-viewer-tab > .lm-box {
+	border: var(--lm-box-border, none);
 	border-radius: 0;
+	box-shadow: none;
 }
 
 /* The picture's area: all of the viewer, less the toolbar's strip when there is one. */
@@ -415,15 +430,6 @@ button.anvil-color-swatch:focus-visible {
 	max-width: none;
 }
 
-/* A frame: a picture with see-through parts, stretched over the whole picture, over its shapes. */
-.anvil-landmarks .lm-frame {
-	left: 0;
-	top: 0;
-	width: var(--lm-layer-width, 100%);
-	height: var(--lm-layer-height, 100%);
-	max-width: none;
-}
-
 .anvil-landmarks .lm-grid,
 .anvil-landmarks .lm-fog {
 	inset: 0;
@@ -433,25 +439,30 @@ button.anvil-color-swatch:focus-visible {
 	color: var(--lm-grid-color, #6e6e6e);
 }
 
+/*
+ * Grid lines keep their weight on screen at any zoom: drawn on the zoomed stage, each is
+ * divided by the zoom. (vector-effect: non-scaling-stroke doesn't see the stage's CSS
+ * transform, so it can't do this.) --lm-grid-line is the weight in screen pixels.
+ */
 .anvil-landmarks .lm-grid-line {
+	--lm-grid-line: var(--lm-grid-weight, 1);
 	fill: none;
 	stroke: currentColor;
-	stroke-width: var(--lm-grid-weight, 1);
-	vector-effect: non-scaling-stroke;
+	stroke-width: calc(var(--lm-grid-line) * 1px / var(--lm-zoom, 1));
 }
 
 .anvil-landmarks .lm-grid-line.is-major {
-	stroke-width: calc(var(--lm-grid-weight, 1) * 2.5);
+	--lm-grid-line: calc(var(--lm-grid-weight, 1) * 2.5);
 }
 
 /* Dots: each a line of no length, drawn round, so it stays the same size on screen. */
 .anvil-landmarks .lm-grid.is-dots .lm-grid-line {
+	--lm-grid-line: calc(var(--lm-grid-weight, 1) * 3);
 	stroke-linecap: round;
-	stroke-width: calc(var(--lm-grid-weight, 1) * 3);
 }
 
 .anvil-landmarks .lm-grid.is-dots .lm-grid-line.is-major {
-	stroke-width: calc(var(--lm-grid-weight, 1) * 5);
+	--lm-grid-line: calc(var(--lm-grid-weight, 1) * 5);
 }
 
 .anvil-landmarks .lm-grid-labels text {
@@ -707,9 +718,19 @@ button.anvil-color-swatch:focus-visible {
 	cursor: pointer;
 }
 
+/*
+ * Outlines, paths and measuring lines keep their width on screen at any zoom: drawn on
+ * the zoomed stage, each is divided by the zoom (vector-effect: non-scaling-stroke
+ * doesn't see the stage's CSS transform). --lm-line is the width in screen pixels.
+ */
+.anvil-landmarks .lm-shape-line,
+.anvil-landmarks .lm-shape-hit {
+	--lm-line: 2;
+	stroke-width: calc(var(--lm-line) * 1px / var(--lm-zoom, 1));
+}
+
 .anvil-landmarks .lm-shape-line {
 	stroke: var(--lm-shape-color);
-	stroke-width: 2;
 	stroke-linejoin: round;
 	stroke-linecap: round;
 }
@@ -722,7 +743,7 @@ button.anvil-color-swatch:focus-visible {
 
 .anvil-landmarks .lm-shape.is-path .lm-shape-line {
 	fill: none;
-	stroke-width: 3;
+	--lm-line: 3;
 	pointer-events: none;
 }
 
@@ -740,7 +761,7 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-shape-hit {
 	fill: none;
 	stroke: transparent;
-	stroke-width: 16;
+	--lm-line: 16;
 	stroke-linejoin: round;
 	stroke-linecap: round;
 	pointer-events: stroke;
@@ -751,7 +772,7 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-shape.is-selected .lm-shape-line,
 .anvil-landmarks .lm-shape.is-focus .lm-shape-line,
 .anvil-landmarks .lm-shape.is-tour-stop .lm-shape-line {
-	stroke-width: 3;
+	--lm-line: 3;
 	fill-opacity: 0.3;
 }
 
@@ -760,7 +781,7 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-shape.is-path.is-selected .lm-shape-line,
 .anvil-landmarks .lm-shape.is-path.is-focus .lm-shape-line,
 .anvil-landmarks .lm-shape.is-path.is-tour-stop .lm-shape-line {
-	stroke-width: 5;
+	--lm-line: 5;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -775,7 +796,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-trace .lm-shape-line {
-	stroke-dasharray: 6 4;
+	stroke-dasharray: calc(6px / var(--lm-zoom, 1)) calc(4px / var(--lm-zoom, 1));
 	pointer-events: none;
 	transition: none;
 }
@@ -809,7 +830,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-shape.is-study-asked .lm-shape-line {
-	stroke-width: 4;
+	--lm-line: 4;
 	fill-opacity: 0.35;
 }
 
@@ -829,7 +850,7 @@ button.anvil-color-swatch:focus-visible {
 
 .anvil-landmarks .lm-shape.is-study-right .lm-shape-line,
 .anvil-landmarks .lm-shape.is-study-wrong .lm-shape-line {
-	stroke-width: 3;
+	--lm-line: 3;
 	fill-opacity: 0.3;
 }
 
@@ -1313,22 +1334,30 @@ button.anvil-color-swatch:focus-visible {
 	right: var(--anvil-space-4);
 }
 
-/* A strip of its own above or below the picture, holding the toolbar and the pointer's position. */
+/*
+ * A strip of its own above or below the picture, holding the toolbar and the pointer's
+ * position: outside the box and its border, with a little room between them.
+ */
 .anvil-landmarks .lm-strip {
 	display: flex;
 	flex: none;
 	align-items: center;
 	gap: var(--anvil-space-4);
-	padding: var(--anvil-space-1) var(--anvil-space-3);
-	background-color: var(--background-primary);
+	padding: 0 var(--anvil-space-1);
 }
 
 .anvil-landmarks .lm-strip:first-child {
-	border-bottom: 1px solid var(--background-modifier-border);
+	margin-bottom: var(--anvil-space-2);
 }
 
 .anvil-landmarks .lm-strip:last-child {
-	border-top: 1px solid var(--background-modifier-border);
+	margin-top: var(--anvil-space-2);
+}
+
+/* In a tab, the strip sits on the tab's edge: keep it off the sides. */
+.anvil-landmarks .lm-viewer-tab > .lm-strip {
+	padding: var(--anvil-space-1) var(--anvil-space-3);
+	margin: 0;
 }
 
 .anvil-landmarks .lm-strip .lm-toolbar {
@@ -1422,7 +1451,7 @@ button.anvil-color-swatch:focus-visible {
 /* The calibration line, shown in the editor to check it: its length at its middle. */
 .anvil-landmarks .lm-trace .lm-shape.is-calibration .lm-shape-line {
 	stroke: var(--text-accent);
-	stroke-dasharray: 2 4;
+	stroke-dasharray: calc(2px / var(--lm-zoom, 1)) calc(4px / var(--lm-zoom, 1));
 }
 
 .anvil-landmarks .lm-figure.is-calibration > span {
@@ -1597,9 +1626,8 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-trace .lm-sketch-picked {
 	fill: none;
 	stroke: var(--interactive-accent);
-	stroke-width: 2px;
-	stroke-dasharray: 6 4;
-	vector-effect: non-scaling-stroke;
+	stroke-width: calc(2px / var(--lm-zoom, 1));
+	stroke-dasharray: calc(6px / var(--lm-zoom, 1)) calc(4px / var(--lm-zoom, 1));
 }
 
 .anvil-landmarks .lm-viewport.is-drawing {
@@ -2211,6 +2239,44 @@ button.lm-recent-color:focus-visible {
 /* A locked overlay can be selected, not dragged. */
 .anvil-landmarks .lm-overlays.is-editing .lm-overlay.is-locked {
 	cursor: default;
+}
+
+/* Its stretch handle, on the side away from its corner, shown when it's selected or pointed at. */
+.anvil-landmarks .lm-overlay-stretch {
+	position: absolute;
+	bottom: -6px;
+	width: 12px;
+	height: 12px;
+	border: 2px solid var(--background-primary);
+	border-radius: 50%;
+	background-color: var(--interactive-accent);
+	cursor: ew-resize;
+	opacity: 0;
+}
+
+.anvil-landmarks .lm-overlay.is-left > .lm-overlay-stretch {
+	right: -6px;
+}
+
+.anvil-landmarks .lm-overlay.is-right > .lm-overlay-stretch {
+	left: -6px;
+}
+
+/* The scale bar's handle marks the longest it can grow, not the length it shows. */
+.anvil-landmarks .lm-scale-bar.is-left > .lm-overlay-stretch {
+	right: auto;
+	left: calc(var(--anvil-space-2) + var(--lm-scale-bar-max) - 6px);
+}
+
+.anvil-landmarks .lm-scale-bar.is-right > .lm-overlay-stretch {
+	right: calc(var(--anvil-space-2) + var(--lm-scale-bar-max) - 6px);
+	left: auto;
+}
+
+.anvil-landmarks .lm-overlay:hover > .lm-overlay-stretch,
+.anvil-landmarks .lm-overlay.is-selected > .lm-overlay-stretch,
+.anvil-landmarks .lm-overlay.is-stretching > .lm-overlay-stretch {
+	opacity: 1;
 }
 
 .anvil-landmarks .lm-overlay.is-dragging {

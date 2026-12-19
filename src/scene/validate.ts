@@ -75,6 +75,7 @@ const LAYER_KEYS = new Set([
 	"name",
 	"image",
 	"frame",
+	"on-top",
 	"drawing",
 	"grid",
 	"fog",
@@ -355,10 +356,11 @@ function readLayers(value: unknown, check: Checker, key: string): Layer[] {
 			check.warn(where, "names more than one of an image, a frame, a drawing, a grid and fog. A layer holds one: it's skipped.");
 			return;
 		}
+		// A frame, as earlier versions had one, is a picture on top stretched over the whole picture.
 		let content: LayerContent = image
 			? { kind: "image", file: image }
 			: frame
-				? { kind: "frame", file: frame }
+				? { kind: "image", file: frame, onTop: true, stretched: true, wasFrame: true }
 				: drawing
 					? { kind: "drawing", file: drawing }
 					: hasFog
@@ -384,11 +386,18 @@ function readLayers(value: unknown, check: Checker, key: string): Layer[] {
 			if (value === null) check.warn(`${where}, ${key}`, "should be true or false. It's ignored for now.");
 			return value ?? false;
 		};
+		if (content.kind === "image") {
+			if (flag("on-top")) content.onTop = true;
+			if (typeof item.size === "string" && item.size.trim().toLowerCase() === "picture") content.stretched = true;
+		} else if (item["on-top"] !== undefined) {
+			check.warn(`${where}, on-top`, "is for a picture layer. It's ignored.");
+		}
+		const stretched = content.kind === "image" && content.stretched === true;
 		layers.push({
 			name,
 			content,
-			at: check.optional(item, "at", readPoint, `${where}, at`) ?? { x: 0, y: 0 },
-			size: check.optional(item, "size", readSize, `${where}, size`),
+			at: stretched ? { x: 0, y: 0 } : (check.optional(item, "at", readPoint, `${where}, at`) ?? { x: 0, y: 0 }),
+			size: stretched ? null : check.optional(item, "size", readSize, `${where}, size`),
 			scale: check.optional(item, "scale", readScale, `${where}, scale`),
 			opacity,
 			hidden: flag("hidden"),
@@ -531,7 +540,9 @@ function readTours(value: unknown, check: Checker): Tour[] {
 /** Things right on their own but wrong together: a landmark on a layer that isn't there. */
 function crossCheck(scene: Scene, check: Checker): void {
 	const layerNames = new Set(scene.layers.map((l) => l.name));
-	const frameNames = new Set(scene.layers.filter((l) => l.content.kind === "frame").map((l) => l.name));
+	// Frames, as earlier versions read them, showed in every view: they still do, now that views choose them.
+	const frames = scene.layers.filter((l) => l.content.kind === "image" && l.content.wasFrame);
+	for (const frame of frames) if (frame.content.kind === "image") delete frame.content.wasFrame;
 	scene.landmarks.forEach((landmark, index) => {
 		if (landmark.layer && !layerNames.has(landmark.layer)) {
 			check.warn(`landmarks, item ${index + 1}, layer`, `names a layer, "${landmark.layer}", that the scene doesn't have. It shows on the picture itself.`);
@@ -541,8 +552,10 @@ function crossCheck(scene: Scene, check: Checker): void {
 	for (const [view, layers] of Object.entries(scene.views)) {
 		const missing = layers.filter((name) => !layerNames.has(name));
 		if (missing.length) check.warn(`views, ${view}`, `names layers the scene doesn't have: ${missing.join(", ")}.`);
-		// Frames show in every view, so a view naming one is quietly let off it.
-		scene.views[view] = layers.filter((name) => layerNames.has(name) && !frameNames.has(name));
+		const known = layers.filter((name) => layerNames.has(name));
+		for (const frame of frames) if (!frame.hidden && !known.includes(frame.name)) known.push(frame.name);
+		// With a frame added, in the scene's order, as the editor keeps a view's layers.
+		scene.views[view] = frames.length ? scene.layers.map((l) => l.name).filter((name) => known.includes(name)) : known;
 	}
 	const overlayNames = new Set(scene.overlays.map((o) => o.name));
 	for (const [view, chosen] of Object.entries(scene.viewOverlays)) {

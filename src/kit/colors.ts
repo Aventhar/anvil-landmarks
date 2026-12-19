@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.7.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.8.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Colors as numbers: reading the hex and rgb() forms, and writing hex with an alpha
  * byte only when it says something. Moved from Anvil-Layouts' color picker so every

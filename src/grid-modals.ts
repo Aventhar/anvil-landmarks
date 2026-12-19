@@ -22,7 +22,7 @@ export class GridPresetModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.titleEl.setText(this.preset ? `Change ${this.preset.name}` : "A grid preset");
+		this.titleEl.setText(this.preset ? `Edit ${this.preset.name}` : "New grid preset");
 		const from = this.preset ?? this.start ?? { name: "", grid: "square 5 ft", color: "", weight: 1, opacity: 0.4, major: null, labels: false, rule: "straight" as const };
 		let name = from.name;
 		const layer = presetLayer(from, "preset");

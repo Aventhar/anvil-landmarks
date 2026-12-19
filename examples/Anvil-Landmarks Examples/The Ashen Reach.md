@@ -18,8 +18,8 @@ marsh and the old coast road are its landmarks, each a click away from its own n
 - [[Port Halloway]] has a note of its own. The other places are block landmarks: a label
   and an icon, no note until one is needed.
 - **Frame**: an old map's border, a picture with a see-through middle, laid over the
-  map as a frame layer, under the pins. A frame shows in every view, so the views don't
-  name it.
+  map as a picture layer that's on top (over the areas and paths, under the pins) and
+  stretched over the whole map. Every view shows it.
 - **Overlays**: a compass rose (a picture of its own) and the built-in scale bar stay
   in their corners as you zoom and pan; the scale bar picks a round length for the zoom.
 - **Look**: rust red for the pins' rings, and dark labels on parchment, set for this
@@ -47,7 +47,9 @@ look:
   label-background: "#f4ecd8"
 layers:
   - name: Frame
-    frame: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach-frame.svg
+    image: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach-frame.svg
+    on-top: true
+    size: picture
   - name: GM notes
     image: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach-gm.svg
     hidden: true
@@ -100,12 +102,12 @@ overlays:
     at: bottom left
 views:
   Player:
-    layers: [Fog]
+    layers: [Frame, Fog]
     overlays: [Compass, Scale bar]
   GM:
-    layers: [GM notes]
+    layers: [Frame, GM notes]
     overlays: [Compass, Scale bar]
   Handout:
-    layers: []
+    layers: [Frame]
     overlays: []
 ```

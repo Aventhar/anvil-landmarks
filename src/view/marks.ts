@@ -123,7 +123,6 @@ export function drawShape(svg: SVGSVGElement, shape: LandmarkShape, key: string,
 	for (const part of shape.kind === "path" ? ["lm-shape-hit", "lm-shape-line"] : ["lm-shape-line"]) {
 		const el = doc.createElementNS(SVG, tag);
 		el.setAttribute("class", part);
-		el.setAttribute("vector-effect", "non-scaling-stroke");
 		group.appendChild(el);
 	}
 	svg.appendChild(group);
@@ -154,13 +153,11 @@ export function drawCircle(svg: SVGSVGElement, center: Point, edge: Point): SVGG
 	group.setAttribute("class", "lm-shape is-area is-circle");
 	const circle = doc.createElementNS(SVG, "circle");
 	circle.setAttribute("class", "lm-shape-line");
-	circle.setAttribute("vector-effect", "non-scaling-stroke");
 	circle.setAttribute("cx", String(center.x));
 	circle.setAttribute("cy", String(center.y));
 	circle.setAttribute("r", String(Math.hypot(edge.x - center.x, edge.y - center.y)));
 	const line = doc.createElementNS(SVG, "polyline");
 	line.setAttribute("class", "lm-shape-line is-radius");
-	line.setAttribute("vector-effect", "non-scaling-stroke");
 	line.setAttribute("points", pointsAttr([center, edge]));
 	group.append(circle, line);
 	svg.appendChild(group);

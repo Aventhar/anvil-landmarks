@@ -59,13 +59,13 @@ export async function exportCanvas(host: SceneExchangeHost, file: TFile, index: 
 	if (choices.layers) {
 		for (const layer of scene.layers) {
 			const { content } = layer;
-			if (layer.hidden || (content.kind !== "image" && content.kind !== "drawing" && content.kind !== "frame")) continue;
+			if (layer.hidden || (content.kind !== "image" && content.kind !== "drawing")) continue;
 			const found = findPicture(app, content.file, file.path);
 			if (!found) {
 				missing.push(content.file);
 				continue;
 			}
-			if (content.kind === "frame") {
+			if (content.kind === "image" && content.stretched) {
 				layers.push({ layer, path: found.path, at: { x: 0, y: 0 }, size: pictureSize });
 				continue;
 			}
@@ -108,7 +108,7 @@ export class CanvasExportModal extends Modal {
 
 	private async draw(): Promise<void> {
 		const scene = await readScene(this.app, this.file, this.index);
-		const layers = scene?.layers.filter((l) => !l.hidden && (l.content.kind === "image" || l.content.kind === "drawing" || l.content.kind === "frame")).length ?? 0;
+		const layers = scene?.layers.filter((l) => !l.hidden && (l.content.kind === "image" || l.content.kind === "drawing")).length ?? 0;
 		const tours = scene?.tours.length ?? 0;
 		const choices: CanvasExportChoices = { name: this.file.basename, layers: layers > 0, tours: tours > 0 };
 		let open = true;

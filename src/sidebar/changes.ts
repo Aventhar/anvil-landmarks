@@ -8,7 +8,6 @@
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
 import { Layer, Scene } from "../scene/types";
-import { inViews } from "../scene/views";
 import { replaceFence, writeScene } from "../scene/write";
 
 /** A change made, to undo: the block's text before and after it. */
@@ -29,7 +28,7 @@ export function changeScene(
 	change: (scene: Scene) => void
 ): { text: string; before: string; after: string } | { problem: string } {
 	const fence = findSceneFences(text)[index];
-	if (!fence) return { problem: "The scene isn't in the note any more." };
+	if (!fence) return { problem: "The scene isn't in the note anymore." };
 	const { block, problems } = readSceneBlock(fence.source);
 	if (block?.kind !== "scene") return { problem: "This block isn't a scene of its own." };
 	if (problems.length) {
@@ -61,8 +60,7 @@ export function copyLayers(layers: Layer[]): Layer[] {
 export function showView(scene: Scene, view: string): boolean {
 	const names = scene.views[view];
 	if (!names) return false;
-	// Frames aren't views': they stay as they're set.
-	for (const layer of scene.layers) if (inViews(layer)) layer.hidden = !names.includes(layer.name);
+	for (const layer of scene.layers) layer.hidden = !names.includes(layer.name);
 	const overlays = scene.viewOverlays[view];
 	if (overlays) for (const overlay of scene.overlays) overlay.hidden = !overlays.includes(overlay.name);
 	return true;

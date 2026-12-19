@@ -252,7 +252,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		});
 		this.addCommand({
 			id: "import-scene-canvas",
-			name: "Make a scene from a canvas",
+			name: "Import scene from Canvas",
 			callback: () => {
 				const active = this.app.workspace.getActiveFile();
 				if (active?.extension === "canvas") void importCanvasAndOpen(this.app, active);
@@ -453,7 +453,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					new Notice(`Saved the scene in ${name}.`);
 				} else {
 					// Not saved: back to the editor, rather than losing the changes.
-					new Notice(result.kind === "missing" ? `${name} has no scene here any more. The editor is open again with your changes.` : "Not saved. The editor is open again with your changes.");
+					new Notice(result.kind === "missing" ? `${name} has no scene here anymore. The editor is open again with your changes.` : "Not saved. The editor is open again with your changes.");
 					await this.editScene(state);
 				}
 			}
@@ -615,7 +615,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	async setLandmarkStatus(target: SceneTarget, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus): Promise<void> {
 		if (ref.kind === "note") {
 			const note = this.app.vault.getFileByPath((landmark as NoteLandmark).note ?? landmark.link);
-			if (!note) return void new Notice("The landmark's note isn't in the vault any more.");
+			if (!note) return void new Notice("The landmark's note isn't in the vault anymore.");
 			await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
 				fm[NOTE_PROPERTIES.status] = status;
 			});

@@ -38,8 +38,8 @@ export function layerRatio(layer: Layer, scene: Scene, units: Units): number {
 }
 
 /**
- * Draws every layer into `el`, emptying it first, and frames into `framesEl`, over the
- * shapes. Returns what couldn't be drawn, as sentences naming the layer.
+ * Draws every layer into `el`, emptying it first, and pictures on top into `framesEl`,
+ * over the shapes. Returns what couldn't be drawn, as sentences naming the layer.
  */
 export function drawLayers(
 	el: HTMLElement,
@@ -65,20 +65,6 @@ export function drawLayers(
 			fogMasks?.set(layer.name, mask);
 			continue;
 		}
-		if (content.kind === "frame") {
-			const file = findPicture(app, content.file, sourcePath);
-			if (!file) {
-				problems.push(`The frame "${layer.name}" shows "${content.file}", which isn't in the vault.`);
-				continue;
-			}
-			// Stretched over the whole picture, whatever its own size.
-			const img = framesEl.createEl("img", {
-				cls: "lm-layer lm-frame",
-				attr: { src: app.vault.getResourcePath(file), alt: "", draggable: "false", "data-layer": layer.name },
-			});
-			img.setCssProps({ "--lm-layer-width": `${picture.width}px`, "--lm-layer-height": `${picture.height}px`, "--lm-layer-opacity": String(layer.opacity) });
-			continue;
-		}
 		if (content.kind === "image" || content.kind === "drawing") {
 			// A drawing being edited shows as the editor has it, saved or not.
 			const unsaved = content.kind === "drawing" ? (drawingSvg?.(content.file) ?? null) : null;
@@ -88,14 +74,18 @@ export function drawLayers(
 				continue;
 			}
 			const src = unsaved !== null ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(unsaved)}` : app.vault.getResourcePath(file as TFile);
-			const img = el.createEl("img", {
+			// On top, over areas and paths and under the pins: a border, a mount.
+			const onTop = content.kind === "image" && content.onTop === true;
+			const img = (onTop ? framesEl : el).createEl("img", {
 				cls: "lm-layer lm-layer-image",
 				attr: { src, alt: "", draggable: "false" },
 			});
 			img.setAttribute("data-layer", layer.name);
 			img.setCssProps({ "--lm-layer-x": `${layer.at.x}px`, "--lm-layer-y": `${layer.at.y}px`, "--lm-layer-opacity": String(layer.opacity) });
 			const size = (width: number, height: number): void => img.setCssProps({ "--lm-layer-width": `${width}px`, "--lm-layer-height": `${height}px` });
-			if (layer.size) size(layer.size.width, layer.size.height);
+			// Stretched over the whole picture, whatever its own size.
+			if (content.kind === "image" && content.stretched) size(picture.width, picture.height);
+			else if (layer.size) size(layer.size.width, layer.size.height);
 			else {
 				const ratio = layerRatio(layer, scene, units);
 				img.addEventListener("load", () => size(img.naturalWidth * ratio, img.naturalHeight * ratio));

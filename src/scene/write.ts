@@ -90,7 +90,8 @@ export function iconText(icon: LandmarkIcon): string {
 function layerLines(layer: Layer): string[] {
 	const lines = [`  - name: ${yamlString(layer.name)}`];
 	const { content } = layer;
-	if (content.kind === "image" || content.kind === "frame" || content.kind === "drawing") lines.push(`    ${content.kind}: ${yamlString(content.file)}`);
+	if (content.kind === "image" || content.kind === "drawing") lines.push(`    ${content.kind}: ${yamlString(content.file)}`);
+	if (content.kind === "image" && content.onTop) lines.push("    on-top: true");
 	if (content.kind === "fog") {
 		lines.push(`    fog: ${content.file ? yamlString(content.file) : "true"}`);
 		if (content.cleared.length) lines.push(`    cleared: ${list(content.cleared)}`);
@@ -106,8 +107,11 @@ function layerLines(layer: Layer): string[] {
 		if (style.labels) lines.push("    labels: true");
 		if (style.rule !== "straight") lines.push(`    rule: ${style.rule}`);
 	}
-	if (layer.at.x || layer.at.y) lines.push(`    at: ${point(layer.at)}`);
-	if (layer.size) lines.push(`    size: ${size(layer.size)}`);
+	if (content.kind === "image" && content.stretched) lines.push("    size: picture");
+	else {
+		if (layer.at.x || layer.at.y) lines.push(`    at: ${point(layer.at)}`);
+		if (layer.size) lines.push(`    size: ${size(layer.size)}`);
+	}
 	if (layer.scale) lines.push(`    scale: ${scale(layer.scale)}`);
 	if (layer.opacity !== 1) lines.push(`    opacity: ${num(layer.opacity)}`);
 	if (layer.hidden) lines.push("    hidden: true");

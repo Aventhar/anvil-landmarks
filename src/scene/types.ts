@@ -135,13 +135,25 @@ export interface BlockLandmark {
 export type ReviewStatus = "open" | "resolved";
 
 export type LayerContent =
-	| { kind: "image"; file: string }
-	/** A picture with see-through parts over the picture and its shapes, sized to the picture: a border, a mount. */
-	| { kind: "frame"; file: string }
+	| ImageContent
 	| { kind: "drawing"; file: string }
 	| { kind: "grid"; grid: Grid; style: GridStyle }
 	| FogContent
 	| { kind: "group" };
+
+/**
+ * A picture laid over the scene. On top, it's drawn over areas and paths (under the
+ * pins): a border, a mount, a printed map's edge. Stretched, it covers the whole
+ * picture whatever its own size, written `size: picture`.
+ */
+export interface ImageContent {
+	kind: "image";
+	file: string;
+	onTop?: boolean;
+	stretched?: boolean;
+	/** Read from a `frame:` layer, as earlier versions wrote one: shown in every view. Not written. */
+	wasFrame?: boolean;
+}
 
 /** Fog over the scene, cleared by area or by brushing: see src/fog/fog.ts. */
 export interface FogContent {

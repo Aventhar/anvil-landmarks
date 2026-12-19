@@ -26,7 +26,8 @@ import { TravelTime, blockedText, travelText, travelTimes } from "../measure/tra
 import { DEFAULT_ROAD_WIDTH, TerrainPart, TerrainRegion, findTerrain, hasTerrain, routeTerrain, terrainRegions, terrainText } from "../measure/terrain";
 import { inZoomRange, readIcon } from "../scene/values";
 import { MouseButtons, ToolbarPlace } from "../settings";
-import { Look, blankLook, lookCss, mergeLooks } from "../look";
+import { Look, blankLook, hasBoxBorder, lookCss, mergeLooks } from "../look";
+import { PictureFrame, pictureFrameCss } from "../kit/frames";
 import { landmarkName } from "../editor/draft";
 import {
 	Camera,
@@ -253,6 +254,8 @@ export interface ViewerOptions {
 	drawingSvg?: (file: string) => string | null;
 	/** In the editor: an overlay was dragged to a new place, or pressed to select it. */
 	overlayMoved?: (index: number, place: { corner: Corner; offset: Point } | null) => void;
+	/** In the editor: an overlay stretched by its handle to a new width, in screen pixels. */
+	overlayStretched?: (index: number, width: number) => void;
 	/** In the editor: the overlay selected, by index, drawn as selected. */
 	selectedOverlay?: number | null;
 	/** How a window starts, when there's no camera to keep: see window.ts. */
@@ -373,6 +376,8 @@ export class SceneViewer extends Component {
 	private toolbarEl!: HTMLElement;
 	/** The strip above or below the picture, when the toolbar is in one. */
 	private stripEl: HTMLElement | null = null;
+	/** The box the picture shows in, with the look's border, matte and picture frame; a toolbar strip sits outside it. */
+	private boxEl!: HTMLElement;
 	private viewportEl!: HTMLElement;
 	private stageEl!: HTMLElement;
 	private marksEl!: HTMLElement;
@@ -465,7 +470,8 @@ export class SceneViewer extends Component {
 		this.sized = !inTab;
 		if (!inTab) root.addClass(`lm-align-${scene.align}`);
 
-		this.areaEl = root.createDiv({ cls: "lm-area" });
+		this.boxEl = root.createDiv({ cls: "lm-box" });
+		this.areaEl = this.boxEl.createDiv({ cls: "lm-area" });
 		this.viewportEl = this.areaEl.createDiv({
 			cls: "lm-viewport",
 			attr: { tabindex: "0", role: "img", "aria-label": `Scene: ${scene.picture}` },
@@ -524,7 +530,7 @@ export class SceneViewer extends Component {
 
 	/**
 	 * Puts the toolbar where the setting says: over the picture, or in a strip above or
-	 * below it. The pointer's position goes with it into the strip.
+	 * below it, outside the box and its border. The pointer's position goes with it.
 	 */
 	placeToolbar(): void {
 		if (!this.rootEl) return;
@@ -537,8 +543,8 @@ export class SceneViewer extends Component {
 		} else {
 			this.stripEl ??= this.rootEl.createDiv({ cls: "lm-strip" });
 			this.stripEl.append(this.readoutEl, this.toolbarEl);
-			if (toolbarPlace === "above") this.rootEl.prepend(this.stripEl);
-			else this.rootEl.append(this.stripEl);
+			if (toolbarPlace === "above") this.boxEl.before(this.stripEl);
+			else this.boxEl.after(this.stripEl);
 		}
 		this.sizeToNote();
 	}
@@ -559,11 +565,13 @@ export class SceneViewer extends Component {
 		if (!width) return;
 		const pane = this.containerEl.closest<HTMLElement>(".cm-scroller, .markdown-preview-view");
 		const height = (pane?.clientHeight || this.containerEl.win.innerHeight) - PANE_MARGIN;
+		// What the box adds around the picture's area: its border, a matte, a toolbar strip.
 		const strip = this.stripEl?.offsetHeight ?? 0;
-		const key = `${picture?.width}x${picture?.height} ${width}x${height} ${strip}`;
+		const around = this.areaEl.offsetWidth ? { width: this.rootEl.offsetWidth - this.areaEl.offsetWidth, height: this.rootEl.offsetHeight - this.areaEl.offsetHeight } : { width: 2, height: 2 + strip };
+		const key = `${picture?.width}x${picture?.height} ${width}x${height} ${around.width}x${around.height}`;
 		if (key === this.fittedFrom) return;
 		this.fittedFrom = key;
-		const size = viewSize ? setSize(viewSize, { width, height }) : fittedSize(picture as Size, { width, height }, { width: 2, height: 2 + strip });
+		const size = viewSize ? setSize(viewSize, { width, height }) : fittedSize(picture as Size, { width, height }, around);
 		this.rootEl.setCssProps({
 			"--lm-viewer-height": `${size.height}px`,
 			"--lm-viewer-width": size.width === null ? "100%" : `${size.width}px`,
@@ -1197,10 +1205,13 @@ export class SceneViewer extends Component {
 				}
 				el.setCssProps({ "--lm-overlay-width": `${overlay.width ?? DEFAULT_OVERLAY_WIDTH}px` });
 				el.createEl("img", { cls: "lm-overlay-image", attr: { src: app.vault.getResourcePath(file), alt: overlay.name, draggable: "false" } });
+				this.addStretchHandle(el, overlay.locked);
 				return;
 			}
 			el.addClass("lm-scale-bar");
 			el.dataset.width = String(overlay.width ?? DEFAULT_SCALE_BAR_WIDTH);
+			el.dataset.locked = String(overlay.locked);
+			el.setCssProps({ "--lm-scale-bar-max": `${el.dataset.width}px` });
 			this.scaleBarEl = el;
 		});
 		this.drawScaleBar();
@@ -1220,17 +1231,46 @@ export class SceneViewer extends Component {
 		}
 		el.createDiv({ cls: "lm-scale-bar-line" }).setCssProps({ "--lm-scale-bar-width": `${bar.width}px` });
 		el.createDiv({ cls: "lm-scale-bar-text", text: `${formatNumber(bar.amount, "auto")} ${ruler.written}` });
+		this.addStretchHandle(el, el.dataset.locked === "true");
+	}
+
+	/**
+	 * In the editor: a handle on an overlay's far side, away from its corner, to stretch
+	 * it. A picture's handle is at its edge; the scale bar's marks the longest it can
+	 * grow, and the bar shows the longest round length within it as it's dragged.
+	 */
+	private addStretchHandle(el: HTMLElement, locked: boolean): void {
+		if (!this.options.overlayStretched || locked) return;
+		el.createDiv({ cls: "lm-overlay-stretch", attr: { "aria-label": "Drag to stretch", "data-tooltip-position": "top" } });
 	}
 
 	/** In the editor: dragging an overlay to a new place, kept from the nearest corner. */
 	private listenToOverlays(): void {
 		let drag: { el: HTMLElement; index: number; pointer: number; from: Point; box: DOMRect; moved: boolean } | null = null;
+		let stretch: { el: HTMLElement; index: number; pointer: number; from: number; width: number; sign: number; bar: boolean } | null = null;
 		this.registerDomEvent(this.overlaysEl, "pointerdown", (event: PointerEvent) => {
 			if (!this.options.overlayMoved || event.button !== 0) return;
-			const el = (event.target as HTMLElement | null)?.closest<HTMLElement>(".lm-overlay");
+			const target = event.target as HTMLElement | null;
+			const el = target?.closest<HTMLElement>(".lm-overlay");
 			if (!el) return;
 			event.preventDefault();
 			event.stopPropagation();
+			const capture = (): void => {
+				try {
+					el.setPointerCapture(event.pointerId);
+				} catch {
+					// Nothing to do.
+				}
+			};
+			if (target?.closest(".lm-overlay-stretch")) {
+				const bar = el.hasClass("lm-scale-bar");
+				const width = bar ? Number(el.dataset.width) : (el.querySelector("img")?.offsetWidth ?? DEFAULT_OVERLAY_WIDTH);
+				// Anchored on the right, it grows leftward: dragging left stretches it.
+				stretch = { el, index: Number(el.dataset.overlay), pointer: event.pointerId, from: event.clientX, width, sign: el.hasClass("is-right") ? -1 : 1, bar };
+				el.addClass("is-stretching");
+				capture();
+				return;
+			}
 			drag = { el, index: Number(el.dataset.overlay), pointer: event.pointerId, from: { x: event.clientX, y: event.clientY }, box: el.getBoundingClientRect(), moved: false };
 			try {
 				el.setPointerCapture(event.pointerId);
@@ -1238,7 +1278,21 @@ export class SceneViewer extends Component {
 				// Nothing to do.
 			}
 		});
+		const stretchedTo = (event: PointerEvent): number => {
+			if (!stretch) return 0;
+			const area = this.overlaysEl.clientWidth || 2000;
+			return Math.round(Math.min(area, Math.max(stretch.bar ? 40 : 16, stretch.width + stretch.sign * (event.clientX - stretch.from))));
+		};
 		this.registerDomEvent(this.overlaysEl, "pointermove", (event: PointerEvent) => {
+			if (stretch && event.pointerId === stretch.pointer) {
+				const width = stretchedTo(event);
+				if (stretch.bar) {
+					stretch.el.dataset.width = String(width);
+					stretch.el.setCssProps({ "--lm-scale-bar-max": `${width}px` });
+					this.drawScaleBar();
+				} else stretch.el.setCssProps({ "--lm-overlay-width": `${width}px` });
+				return;
+			}
 			if (!drag || event.pointerId !== drag.pointer || drag.el.hasClass("is-locked")) return;
 			const dx = event.clientX - drag.from.x;
 			const dy = event.clientY - drag.from.y;
@@ -1248,6 +1302,16 @@ export class SceneViewer extends Component {
 			drag.el.setCssProps({ "--lm-overlay-drag-x": `${dx}px`, "--lm-overlay-drag-y": `${dy}px` });
 		});
 		const release = (event: PointerEvent): void => {
+			if (stretch && event.pointerId === stretch.pointer) {
+				const { el, index } = stretch;
+				const width = stretchedTo(event);
+				stretch = null;
+				el.removeClass("is-stretching");
+				// Called off, or the editor redraws it as it was.
+				if (event.type === "pointerup") this.options.overlayStretched?.(index, width);
+				else this.drawOverlays(true);
+				return;
+			}
 			if (!drag || event.pointerId !== drag.pointer) return;
 			const { el, index, moved, box, from } = drag;
 			drag = null;
@@ -1398,9 +1462,27 @@ export class SceneViewer extends Component {
 	/** The vault's look with the scene's over it, as custom properties and classes on the viewer. */
 	applyLook(): void {
 		if (!this.rootEl) return;
-		const { props, classes } = lookCss(mergeLooks(vaultLook, this.options.scene.look));
+		const look = mergeLooks(vaultLook, this.options.scene.look);
+		const { props, classes } = lookCss(look);
 		this.rootEl.setCssProps(props);
 		for (const [cls, on] of Object.entries(classes)) this.rootEl.toggleClass(cls, on);
+		this.boxEl.setCssProps({ "border-style": "", "border-color": "", "border-width": "", ...pictureFrameCss(this.boxFrame(look), hasBoxBorder(look)) });
+		// A border or matte changes the room around the picture: fit the box again.
+		this.fittedFrom = "";
+		this.sizeToNote();
+	}
+
+	/** The picture drawn as the box's border, or null for none or one not in the vault. */
+	private boxFrame(look: Look): PictureFrame | null {
+		if (!look.boxPicture) return null;
+		const file = findPicture(this.options.app, look.boxPicture, this.options.sourcePath);
+		if (!file) return null;
+		return {
+			url: this.options.app.vault.getResourcePath(file),
+			slice: look.boxPictureSlice || undefined,
+			width: hasBoxBorder(look) ? `${look.boxBorder}px` : undefined,
+			repeat: look.boxPictureRepeat || undefined,
+		};
 	}
 
 	/** In the editor: draws an overlay as selected, or none. */

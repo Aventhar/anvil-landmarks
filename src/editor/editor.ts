@@ -78,7 +78,7 @@ import { FOG_COLOR, fogText } from "../fog/fog";
 import { lockedFields } from "../locked-fields";
 import { freeTourName, moveStop, newStop, renameTour, stopName, stopTarget } from "../tour/tour";
 import { findFocus } from "../window-plan";
-import { deleteView, freeViewName, inViews, renameView, saveView, setViewChoosesOverlays, setViewLayer, setViewOverlay, shownView } from "../scene/views";
+import { deleteView, freeViewName, renameView, saveView, setViewChoosesOverlays, setViewLayer, setViewOverlay, shownView } from "../scene/views";
 import { showView } from "../sidebar/changes";
 import { addColorSwatch, colorName } from "../color-field";
 import { SceneTarget, ask, askUnsaved, currentText, findTargetFence, writeSceneToNote } from "./save";
@@ -311,7 +311,7 @@ export class SceneEditor extends Component {
 		const text = await currentText(this.app, target.file);
 		const fence = findSceneFences(text)[target.index];
 		if (!fence) {
-			this.setEmpty(`${target.file.basename} has no scene here any more.`);
+			this.setEmpty(`${target.file.basename} has no scene here anymore.`);
 			return;
 		}
 		const { block, problems } = readSceneBlock(fence.source);
@@ -447,7 +447,7 @@ export class SceneEditor extends Component {
 					result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft, true);
 				}
 				if (result.kind !== "saved") {
-					new Notice(`${state.target.file.basename} has no scene here any more, so nothing was saved.`);
+					new Notice(`${state.target.file.basename} has no scene here anymore, so nothing was saved.`);
 					return false;
 				}
 				state.target.index = result.index;
@@ -847,14 +847,14 @@ export class SceneEditor extends Component {
 		this.renderAll();
 	}
 
-	/** Adds a picture layer or a frame showing a picture from the vault, chosen first. */
-	private addPictureLayer(kind: "image" | "frame"): void {
-		new PictureFileModal(this.app, kind === "frame" ? "A picture to frame the scene with" : "A picture to lay over the scene", (file) => {
+	/** Adds a picture layer showing a picture from the vault, chosen first. */
+	private addPictureLayer(): void {
+		new PictureFileModal(this.app, "A picture to lay over the scene", (file) => {
 			const state = this.state;
 			if (!state) return;
 			const layer: Layer = {
-				name: freeLayerName(kind === "frame" ? "Frame" : file.basename, state.draft.layers),
-				content: { kind, file: file.path },
+				name: freeLayerName(file.basename, state.draft.layers),
+				content: { kind: "image", file: file.path },
 				at: { x: 0, y: 0 },
 				size: null,
 				scale: null,
@@ -863,7 +863,7 @@ export class SceneEditor extends Component {
 				locked: false,
 				zoom: null,
 			};
-			// A frame goes on top, as it's drawn over everything; a picture layer too, to be seen.
+			// On top of the other layers, to be seen.
 			state.draft.layers.push(layer);
 			state.selection = { kind: "layer", index: state.draft.layers.length - 1 };
 			this.changed(true, false);
@@ -902,6 +902,16 @@ export class SceneEditor extends Component {
 			overlay.offset = place.offset;
 			this.changed(true, false);
 		}
+		this.select({ kind: "overlay", index });
+	}
+
+	/** An overlay stretched on the canvas by its handle: a picture's width, or the scale bar's longest. */
+	private overlayStretched(index: number, width: number): void {
+		const state = this.state;
+		const overlay = state?.draft.overlays[index];
+		if (!state || !overlay || overlay.locked) return;
+		overlay.width = width;
+		this.changed(true, false);
 		this.select({ kind: "overlay", index });
 	}
 
@@ -1172,12 +1182,11 @@ export class SceneEditor extends Component {
 		const addGrid = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a grid" } });
 		setIcon(addGrid, "grid");
 		addGrid.addEventListener("click", () => presetMenu(this.host.data.gridPresets, addGrid, (preset) => this.addGrid(preset)));
-		const addPicture = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a picture layer, a frame, a drawing or fog" } });
+		const addPicture = layersHead.createEl("button", { cls: "lm-tree-action clickable-icon", attr: { "aria-label": "Add a picture layer, a drawing or fog" } });
 		setIcon(addPicture, "image-plus");
 		addPicture.addEventListener("click", () => {
 			const menu = new Menu();
-			menu.addItem((i) => i.setTitle("A picture layer…").setIcon("image").onClick(() => this.addPictureLayer("image")));
-			menu.addItem((i) => i.setTitle("A frame, over everything…").setIcon("frame").onClick(() => this.addPictureLayer("frame")));
+			menu.addItem((i) => i.setTitle("A picture layer…").setIcon("image").onClick(() => this.addPictureLayer()));
 			menu.addItem((i) => i.setTitle("A drawing").setIcon("pen-tool").onClick(() => this.addDrawingLayer()));
 			menu.addItem((i) => i.setTitle("Fog, to clear as you explore").setIcon("cloud-fog").onClick(() => this.addFogLayer()));
 			const box = addPicture.getBoundingClientRect();
@@ -1671,10 +1680,6 @@ export class SceneEditor extends Component {
 		el.createDiv({ cls: "lm-editor-subheading", text: "Layers it shows" });
 		if (!draft.layers.length) el.createDiv({ cls: "lm-editor-hint", text: "No layers yet. A view with none shows just the picture and its landmarks." });
 		for (const layer of [...draft.layers].reverse()) {
-			if (!inViews(layer)) {
-				new Setting(el).setName(layer.name).setDesc("A frame: shown in every view, unless it's hidden itself.");
-				continue;
-			}
 			new Setting(el).setName(layer.name).addToggle((t) =>
 				t.setValue(draft.views[name]?.includes(layer.name) ?? false).onChange((on) => {
 					setViewLayer(draft, name, layer.name, on);
@@ -1818,23 +1823,33 @@ export class SceneEditor extends Component {
 			.setHeading()
 			.setDesc("How this scene's landmarks look. What's left as the vault's follows Settings, so changing it there changes this scene too.");
 		const look = draft.look ? { ...draft.look } : blankLook();
-		const box = el.createDiv();
+		const landmarksEl = el.createDiv();
+		new Setting(el)
+			.setName("Box")
+			.setHeading()
+			.setDesc("The box this scene shows in: its border, a line or a picture, corners, shadow, matte and background. What's left as the vault's follows Settings.");
+		const boxEl = el.createDiv();
 		const draw = (): void => {
-			box.empty();
-			drawLookRows(
-				box,
-				lookRows({
-					app: this.app,
-					look,
-					under: this.host.data.look,
-					fonts: () => this.host.fontFamilies(),
-					changed: (redraw) => {
-						draft.look = isBlankLook(look) ? null : { ...look };
-						this.changed(false, false);
-						if (redraw) draw();
-					},
-				})
-			);
+			for (const [part, partEl] of [["landmarks", landmarksEl], ["box", boxEl]] as const) {
+				partEl.empty();
+				drawLookRows(
+					partEl,
+					lookRows(
+						{
+							app: this.app,
+							look,
+							under: this.host.data.look,
+							fonts: () => this.host.fontFamilies(),
+							changed: (redraw) => {
+								draft.look = isBlankLook(look) ? null : { ...look };
+								this.changed(false, false);
+								if (redraw) draw();
+							},
+						},
+						part
+					)
+				);
+			}
 		};
 		draw();
 	}
@@ -1863,7 +1878,7 @@ export class SceneEditor extends Component {
 				t.inputEl.toggleClass("lm-invalid", read !== null && "problem" in read);
 				if (read && "problem" in read) return;
 				draft.scale = read ? read.value : null;
-				// A scale typed by hand isn't the one the line gave any more.
+				// A scale typed by hand isn't the one the line gave anymore.
 				if (!draft.scale || !draft.calibrated || scaleText(scaleFrom(draft.calibrated)) !== scaleText(draft.scale)) draft.calibrated = null;
 				scale.setDesc(describe());
 				this.changed(false, false);
@@ -2025,14 +2040,12 @@ export class SceneEditor extends Component {
 			el.createDiv({ cls: "lm-editor-hint", text: "Locked: it stays in place, and so do its landmarks. Unlock it below to change it." });
 		}
 		const fixed = lockedFields(el, layer.locked);
-		if (layer.content.kind === "image" || layer.content.kind === "frame" || layer.content.kind === "drawing") {
+		if (layer.content.kind === "image" || layer.content.kind === "drawing") {
 			const content = layer.content;
 			new Setting(fixed)
 				.setName(content.kind === "drawing" ? "Drawing" : "Picture")
 				.setDesc(
-					content.kind === "frame"
-						? "A picture with see-through parts, such as a PNG or SVG border. It's stretched over the whole picture and drawn over areas and paths, under the pins."
-						: "A file in the vault, by name or path."
+					"A file in the vault, by name or path."
 				)
 				.addText((t) => {
 					t.setValue(content.file);
@@ -2043,6 +2056,30 @@ export class SceneEditor extends Component {
 						this.changed();
 					});
 				});
+			if (content.kind === "image") {
+				new Setting(fixed)
+					.setName("On top")
+					.setDesc("Drawn over areas and paths, under the pins: for a border, a mount or a printed map's edge, a picture with see-through parts.")
+					.addToggle((t) =>
+						t.setValue(content.onTop === true).onChange((on) => {
+							content.onTop = on || undefined;
+							this.changed(false, false);
+						})
+					);
+				new Setting(fixed)
+					.setName("Stretch over the picture")
+					.setDesc("Covers the whole picture, whatever the file's own size.")
+					.addToggle((t) =>
+						t.setValue(content.stretched === true).onChange((on) => {
+							content.stretched = on || undefined;
+							if (on) {
+								layer.at = { x: 0, y: 0 };
+								layer.size = null;
+							}
+							this.changed(false, false);
+						})
+					);
+			}
 		}
 		if (layer.content.kind === "drawing") {
 			drawingFields(el, {
@@ -2497,6 +2534,7 @@ export class SceneEditor extends Component {
 				notes: this.canvasNotes(),
 				selectedOverlay: state.selection.kind === "overlay" ? state.selection.index : null,
 				overlayMoved: (index, place) => this.overlayMoved(index, place),
+				overlayStretched: (index, width) => this.overlayStretched(index, width),
 				drawingSvg: (file) => {
 					const drawing = this.state?.drawings[file];
 					return drawing ? drawingSvg(drawing) : null;

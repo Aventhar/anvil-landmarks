@@ -101,7 +101,7 @@ export class SamplesModal extends Modal {
 							this.close();
 						} catch (err) {
 							new Notice(
-								`Could not install the samples: ${err instanceof Error ? err.message : String(err)}`
+								`Couldn't install the samples: ${err instanceof Error ? err.message : String(err)}`
 							);
 							this.busy = false;
 							btn.setDisabled(false).setButtonText("Install");

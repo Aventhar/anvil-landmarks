@@ -8,17 +8,11 @@
  * overlays as they are when it's shown.
  */
 
-import { Layer, Scene } from "./types";
-
-/**
- * Whether views choose this layer. A frame isn't theirs: it stays as it's set, shown in
- * every view unless it's hidden itself.
- */
-export const inViews = (layer: Layer): boolean => layer.content.kind !== "frame";
+import { Scene } from "./types";
 
 /** The layers shown now that views choose, by name, in the scene's order. */
 function shownLayers(scene: Scene): string[] {
-	return scene.layers.filter((l) => inViews(l) && !l.hidden).map((l) => l.name);
+	return scene.layers.filter((l) => !l.hidden).map((l) => l.name);
 }
 
 /** The overlays shown now, by name, in the scene's order. */
@@ -30,13 +24,13 @@ const sameSet = (a: string[], b: string[]): boolean => a.length === b.length && 
 
 /**
  * The view that shows just what's shown now, or "" for none: its layers, and its
- * overlays if it chooses them. Frames don't count.
+ * overlays if it chooses them.
  */
 export function shownView(scene: Scene): string {
 	const layers = shownLayers(scene);
 	const overlays = shownOverlays(scene);
 	for (const [name, names] of Object.entries(scene.views)) {
-		if (!sameSet(names.filter((n) => scene.layers.some((l) => l.name === n && inViews(l))), layers)) continue;
+		if (!sameSet(names.filter((n) => scene.layers.some((l) => l.name === n)), layers)) continue;
 		const chosen = scene.viewOverlays[name];
 		if (chosen && !sameSet(chosen.filter((n) => scene.overlays.some((o) => o.name === n)), overlays)) continue;
 		return name;

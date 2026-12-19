@@ -5,9 +5,6 @@ import { SampleInstaller, SamplesModal } from "./samples-modal";
 import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { EditorMode, LandmarksData, MiddleButton, RightButton, ToolbarPlace, WheelZoom } from "./settings";
 import { DECIMALS } from "./measure/measure";
-
-/** The decimal places as the dropdown names them: words, as numbers would be put first. */
-const DECIMAL_KEYS = ["auto", "none", "one", "two", "three"];
 import { UnitDef, Units, describeUnit, lengths, timeBase } from "./measure/units";
 import { BuiltInUnitsModal, UnitModal } from "./unit-modal";
 import { TravelModeDef } from "./measure/travel";
@@ -19,6 +16,9 @@ import { BUILT_IN_PRESETS, GridPreset, describePreset } from "./grid-presets";
 import { GridPresetModal } from "./grid-modals";
 import { lookRows } from "./look-fields";
 import type { LandmarkIcon } from "./scene/types";
+
+/** The decimal places as the dropdown names them: words, as numbers would be put first. */
+const DECIMAL_KEYS = ["auto", "none", "one", "two", "three"];
 
 /** A setting's description, marked "Desktop only", as the suite marks what can't work on phones and tablets. */
 function desktopOnly(text: string): DocumentFragment {
@@ -39,13 +39,13 @@ export type SettingsHost = Plugin &
 		exportsFolder(): string;
 		fontFamilies(): string[];
 		pickIcon(current: LandmarkIcon | null, done: (icon: LandmarkIcon) => void): void;
-	/** The suite's palette, shared with every Anvil plugin. */
-	palette: PaletteStore;
+		/** The suite's palette, shared with every Anvil plugin. */
+		palette: PaletteStore;
 	};
 
 /**
- * Anvil-Landmarks' settings. Units, travel modes and the Anvil folder join as their
- * build steps arrive (see DESIGN.md, Build order). Described as definitions, as in
+ * Anvil-Landmarks' settings: viewing and the editor first, then the look, measuring,
+ * travel and grids, then sharing and files. Described as definitions, as in
  * Anvil-Layouts, so Obsidian draws them and its settings search finds them; each
  * group is a bordered card, as in every Anvil plugin.
  */
@@ -117,7 +117,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 							confirmDelete: () =>
 								setting.settingEl.win.confirm(
 									`Delete the color “${color.name}”? Everything using it, in every Anvil plugin, keeps its look: ` +
-										"the color is written in instead."
+										"the color is written into each place it was used instead."
 								),
 							changed: () => this.update(),
 						});
@@ -162,7 +162,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 						},
 					},
 					{
-						name: "Middle button",
+						name: "Middle mouse button",
 						desc: "Dragging with the middle button pans the picture, wherever it starts. Or a middle click fits the whole picture.",
 						control: {
 							type: "dropdown",
@@ -171,12 +171,57 @@ export class LandmarksSettingTab extends PluginSettingTab {
 						},
 					},
 					{
-						name: "Right button",
+						name: "Right mouse button",
 						desc: "Dragging with the right button pans the picture, wherever it starts, in place of the menu.",
 						control: {
 							type: "dropdown",
 							key: "rightButton",
-							options: { none: "Nothing", pan: "Pan" },
+							options: { pan: "Pan", none: "Nothing" },
+						},
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Editor",
+				cls: "lm-settings-card",
+				items: [
+					{
+						name: "Open the scene editor as",
+						desc: desktopOnly(
+							"A dialog sits over the workspace and closes when you are done. A window " +
+								"can sit beside the note the scene is in. A tab sits among your notes. " +
+								"On mobile, scenes are for viewing."
+						),
+						control: {
+							type: "dropdown",
+							key: "editorMode",
+							options: {
+								modal: "A dialog over Obsidian",
+								window: "A separate window",
+								tab: "A tab",
+							},
+						},
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Samples",
+				cls: "lm-settings-card",
+				items: [
+					{
+						name: "Sample scenes",
+						desc:
+							"Five finished scenes with the notes around them: a map, a floor plan, a " +
+							"garden, a photograph to study and a design review. Downloaded from " +
+							"GitHub into a folder you choose.",
+						render: (setting) => {
+							setting.addButton((btn) =>
+								btn.setButtonText("Install…").onClick(() => {
+									new SamplesModal(this.app, this.plugin).open();
+								})
+							);
 						},
 					},
 				],
@@ -201,6 +246,31 @@ export class LandmarksSettingTab extends PluginSettingTab {
 							});
 						},
 					}),
+				],
+			},
+			{
+				type: "group",
+				heading: "Box",
+				cls: "lm-settings-card",
+				items: [
+					{
+						name: "The box every scene shows in",
+						desc: "Its border, a line or a picture, its corners, shadow, matte and background, like a block in Anvil-Layouts. A scene can change any of these for itself, under Box in the scene editor's scene settings.",
+					},
+					...lookRows(
+						{
+							app: this.app,
+							look: this.plugin.data.look,
+							under: null,
+							fonts: () => this.plugin.fontFamilies(),
+							changed: (redraw) => {
+								void this.plugin.save().then(() => {
+									if (redraw) this.update();
+								});
+							},
+						},
+						"box"
+					),
 				],
 			},
 			this.colorsList(),
@@ -229,23 +299,13 @@ export class LandmarksSettingTab extends PluginSettingTab {
 							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editUnit(null, "length")));
 						},
 					},
-				],
-			},
-			{
-				type: "group",
-				heading: "Grids",
-				cls: "lm-settings-card",
-				items: [
+					this.builtInItem("time"),
+					...this.timeUnitItems(),
 					{
-						name: "Built-in presets",
-						desc: `${BUILT_IN_PRESETS.map((p) => p.name).join("; ")}. Add a grid to a scene from any preset, in the editor or the scene sidebar.`,
-					},
-					...this.presetItems(),
-					{
-						name: "Add a grid preset",
-						desc: "Cells, size and style kept under a name, to add to any scene. Or save a scene's grid as a preset from the editor.",
+						name: "Add a unit of time",
+						desc: "Add your own: a watch of 4 h, a turn of 10 min, a tenday.",
 						render: (setting) => {
-							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editPreset(null)));
+							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editUnit(null, "time")));
 						},
 					},
 				],
@@ -275,17 +335,34 @@ export class LandmarksSettingTab extends PluginSettingTab {
 							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editTerrain(null)));
 						},
 					},
-					this.builtInItem("time"),
-					...this.timeUnitItems(),
+				],
+			},
+			{
+				type: "group",
+				heading: "Grids",
+				cls: "lm-settings-card",
+				items: [
 					{
-						name: "Add a unit of time",
-						desc: "Add your own: a watch of 4 h, a turn of 10 min, a tenday.",
+						name: "Built-in presets",
+						desc: `${BUILT_IN_PRESETS.map((p) => p.name).join("; ")}. Add a grid to a scene from any preset, in the editor or the scene sidebar.`,
+					},
+					...this.presetItems(),
+					{
+						name: "Add a grid preset",
+						desc: "Cells, size and style kept under a name, to add to any scene. Or save a scene's grid as a preset from the editor.",
 						render: (setting) => {
-							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editUnit(null, "time")));
+							setting.addButton((btn) => btn.setButtonText("Add…").onClick(() => this.editPreset(null)));
 						},
 					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Import and export",
+				cls: "lm-settings-card",
+				items: [
 					{
-						name: "Share units, travel modes, terrains and grids",
+						name: "Units, travel modes, terrains and grids",
 						desc: `Export some or all of your units, units of time, travel modes, terrains and grid presets to a file in ${this.plugin.exportsFolder()}, or import one. Importing never replaces yours without asking.`,
 						render: (setting) => {
 							setting.addButton((btn) =>
@@ -308,30 +385,6 @@ export class LandmarksSettingTab extends PluginSettingTab {
 									}).open()
 								)
 							);
-						},
-					},
-				],
-			},
-			{
-				type: "group",
-				heading: "Editor",
-				cls: "lm-settings-card",
-				items: [
-					{
-						name: "Open the scene editor as",
-						desc: desktopOnly(
-							"A dialog sits over the workspace and closes when you are done. A window " +
-								"can sit beside the note the scene is in. A tab sits among your notes. " +
-								"On mobile, scenes are for viewing."
-						),
-						control: {
-							type: "dropdown",
-							key: "editorMode",
-							options: {
-								modal: "A dialog over Obsidian",
-								window: "A separate window",
-								tab: "A tab",
-							},
 						},
 					},
 				],
@@ -371,31 +424,10 @@ export class LandmarksSettingTab extends PluginSettingTab {
 					},
 				],
 			},
-			{
-				type: "group",
-				heading: "Samples",
-				cls: "lm-settings-card",
-				items: [
-					{
-						name: "Sample scenes",
-						desc:
-							"Five finished scenes with the notes around them: a map, a floor plan, a " +
-							"garden, a photograph to study and a design review. Downloaded from " +
-							"GitHub into a folder you choose.",
-						render: (setting) => {
-							setting.addButton((btn) =>
-								btn.setButtonText("Install…").onClick(() => {
-									new SamplesModal(this.app, this.plugin).open();
-								})
-							);
-						},
-					},
-				],
-			},
 		];
 	}
 
-	/** A row for each of the user's own units, of length or of time, to change or remove. */
+	/** A row for each of the user's own units, of length or of time, to edit or delete. */
 	private unitItems(kind: "length" | "time"): SettingGroupItem[] {
 		const key = kind === "time" ? "timeUnits" : "units";
 		const defs = this.plugin.data[key];
@@ -408,20 +440,27 @@ export class LandmarksSettingTab extends PluginSettingTab {
 				desc: problem ? `${def.name} ${problem.problem} Change it, or add what it needs.` : describeUnit(def),
 				render: (setting) => {
 					if (problem) setting.settingEl.addClass("lm-setting-problem");
-					setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editUnit(def, kind)));
-					setting.addExtraButton((b) =>
-						b
-							.setIcon("trash-2")
-							.setTooltip("Remove")
-							.onClick(async () => {
-								this.plugin.data[key] = this.plugin.data[key].filter((u) => u !== def);
-								await this.plugin.save();
-								this.update();
-							})
-					);
+					setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Edit").onClick(() => this.editUnit(def, kind)));
+					this.deleteButton(setting, `Delete the unit “${def.name}”?`, () => {
+						this.plugin.data[key] = this.plugin.data[key].filter((u) => u !== def);
+					});
 				},
 			};
 		});
+	}
+
+	/** A row's Delete button, asking first, as every Anvil plugin does before deleting what you made. */
+	private deleteButton(setting: Setting, question: string, remove: () => void): void {
+		setting.addExtraButton((b) =>
+			b
+				.setIcon("trash-2")
+				.setTooltip("Delete")
+				.onClick(() => {
+					if (!setting.settingEl.win.confirm(question)) return;
+					remove();
+					void this.plugin.save().then(() => this.update());
+				})
+		);
 	}
 
 	/** The built-in units, as you have them, and the button to change how they're written. */
@@ -467,28 +506,21 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		).open();
 	}
 
-	/** A row for each travel mode, to change or remove. */
+	/** A row for each travel mode, to edit or delete. */
 	private modeItems(): SettingGroupItem[] {
 		return this.plugin.data.travel.map((mode) => ({
 			name: `${mode.icon ? `${mode.icon} ` : ""}${mode.name}`,
-			desc: `${mode.speed}${mode.hoursPerDay ? `, ${mode.hoursPerDay} hours of travel a day` : ", round the clock"}${mode.ground !== undefined ? `, ${costText(mode.ground)} on open ground` : ""}.`,
+			desc: `${mode.speed}${mode.hoursPerDay ? `, ${mode.hoursPerDay} hours of travel a day` : ", around the clock"}${mode.ground !== undefined ? `, ${costText(mode.ground)} on open ground` : ""}.`,
 			render: (setting) => {
-				setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editMode(mode)));
-				setting.addExtraButton((b) =>
-					b
-						.setIcon("trash-2")
-						.setTooltip("Remove")
-						.onClick(async () => {
-							this.plugin.data.travel = this.plugin.data.travel.filter((m) => m !== mode);
-							await this.plugin.save();
-							this.update();
-						})
-				);
+				setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Edit").onClick(() => this.editMode(mode)));
+				this.deleteButton(setting, `Delete the travel mode “${mode.name}”?`, () => {
+					this.plugin.data.travel = this.plugin.data.travel.filter((m) => m !== mode);
+				});
 			},
 		}));
 	}
 
-	/** A row for each terrain, to change or remove. */
+	/** A row for each terrain, to edit or delete. */
 	private terrainItems(): SettingGroupItem[] {
 		return this.plugin.data.terrains.map((terrain) => ({
 			name: terrain.name,
@@ -499,17 +531,10 @@ export class LandmarksSettingTab extends PluginSettingTab {
 					dot.setCssProps({ "--lm-terrain-color": terrain.color });
 					setting.nameEl.prepend(dot);
 				}
-				setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editTerrain(terrain)));
-				setting.addExtraButton((b) =>
-					b
-						.setIcon("trash-2")
-						.setTooltip("Remove")
-						.onClick(async () => {
-							this.plugin.data.terrains = this.plugin.data.terrains.filter((t) => t !== terrain);
-							await this.plugin.save();
-							this.update();
-						})
-				);
+				setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Edit").onClick(() => this.editTerrain(terrain)));
+				this.deleteButton(setting, `Delete the terrain “${terrain.name}”?`, () => {
+					this.plugin.data.terrains = this.plugin.data.terrains.filter((t) => t !== terrain);
+				});
 			},
 		}));
 	}
@@ -524,23 +549,16 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		}).open();
 	}
 
-	/** A row for each of your own grid presets, to change or remove. */
+	/** A row for each of your own grid presets, to edit or delete. */
 	private presetItems(): SettingGroupItem[] {
 		return this.plugin.data.gridPresets.map((preset) => ({
 			name: preset.name,
 			desc: `${describePreset(preset)}.`,
 			render: (setting) => {
-				setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Change").onClick(() => this.editPreset(preset)));
-				setting.addExtraButton((b) =>
-					b
-						.setIcon("trash-2")
-						.setTooltip("Remove")
-						.onClick(async () => {
-							this.plugin.data.gridPresets = this.plugin.data.gridPresets.filter((p) => p !== preset);
-							await this.plugin.save();
-							this.update();
-						})
-				);
+				setting.addExtraButton((b) => b.setIcon("pencil").setTooltip("Edit").onClick(() => this.editPreset(preset)));
+				this.deleteButton(setting, `Delete the grid preset “${preset.name}”?`, () => {
+					this.plugin.data.gridPresets = this.plugin.data.gridPresets.filter((p) => p !== preset);
+				});
 			},
 		}));
 	}
@@ -583,7 +601,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		).open();
 	}
 
-	/** Units, units of time, travel modes and grid presets, as exports and imports carry them. */
+	/** Units, units of time, travel modes, terrains and grid presets, as exports and imports carry them. */
 	private definitions(): Definitions {
 		const { units, timeUnits, travel, terrains, gridPresets } = this.plugin.data;
 		return { units, timeUnits, travel, terrains, grids: gridPresets };
@@ -594,7 +612,8 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		const unavailable = this.plugin.toolsFolderUnavailable();
 		const base =
 			"On, Anvil-Landmarks uses the Anvil folder set in Anvil-Tools, and changing it here changes it " +
-			"for every Anvil plugin. Off, Anvil-Landmarks keeps a folder of its own.";
+			"for every Anvil plugin. Off, Anvil-Landmarks keeps a folder of its own, and its own colors, " +
+			"apart from the other Anvil plugins'.";
 		return unavailable ? `${base} ${unavailable} Until then, the folder below is used as it is.` : base;
 	}
 }

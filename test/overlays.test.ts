@@ -10,12 +10,20 @@ const scene = (lines: string[]) => {
 };
 
 describe("frames", () => {
-	it("are layers holding one picture, and go round the block", () => {
+	it("are read as pictures on top, stretched over the picture, and written that way", () => {
 		const { scene: s, problems } = scene(["layers:", "  - name: Border", "    frame: Frames/old map.png", "    opacity: 0.9"]);
 		expect(problems).toEqual([]);
-		expect(s.layers[0].content).toEqual({ kind: "frame", file: "Frames/old map.png" });
-		expect(writeScene(s)).toContain("  - name: Border\n    frame: Frames/old map.png\n    opacity: 0.9\n");
+		expect(s.layers[0].content).toEqual({ kind: "image", file: "Frames/old map.png", onTop: true, stretched: true });
+		expect(writeScene(s)).toContain("  - name: Border\n    image: Frames/old map.png\n    on-top: true\n    size: picture\n    opacity: 0.9\n");
 		expect(readSceneBlock(writeScene(s)).block).toEqual(s);
+	});
+
+	it("take on-top and a stretched size on any picture layer, and warn on-top elsewhere", () => {
+		const { scene: s, problems } = scene(["layers:", "  - name: Mount", "    image: m.png", "    on-top: true", "  - name: Paper", "    image: p.png", "    size: picture", "    at: 10, 10", "  - name: Ink", "    drawing: d.svg", "    on-top: true"]);
+		expect(s.layers[0].content).toEqual({ kind: "image", file: "m.png", onTop: true });
+		expect(s.layers[1].content).toEqual({ kind: "image", file: "p.png", stretched: true });
+		expect(s.layers[1].at).toEqual({ x: 0, y: 0 });
+		expect(problems.map((p) => p.where)).toEqual(["layers, item 3, on-top"]);
 	});
 
 	it("can't also be a picture or a grid", () => {

@@ -9,7 +9,7 @@ import { BUILT_IN_UNITS, UnitDef, UnitTweak, UnitTweaks, Units, builtInTimes, de
 /** What the dialog says for a unit of length and one of time. */
 const WORDS = {
 	length: {
-		add: "A unit of your own",
+		add: "New unit",
 		name: ["How it's named, one of it: league, span, hex.", "league"],
 		plural: "leagues",
 		symbol: "Written after a number, as in 3 lea. Empty to write the name out.",
@@ -19,7 +19,7 @@ const WORDS = {
 		],
 	},
 	time: {
-		add: "A unit of time of your own",
+		add: "New unit of time",
 		name: ["How it's named, one of it: watch, turn, tenday.", "watch"],
 		plural: "watches",
 		symbol: "Written after a number. Empty to write the name out, as in 3 watches.",
@@ -42,7 +42,7 @@ export class UnitModal extends Modal {
 
 	onOpen(): void {
 		const words = WORDS[this.kind];
-		this.titleEl.setText(this.unit ? `Change ${this.unit.name}` : words.add);
+		this.titleEl.setText(this.unit ? `Edit ${this.unit.name}` : words.add);
 		const draft: UnitDef = this.unit ? { ...this.unit } : { name: "", plural: "", symbol: "", equals: null };
 		let equalsText = draft.equals ? `${draft.equals.amount} ${draft.equals.unit}` : "";
 		const problemEl = this.contentEl.createDiv({ cls: "lm-unit-problem" });

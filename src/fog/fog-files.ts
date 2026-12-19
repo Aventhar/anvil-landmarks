@@ -23,7 +23,7 @@ export function fogHost(app: App, target: { file: TFile; index: number }, drawin
 			const result = changeScene(text, target.index, (scene) => {
 				const found = scene.layers.find((l) => l.name === layer);
 				if (found?.content.kind === "fog") edit(found.content);
-				else problem = `The fog layer "${layer}" isn't in the scene any more.`;
+				else problem = `The fog layer "${layer}" isn't in the scene anymore.`;
 			});
 			if ("problem" in result) {
 				problem = result.problem;
@@ -41,7 +41,7 @@ export function fogHost(app: App, target: { file: TFile; index: number }, drawin
 			const fence = findSceneFences(text)[target.index];
 			const block = fence ? readSceneBlock(fence.source).block : null;
 			const found = block?.kind === "scene" ? block.layers.find((l) => l.name === layer) : undefined;
-			if (found?.content.kind !== "fog") return void new Notice(`The fog layer "${layer}" isn't in the scene any more.`);
+			if (found?.content.kind !== "fog") return void new Notice(`The fog layer "${layer}" isn't in the scene anymore.`);
 			const svg = fogFileSvg(strokes, size);
 			const file = found.content.file ? findPicture(app, found.content.file, target.file.path) : null;
 			if (file) {

@@ -32,7 +32,7 @@ export class TravelModeModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.titleEl.setText(this.mode ? `Change ${this.mode.name}` : "A travel mode");
+		this.titleEl.setText(this.mode ? `Edit ${this.mode.name}` : "New travel mode");
 		const draft: TravelModeDef = this.mode ? { ...this.mode } : { name: "", icon: "", speed: "", hoursPerDay: null };
 		const problemEl = this.contentEl.createDiv({ cls: "lm-unit-problem" });
 		const problem = (): string => {
@@ -166,7 +166,7 @@ export class ExportModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.titleEl.setText("Export units, travel modes and terrains");
+		this.titleEl.setText("Export units, travel modes, terrains and grids");
 		this.contentEl.createEl("p", {
 			text: `Writes a file to ${this.folder} that anyone can import into Anvil-Landmarks, such as "Pathfinder travel" or "My homebrew world".`,
 		});

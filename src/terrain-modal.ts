@@ -20,7 +20,7 @@ export class TerrainModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.titleEl.setText(this.terrain ? `Change ${this.terrain.name}` : "A terrain");
+		this.titleEl.setText(this.terrain ? `Edit ${this.terrain.name}` : "New terrain");
 		const draft: TerrainDef = this.terrain
 			? { ...this.terrain, modes: { ...this.terrain.modes } }
 			: { name: "", cost: 1, color: "", modes: {} };

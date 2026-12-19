@@ -19,7 +19,9 @@ const SOURCE = [
 	"picture: map.png",
 	"layers:",
 	"  - name: Frame",
-	"    frame: frame.svg",
+	"    image: frame.svg",
+	"    on-top: true",
+	"    size: picture",
 	"  - name: Roads",
 	"    image: roads.png",
 	"  - name: GM notes",
@@ -53,20 +55,21 @@ function scene(source = SOURCE): Scene {
 }
 
 describe("frames and views", () => {
-	it("leave frames out of views when read, without a warning", () => {
-		const s = scene();
-		expect(s.views.Player).toEqual(["Roads"]);
-		expect(s.views.GM).toEqual(["Roads", "GM notes"]);
+	it("read a frame from an earlier version as a picture on top, stretched, in every view", () => {
+		const old = scene(SOURCE.replace("    image: frame.svg\n    on-top: true\n    size: picture", "    frame: frame.svg").replace("  Player: [Frame, Roads]", "  Player: [Roads]"));
+		expect(old.layers[0].content).toEqual({ kind: "image", file: "frame.svg", onTop: true, stretched: true });
+		expect(old.views.Player).toEqual(["Frame", "Roads"]);
+		expect(writeScene(old)).toContain("  - name: Frame\n    image: frame.svg\n    on-top: true\n    size: picture\n");
+		expect(scene(writeScene(old))).toEqual(old);
 	});
 
-	it("show a frame in every view, and keep one hidden itself hidden", () => {
+	it("let views choose a picture on top like any other layer", () => {
 		const s = scene();
-		showView(s, "GM");
-		expect(s.layers[0].hidden).toBe(false);
-		s.layers[0].hidden = true;
+		setViewLayer(s, "Player", "Frame", false);
 		showView(s, "Player");
 		expect(s.layers[0].hidden).toBe(true);
-		expect(shownView(s)).toBe("Player");
+		showView(s, "GM");
+		expect(s.layers[0].hidden).toBe(false);
 	});
 });
 
@@ -84,11 +87,11 @@ describe("views, edited", () => {
 		const s = scene();
 		s.layers[1].hidden = true;
 		expect(saveView(s, " Handout ")).toBe(true);
-		expect(s.views.Handout).toEqual([]);
+		expect(s.views.Handout).toEqual(["Frame"]);
 		expect(s.viewOverlays.Handout).toEqual(["Compass", "Scale bar"]);
 		expect(saveView(s, "Player")).toBe(true);
 		expect(Object.keys(s.views)).toEqual(["Player", "GM", "Handout"]);
-		expect(s.views.Player).toEqual([]);
+		expect(s.views.Player).toEqual(["Frame"]);
 		expect(saveView(s, "  ")).toBe(false);
 		const bare = scene("picture: p.png\nlayers:\n  - name: A\n    image: a.png");
 		saveView(bare, "Only A");
@@ -109,7 +112,7 @@ describe("views, edited", () => {
 	it("delete, and a selected view goes with it", () => {
 		const s = scene();
 		deleteView(s, "GM");
-		expect(s.views).toEqual({ Player: ["Roads"] });
+		expect(s.views).toEqual({ Player: ["Frame", "Roads"] });
 		expect(s.viewOverlays).toEqual({});
 		expect(validSelection(s, { kind: "view", name: "GM" })).toEqual({ kind: "scene" });
 		expect(validSelection(s, { kind: "view", name: "Player" })).toEqual({ kind: "view", name: "Player" });
@@ -120,7 +123,7 @@ describe("views, edited", () => {
 		setViewLayer(s, "Player", "GM notes", true);
 		setViewLayer(s, "Player", "Roads", false);
 		setViewLayer(s, "Player", "Roads", true);
-		expect(s.views.Player).toEqual(["Roads", "GM notes"]);
+		expect(s.views.Player).toEqual(["Frame", "Roads", "GM notes"]);
 		setViewOverlay(s, "Player", "Compass", true);
 		expect(s.viewOverlays.Player).toBeUndefined();
 		setViewChoosesOverlays(s, "Player", true);

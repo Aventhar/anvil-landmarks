@@ -1,6 +1,7 @@
 /**
  * How landmarks look: pin size and color, when labels show, the lift when pointed at,
- * and the labels' color, background, font and size. Settings hold the vault's look;
+ * and the labels' color, background, font and size; and the box a scene shows in, its
+ * border (a line or a picture), corners, shadow, matte and background. Settings hold the vault's look;
  * a scene's `look:` changes any of it for that scene, and a landmark's `color:` its
  * own pin and outline. What's left empty follows the theme. See DESIGN.md, step 10.
  * Plain code, no Obsidian.
@@ -8,10 +9,22 @@
 
 import { isColor } from "./scene/values";
 import { currentColor } from "./palette-colors";
+import { FRAME_REPEATS, readFrameSlice } from "./kit/frames";
 
 export type PinSize = "small" | "medium" | "large";
 /** When labels show: always, only when pointed at, focused, selected or open, or never. */
 export type LabelsShown = "always" | "pointed" | "never";
+
+/** The box's border, as CSS draws it. */
+export type BoxBorderStyle = "solid" | "dashed" | "dotted" | "double" | "groove" | "ridge";
+export type BoxShadow = "none" | "soft" | "strong";
+
+export const BOX_BORDER_STYLES: BoxBorderStyle[] = ["solid", "dashed", "dotted", "double", "groove", "ridge"];
+export const BOX_SHADOWS: BoxShadow[] = ["none", "soft", "strong"];
+/** The box's border and matte, and how round its corners, in pixels. */
+export const BOX_BORDER_MAX = 48;
+export const BOX_RADIUS_MAX = 64;
+export const BOX_MATTE_MAX = 96;
 
 export const PIN_SIZES: PinSize[] = ["small", "medium", "large"];
 export const LABELS_SHOWN: LabelsShown[] = ["always", "pointed", "never"];
@@ -42,10 +55,46 @@ export interface Look {
 	labelFont: string;
 	/** In pixels. */
 	labelSize: number | null;
+	/** The box a scene shows in: its border's width in pixels (0 for none), style and color. */
+	boxBorder: number | null;
+	boxBorderStyle: BoxBorderStyle | null;
+	boxBorderColor: string;
+	/** How round its corners, in pixels. */
+	boxRadius: number | null;
+	boxShadow: BoxShadow | null;
+	/** Space between the border and the picture, in pixels, in the box's background. */
+	boxMatte: number | null;
+	/** Behind the picture, and the matte: a color. */
+	boxBackground: string;
+	/** A picture drawn as the box's border, cut into corners and edges: a vault path. */
+	boxPicture: string;
+	/** How far in from the picture's edges its corners end: "30" or "33%". */
+	boxPictureSlice: string;
+	/** How the picture's edges fill their sides: stretch, repeat, round or space. */
+	boxPictureRepeat: string;
 }
 
 export function blankLook(): Look {
-	return { pin: null, color: "", labels: null, lift: null, labelColor: "", labelBackground: "", labelFont: "", labelSize: null };
+	return {
+		pin: null,
+		color: "",
+		labels: null,
+		lift: null,
+		labelColor: "",
+		labelBackground: "",
+		labelFont: "",
+		labelSize: null,
+		boxBorder: null,
+		boxBorderStyle: null,
+		boxBorderColor: "",
+		boxRadius: null,
+		boxShadow: null,
+		boxMatte: null,
+		boxBackground: "",
+		boxPicture: "",
+		boxPictureSlice: "",
+		boxPictureRepeat: "",
+	};
 }
 
 /** Whether a look sets nothing. */
@@ -83,6 +132,11 @@ export function lookCss(look: Look): { props: Record<string, string>; classes: R
 			"--lm-look-label-background": look.labelBackground === "none" ? "transparent" : look.labelBackground,
 			"--lm-look-label-font": fontCss(look.labelFont),
 			"--lm-look-label-size": look.labelSize ? `${look.labelSize}px` : "",
+			"--lm-box-border": boxBorderCss(look),
+			"--lm-box-radius": look.boxRadius === null ? "" : `${look.boxRadius}px`,
+			"--lm-box-shadow": look.boxShadow === null ? "" : BOX_SHADOW_CSS[look.boxShadow],
+			"--lm-box-matte": look.boxMatte === null ? "" : `${look.boxMatte}px`,
+			"--lm-box-background": look.boxBackground,
 		},
 		classes: {
 			"is-labels-pointed": look.labels === "pointed",
@@ -91,6 +145,20 @@ export function lookCss(look: Look): { props: Record<string, string>; classes: R
 			"is-labels-bare": look.labelBackground === "none",
 		},
 	};
+}
+
+const BOX_SHADOW_CSS: Record<BoxShadow, string> = { none: "none", soft: "var(--shadow-s)", strong: "var(--shadow-l)" };
+
+/** The box's border as CSS, or "" to keep the usual thin line: any of its three set fills in the rest. */
+export function boxBorderCss(look: Look): string {
+	if (look.boxBorder === null && look.boxBorderStyle === null && !look.boxBorderColor) return "";
+	if (look.boxBorder === 0) return "none";
+	return `${look.boxBorder ?? 1}px ${look.boxBorderStyle ?? "solid"} ${look.boxBorderColor || "var(--background-modifier-border)"}`;
+}
+
+/** Whether the box has a border of its own, for a picture border to be drawn in. */
+export function hasBoxBorder(look: Look): boolean {
+	return look.boxBorder !== null && look.boxBorder > 0;
 }
 
 type Read<T> = { value: T } | { problem: string };
@@ -107,6 +175,16 @@ export const LOOK_KEYS: Record<string, keyof Look> = {
 	"label-background": "labelBackground",
 	"label-font": "labelFont",
 	"label-size": "labelSize",
+	border: "boxBorder",
+	"border-style": "boxBorderStyle",
+	"border-color": "boxBorderColor",
+	"corner-radius": "boxRadius",
+	shadow: "boxShadow",
+	matte: "boxMatte",
+	background: "boxBackground",
+	"border-picture": "boxPicture",
+	"border-slice": "boxPictureSlice",
+	"border-repeat": "boxPictureRepeat",
 };
 
 /**
@@ -165,6 +243,35 @@ export function readLookValue(field: keyof Look, raw: unknown): Read<unknown> {
 			return isColor(value) ? { value } : { problem: "should be a color, such as #c0392b or teal." };
 		case "labelFont":
 			return value && !/[;{}<>]/.test(value) ? { value } : { problem: "should be a font's name, such as Georgia." };
+		case "boxBorder":
+		case "boxRadius":
+		case "boxMatte": {
+			const max = field === "boxBorder" ? BOX_BORDER_MAX : field === "boxRadius" ? BOX_RADIUS_MAX : BOX_MATTE_MAX;
+			if (field === "boxBorder" && /^none$/i.test(value)) return { value: 0 };
+			const n = Number(value.replace(/\s*px$/i, ""));
+			return Number.isFinite(n) && n >= 0 && n <= max ? { value: Math.round(n) } : { problem: `should be a size in pixels from 0 to ${max}, such as 4.` };
+		}
+		case "boxBorderStyle": {
+			const style = value.toLowerCase();
+			return BOX_BORDER_STYLES.includes(style as BoxBorderStyle) ? { value: style } : { problem: `should be ${BOX_BORDER_STYLES.join(", ")}.` };
+		}
+		case "boxShadow": {
+			const shadow = value.toLowerCase();
+			return BOX_SHADOWS.includes(shadow as BoxShadow) ? { value: shadow } : { problem: "should be none, soft or strong." };
+		}
+		case "boxBorderColor":
+		case "boxBackground":
+			return isColor(value) ? { value } : { problem: "should be a color, such as #3f3426 or white." };
+		case "boxPicture":
+			return value && !/[<>"]/.test(value) ? { value } : { problem: "should be a picture in the vault, by name or path." };
+		case "boxPictureSlice": {
+			const slice = readFrameSlice(value);
+			return slice ? { value: slice } : { problem: "should be how far in its corners end, in the picture's pixels (30) or as a share of it (33%)." };
+		}
+		case "boxPictureRepeat": {
+			const repeat = value.toLowerCase();
+			return (FRAME_REPEATS as string[]).includes(repeat) ? { value: repeat } : { problem: "should be stretch, repeat, round or space." };
+		}
 	}
 }
 
@@ -182,10 +289,10 @@ export function readSavedLook(saved: unknown): Look {
 	return look;
 }
 
-/** A block's `look:` lines, or none for a look that sets nothing. */
 /** The look's fields that hold a color, brought up to date with the palette as they're written. */
-const COLOR_FIELDS = new Set<keyof Look>(["color", "labelColor", "labelBackground"]);
+const COLOR_FIELDS = new Set<keyof Look>(["color", "labelColor", "labelBackground", "boxBorderColor", "boxBackground"]);
 
+/** A block's `look:` lines, or none for a look that sets nothing. */
 export function lookLines(look: Look | null, quote: (s: string) => string): string[] {
 	if (!look || isBlankLook(look)) return [];
 	const lines = ["look:"];

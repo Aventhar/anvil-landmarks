@@ -5,7 +5,6 @@
  */
 
 import { Layer, Scene } from "../scene/types";
-import { inViews } from "../scene/views";
 
 export type CompareSide = { kind: "view"; name: string } | { kind: "layer"; name: string } | { kind: "picture" };
 
@@ -33,12 +32,11 @@ export function readCompareText(value: unknown): CompareSpec | null {
 
 export const compareText = (spec: CompareSpec): string => `${spec.left} | ${spec.right}`;
 
-/** What a scene can compare: its views, its layers (frames aside), and the picture alone. */
+/** What a scene can compare: its views, its layers, and the picture alone. */
 export function compareChoices(scene: Scene): CompareSide[] {
 	const views: CompareSide[] = Object.keys(scene.views).map((name) => ({ kind: "view", name }));
 	const layers: CompareSide[] = [...scene.layers]
 		.reverse()
-		.filter(inViews)
 		.map((l) => ({ kind: "layer", name: l.name }));
 	return [...views, ...layers, { kind: "picture" }];
 }
@@ -49,7 +47,7 @@ export function findSide(scene: Scene, name: string): CompareSide | null {
 	if (!wanted) return null;
 	const view = Object.keys(scene.views).find((v) => v.toLowerCase() === wanted);
 	if (view !== undefined) return { kind: "view", name: view };
-	const layer = scene.layers.find((l) => inViews(l) && l.name.toLowerCase() === wanted);
+	const layer = scene.layers.find((l) => l.name.toLowerCase() === wanted);
 	if (layer) return { kind: "layer", name: layer.name };
 	return wanted === "picture" || wanted === PICTURE_ALONE.toLowerCase() ? { kind: "picture" } : null;
 }
@@ -64,11 +62,9 @@ export function defaultSides(scene: Scene): [CompareSide, CompareSide] {
  * The layers one side shows, as copies with their hidden flags set. A view shows its
  * own layers. A layer shows what's shown now with it on, and the other side's layer
  * off, so two layers compare on the same ground. The picture alone shows no layers.
- * Frames stay as they are on every side.
  */
 export function sideLayers(scene: Scene, side: CompareSide, other: CompareSide): Layer[] {
 	return scene.layers.map((layer) => {
-		if (!inViews(layer)) return layer;
 		let hidden = layer.hidden;
 		if (side.kind === "picture") hidden = true;
 		else if (side.kind === "view") hidden = !(scene.views[side.name] ?? []).includes(layer.name);

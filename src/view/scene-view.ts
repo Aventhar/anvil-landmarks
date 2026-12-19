@@ -129,14 +129,14 @@ export class SceneView extends ItemView {
 		const file = this.app.vault.getFileByPath(this.state.note);
 		if (!(file instanceof TFile)) {
 			this.clearViewer();
-			if (this.state.note) this.contentEl.createDiv({ cls: "lm-viewer-notice lm-viewer-notice-error", text: `The note "${this.state.note}" isn't in the vault any more.` });
+			if (this.state.note) this.contentEl.createDiv({ cls: "lm-viewer-notice lm-viewer-notice-error", text: `The note "${this.state.note}" isn't in the vault anymore.` });
 			return;
 		}
 		const text = await this.app.vault.cachedRead(file);
 		const fence = findSceneFences(text)[this.state.index];
 		this.clearViewer();
 		if (!fence) {
-			this.contentEl.createDiv({ cls: "lm-viewer-notice lm-viewer-notice-error", text: `${file.basename} has no scene here any more.` });
+			this.contentEl.createDiv({ cls: "lm-viewer-notice lm-viewer-notice-error", text: `${file.basename} has no scene here anymore.` });
 			return;
 		}
 		const { block, problems } = readSceneBlock(fence.source);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { blankLook, fontCss, isBlankLook, lookCss, mergeLooks, readLook, readSavedLook } from "../src/look";
+import { blankLook, boxBorderCss, fontCss, isBlankLook, lookCss, lookLines, mergeLooks, readLook, readSavedLook } from "../src/look";
 import { readSceneBlock } from "../src/scene/read";
 import { writeScene } from "../src/scene/write";
 import { noteProperties, readNoteLandmark } from "../src/scene/note-landmark";
@@ -14,7 +14,7 @@ describe("the look", () => {
 			{ pin: "Large", color: "#c0392b", labels: "hover", lift: "no", "label-background": "none", "label-font": "Cinzel", "label-size": "14px", glow: true, "label-color": "#zz" },
 			(where, message) => warnings.push(`${where}: ${message}`)
 		);
-		expect(look).toEqual({ pin: "large", color: "#c0392b", labels: "pointed", lift: false, labelColor: "", labelBackground: "none", labelFont: "Cinzel", labelSize: 14 });
+		expect(look).toEqual({ ...blankLook(), pin: "large", color: "#c0392b", labels: "pointed", lift: false, labelBackground: "none", labelFont: "Cinzel", labelSize: 14 });
 		expect(warnings).toHaveLength(2);
 		expect(warnings[0]).toMatch(/^look, glow/);
 		expect(warnings[1]).toMatch(/^look, label-color: should be a color/);
@@ -36,6 +36,52 @@ describe("the look", () => {
 		expect(props["--lm-look-label-font"]).toBe("var(--font-text)");
 		expect(classes).toEqual({ "is-labels-pointed": false, "is-labels-never": true, "is-no-lift": false, "is-labels-bare": true });
 		expect(fontCss('Old "Map"')).toBe('"Old Map", var(--font-interface)');
+	});
+
+	it("reads the box a scene shows in", () => {
+		const warnings: string[] = [];
+		const look = readLook(
+			{
+				border: "6px",
+				"border-style": "Double",
+				"border-color": "#3f3426",
+				"corner-radius": 12,
+				shadow: "soft",
+				matte: 16,
+				background: "ivory",
+				"border-picture": "frames/gilt.png",
+				"border-slice": "40px",
+				"border-repeat": "round",
+			},
+			(where, message) => warnings.push(`${where}: ${message}`)
+		);
+		expect(warnings).toEqual([]);
+		expect(look).toEqual({
+			...blankLook(),
+			boxBorder: 6,
+			boxBorderStyle: "double",
+			boxBorderColor: "#3f3426",
+			boxRadius: 12,
+			boxShadow: "soft",
+			boxMatte: 16,
+			boxBackground: "ivory",
+			boxPicture: "frames/gilt.png",
+			boxPictureSlice: "40",
+			boxPictureRepeat: "round",
+		});
+		readLook({ border: 99, "border-style": "wavy", shadow: "huge", "border-slice": "80%", "border-repeat": "tile", matte: -1 }, (where) => warnings.push(where));
+		expect(warnings).toEqual(["look, border", "look, border-style", "look, shadow", "look, border-slice", "look, border-repeat", "look, matte"]);
+		expect(readLook({ border: "none" }, () => undefined)?.boxBorder).toBe(0);
+	});
+
+	it("draws the box's border from what's set, else the usual thin line", () => {
+		expect(boxBorderCss(blankLook())).toBe("");
+		expect(boxBorderCss({ ...blankLook(), boxBorder: 4 })).toBe("4px solid var(--background-modifier-border)");
+		expect(boxBorderCss({ ...blankLook(), boxBorderColor: "red", boxBorderStyle: "dashed" })).toBe("1px dashed red");
+		expect(boxBorderCss({ ...blankLook(), boxBorder: 0, boxBorderColor: "red" })).toBe("none");
+		const { props } = lookCss({ ...blankLook(), boxRadius: 0, boxShadow: "strong", boxMatte: 8, boxBackground: "#fff" });
+		expect(props).toMatchObject({ "--lm-box-border": "", "--lm-box-radius": "0px", "--lm-box-shadow": "var(--shadow-l)", "--lm-box-matte": "8px", "--lm-box-background": "#fff" });
+		expect(lookLines({ ...blankLook(), boxBorder: 0, boxPicture: "gilt.png" }, (s) => s)).toEqual(["look:", "  border: 0", "  border-picture: gilt.png"]);
 	});
 
 	it("goes round the block with landmarks' colors, and onto notes", () => {

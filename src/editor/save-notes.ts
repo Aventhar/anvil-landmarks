@@ -59,7 +59,7 @@ export async function writeNotes(app: App, sceneFile: TFile, drafts: NoteDraft[]
 			}
 			const file = app.vault.getFileByPath(landmark.note);
 			if (!file) {
-				failed.push(`${landmark.note} isn't in the vault any more.`);
+				failed.push(`${landmark.note} isn't in the vault anymore.`);
 				continue;
 			}
 			await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {

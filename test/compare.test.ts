@@ -66,9 +66,9 @@ describe("comparing in a block", () => {
 });
 
 describe("the two sides", () => {
-	it("are views, then layers from the top, then the picture alone, frames left out", () => {
+	it("are views, then layers from the top, then the picture alone", () => {
 		const { scene: s } = read();
-		expect(compareChoices(s).map(sideName)).toEqual(["Then", "Now", "Roads", "New map", "Old map", "The picture alone"]);
+		expect(compareChoices(s).map(sideName)).toEqual(["Then", "Now", "Border", "Roads", "New map", "Old map", "The picture alone"]);
 		expect(defaultSides(s).map(sideName)).toEqual(["Then", "Now"]);
 		const bare = read("picture: a.png\nlayers:\n  - name: Plan\n    image: plan.png").scene;
 		expect(defaultSides(bare).map(sideName)).toEqual(["Plan", "The picture alone"]);
@@ -79,11 +79,11 @@ describe("the two sides", () => {
 		expect(findSide(s, "now")).toEqual({ kind: "view", name: "Now" });
 		expect(findSide(s, "ROADS")).toEqual({ kind: "layer", name: "Roads" });
 		expect(findSide(s, "picture")).toEqual({ kind: "picture" });
-		expect(findSide(s, "Border")).toBeNull();
+		expect(findSide(s, "Border")).toEqual({ kind: "layer", name: "Border" });
 		expect(findSide(s, "Pond")).toBeNull();
 	});
 
-	it("show a view's layers, frames as they are", () => {
+	it("show a view's layers, a frame read from an earlier version in every view", () => {
 		const { scene: s } = read();
 		expect(shown(s, sideLayers(s, { kind: "view", name: "Now" }, { kind: "picture" }))).toEqual(["New map", "Roads", "Border"]);
 	});
@@ -93,7 +93,7 @@ describe("the two sides", () => {
 		const [old, next] = [{ kind: "layer", name: "Old map" } as const, { kind: "layer", name: "New map" } as const];
 		expect(shown(s, sideLayers(s, old, next))).toEqual(["Old map", "Roads", "Border"]);
 		expect(shown(s, sideLayers(s, next, old))).toEqual(["New map", "Roads", "Border"]);
-		expect(shown(s, sideLayers(s, { kind: "picture" }, old))).toEqual(["Border"]);
+		expect(shown(s, sideLayers(s, { kind: "picture" }, old))).toEqual([]);
 		// The scene itself is left as it was.
 		expect(shown(s)).toEqual(["Old map", "Roads", "Border"]);
 	});

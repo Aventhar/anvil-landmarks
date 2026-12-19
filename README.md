@@ -69,7 +69,7 @@ editor and drawing are desktop only.
   `center` the default) places a box narrower than the note. Touch zoom and pan on
   mobile. Panning stops
   at the picture's edges. The toolbar sits over the picture, or in a strip above or
-  below it (Settings → **Toolbar**). Settings also choose whether the wheel zooms a
+  below it, outside the scene's box (Settings → **Toolbar**). Settings also choose whether the wheel zooms a
   scene in a note without Ctrl or ⌘, and what the middle and right buttons do (pan,
   fit the picture, or nothing).
 - **Landmarks** marked on the picture with an icon and a label, the same size at any
@@ -89,6 +89,13 @@ editor and drawing are desktop only.
   with the fonts from Anvil-Tools' Import fonts tool offered. Set for every scene in
   Settings, changed for one scene in the editor (`look:` in its block), and a color
   of its own for any landmark (`color:`, or `landmark-color` on a note).
+- **The box**: the box a scene shows in, styled like a block in Anvil-Layouts: its
+  border (width, style and color), corner radius, a shadow, a matte between the border
+  and the picture, and the background. The border can be a picture of your own (an
+  ornate frame, a photo mount, a torn edge) cut into corners and edges, the corners
+  kept as they are and the edges stretched or repeated. Set for every scene in
+  Settings → Box, changed for one scene under Box in the editor (`border:`,
+  `matte:`, `border-picture:` and the rest in its `look:`). Windows show it too.
 - **Your colors**: every color field (the look, a landmark's, a grid's) offers the
   named colors you keep, the same palette every Anvil plugin shares, kept in
   `Palettes/palette.json` in the Anvil folder. Picking one links the field to it:
@@ -129,12 +136,14 @@ editor and drawing are desktop only.
   it (straight, in steps with diagonals counting one, alternating diagonals one and
   two, or hex by hex), and measurements then count its cells. Grids come from presets: seven built in, and
   your own in Settings, shared with Export and Import.
-- **Frames and overlays**: a frame is a picture with see-through parts (an old map's
-  border, a photo mount) stretched over the whole picture, under the pins, and shown
-  in every view (hide it from the sidebar or the editor). Overlays
+- **Pictures on top, and overlays**: any picture layer can be on top (`on-top: true`),
+  drawn over the areas and paths but under the pins, and stretched over the whole
+  picture (`size: picture`): an old map's border with a see-through middle, a
+  vignette. Views choose it like any other layer. Overlays
   stay put over the view as you zoom and pan: pictures of your own (a compass rose,
   a legend) and a scale bar that picks a round length for the zoom. Drag them into
-  place in the editor; each keeps its place from a corner.
+  place in the editor; each keeps its place from a corner. Drag a picture's handle to
+  resize it, or the scale bar's to stretch how long it can grow.
 - **Views**: named sets of layers to show (`Player: [Roads]`), switched from the
   scene sidebar. A view can choose its overlays too, written the long way:
   `GM: { layers: [Roads, GM notes], overlays: [Compass] }`. No typing needed: show
@@ -200,8 +209,8 @@ editor and drawing are desktop only.
 - **Travel time**: travel modes in Settings (On foot at 3 mph, 8 hours a day; a horse
   at 30 mi a day; a riverboat at 5 knots; your own, in any units), and your own units
   of time (a watch of 4 h). A scene picks its modes, and measured lines and paths say
-  how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units, modes and
-  terrains with Export and Import in Settings.
+  how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units, modes,
+  terrains and grids with Settings → Import and export.
 - **Terrain costs**: terrains in Settings (forest ×2, a road ×0.5, water impassable,
   with a travel mode's own cost where it differs). Give an area a terrain, or a path
   one and a width to make it a road, and a measured route counts each stretch at its
@@ -265,8 +274,8 @@ editor and drawing are desktop only.
   with one side of it on each half: a view, a layer, or the picture alone. Drag the
   divider (or focus its handle and use the arrow keys), choose the sides in the bar
   below, or swap them. Two layers compare on the same ground: each side shows what's
-  shown now, with its layer on and the other side's off. Landmarks and frames stay
-  over both. `compare: Old map | New map` in a block or a window opens it that way.
+  shown now, with its layer on and the other side's off. Landmarks stay over
+  both. `compare: Old map | New map` in a block or a window opens it that way.
 - **Review status**: for comments pinned to a screenshot or a mockup. A landmark's
   `status:` is open or resolved and its `number:` shows on its pin (set both in the
   editor, or `landmark-status` and `landmark-number` on a note). A comment's popup
@@ -290,7 +299,7 @@ editor and drawing are desktop only.
   landmark a card where it is (a note landmark's card is its note). Tours can come as
   arrows from stop to stop. Landmarks on hidden layers are left out. Areas keep their
   color, or take their review's, their terrain's or the scene's.
-- **Import from Canvas**: **Make a scene from a canvas** (a command, and on a
+- **Import from Canvas**: **Import scene from Canvas** (a command, and on a
   canvas's file menu) turns a canvas laid out over a map into a scene, in a note
   beside it: the biggest picture is the scene's, other pictures are layers, groups
   are areas, cards are landmarks, and arrows are tours.
@@ -383,7 +392,7 @@ It writes to notes only when you ask it to:
 - **Clearing fog** writes the layer's `cleared:` list, and brushing writes its strokes
   file.
 - **Choose this note's landmark icon** writes that note's `landmark-icon`.
-- **Import scene**, **Make a scene from a canvas** and installing the samples add new
+- **Import scene**, **Import scene from Canvas** and installing the samples add new
   notes. A file already at a path is never replaced.
 
 Notes are changed through Obsidian's own locked read-modify-write, so an edit made
