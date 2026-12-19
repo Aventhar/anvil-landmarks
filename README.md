@@ -96,6 +96,8 @@ editor and drawing are desktop only.
   kept as they are and the edges stretched or repeated. Set for every scene in
   Settings → Box, changed for one scene under Box in the editor (`border:`,
   `matte:`, `border-picture:` and the rest in its `look:`). Windows show it too.
+
+  ![The campaign map in a note, hung in a gilt picture frame with a parchment matte and a shadow](docs/framed-box.jpg)
 - **Your colors**: every color field (the look, a landmark's, a grid's) offers the
   named colors you keep, the same palette every Anvil plugin shares, kept in
   `Palettes/palette.json` in the Anvil folder. Picking one links the field to it:
