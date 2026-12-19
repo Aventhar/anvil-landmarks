@@ -98,6 +98,8 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" |
 	const scene = under !== null;
 	const underName = options.underName ?? "vault's";
 	const back = scene ? `Back to the ${underName}` : "Back to the theme's";
+	/** One landmark's own label rows, worded for it. */
+	const one = part === "label";
 	/** What an unset field follows, in words. */
 	const follows = (field: keyof typeof THEME, describe: (value: string) => string = (v) => v): string => {
 		const value = under?.[field];
@@ -172,7 +174,9 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" |
 			colorRow("color", "Color", "Pins, dots, and areas' and paths' outlines:"),
 			{
 				name: "Labels",
-				desc: "When labels show. When pointed at also covers focused, selected and open; when clicked, only while open or selected. Popups always show the name.",
+				desc: one
+					? "When this label shows. When pointed at also covers focused, selected and open; when clicked, only while its popup is open or it's selected."
+					: "When labels show. When pointed at also covers focused, selected and open; when clicked, only while open or selected. Popups always show the name.",
 				render: (setting) => {
 					setting.addDropdown((d) => {
 						if (scene) d.addOption("", inherited(LABEL_NAMES[under?.labels ?? "always"]));
@@ -186,7 +190,9 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" |
 			},
 			{
 				name: "Label position",
-				desc: "Where labels sit around their pins. An area's or path's label with no icon stays on its middle unless the landmark sets its own.",
+				desc: one
+					? "Where this label sits around its pin. With no icon, an area's or path's label sits on its middle unless set here."
+					: "Where labels sit around their pins. An area's or path's label with no icon stays on its middle unless the landmark sets its own.",
 				render: (setting) => {
 					setting.addDropdown((d) => {
 						d.addOption("", inherited(under?.labelPosition ? LABEL_POSITION_NAMES[under.labelPosition] : "Bottom"));
@@ -223,15 +229,15 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" |
 					});
 				},
 			},
-			colorRow("labelColor", "Label color", "Labels' text:"),
+			colorRow("labelColor", "Label color", one ? "Its text:" : "Labels' text:"),
 			{
 				name: "Label background",
 				desc:
 					background === "none"
-						? "None: labels sit straight on the picture, with a faint halo to read by."
+						? `None: ${one ? "it sits" : "labels sit"} straight on the picture, with a faint halo to read by.`
 						: background
-							? `Behind labels: ${colorName(background)}.`
-							: `Behind labels: following ${follows("labelBackground", (v) => (v === "none" ? "none" : colorName(v)))}.`,
+							? `Behind ${one ? "it" : "labels"}: ${colorName(background)}.`
+							: `Behind ${one ? "it" : "labels"}: following ${follows("labelBackground", (v) => (v === "none" ? "none" : colorName(v)))}.`,
 				render: (setting) => {
 					const underBackground = under?.labelBackground;
 					addColorSwatch(setting, {
