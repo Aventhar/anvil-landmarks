@@ -5,8 +5,9 @@ drawings over it, and mark places on it, called landmarks, that link to notes. F
 maps, floor plans, diagrams, photos, design reviews, study and more. Part of the
 Anvil suite for Obsidian.
 
-**Status:** beta, installable with [BRAT](https://github.com/TfTHacker/obsidian42-brat)
-from `Aventhar/anvil-landmarks`. Everything below works today.
+**Install:** until it's listed in Obsidian's Community plugins, add
+`Aventhar/anvil-landmarks` with [BRAT](https://github.com/TfTHacker/obsidian42-brat).
+Everything below works today.
 
 ## Getting started
 
@@ -296,7 +297,7 @@ Anvil-Landmarks is part of the **Anvil suite**: plugins for Obsidian by the same
 |---|---|
 | [Anvil-Layouts](https://github.com/Aventhar/anvil-layouts) | Design a page once and reuse it across notes, filled from each note's properties or typed in place. |
 | [Anvil-Tools](https://github.com/Aventhar/anvil-tools) | Everyday helpers, each off until you want it: fonts, glyphs, folding, views, backups and more. |
-| Anvil-Landmarks *(in development)* | Turn any picture into a scene to explore: zoom, layers, measuring and travel time, and landmarks that link to notes. |
+| Anvil-Landmarks *(this plugin)* | Turn any picture into a scene to explore: zoom, layers, measuring and travel time, and landmarks that link to notes. |
 
 What they share:
 
@@ -322,14 +323,21 @@ What they share:
   each other's insides. Install one, two or all of them in any order. When one is
   missing, switched off or older, the others carry on with what they have.
 
-With Anvil-Landmarks in particular (planned; see [DESIGN.md](DESIGN.md)):
+With Anvil-Landmarks in particular:
 
-- **Scenes in the Anvil folder**: pictures in `Images`, drawings in `Drawings`, icon
-  art from `Vectors` and `Raster`, and scene exports in `Exports`.
-- **Landmark notes drawn with Anvil-Layouts**: a landmark's popup can show its note
+- **Its files in the Anvil folder**: drawings in `Drawings`, icon art from `Vectors`
+  and `Raster`, Canvas exports in `Exports` and the sample scenes in `Samples`. A
+  scene's own pictures stay wherever you keep them.
+- **Windows for other plugins**: Anvil-Landmarks publishes how it draws a window
+  (`render`, in anvil-kit's contracts), tours and before/after included, so another
+  Anvil plugin can show a scene inside its own pages.
+
+Still to come (see [DESIGN.md](DESIGN.md)):
+
+- **Landmark notes drawn with Anvil-Layouts**: a landmark's popup showing its note
   as a finished card, in the layout it uses.
-- **Windows inside layouts**: Anvil-Landmarks publishes how it draws a window
-  (`render`, in anvil-kit's contracts), so a layout can show a place's spot on its map.
+- **Scenes inside layouts**: a block in Anvil-Layouts that shows a place's spot on
+  its map, drawn through the `render` above.
 
 ## What it touches
 

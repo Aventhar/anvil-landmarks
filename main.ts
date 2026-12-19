@@ -15,7 +15,7 @@ import { EditorState } from "./src/editor/editor";
 import { EDITOR_VIEW_TYPE, EditorViewState, SceneEditorModal, SceneEditorView } from "./src/editor/hosts";
 import { SceneTarget, ask, askUnsaved, currentText, writeSceneToNote } from "./src/editor/save";
 import { openFloatingOverFullScreen } from "./src/editor/window-float";
-import { EditorMode, LandmarksData, defaultData, migrateData } from "./src/settings";
+import { DATA_VERSION, EditorMode, LandmarksData, defaultData, migrateData } from "./src/settings";
 import { AnvilToolsApi, TOOLS_API_VERSION, TOOLS_PLUGIN_ID } from "./src/kit/contracts/tools";
 import { ANVIL_SUBFOLDERS, anvilSubfolderOf, cleanAnvilFolder } from "./src/kit/folders";
 import { PaletteColor } from "./src/kit/palette";
@@ -79,6 +79,12 @@ export default class AnvilLandmarksPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		this.data = migrateData(await this.loadData());
+		if (this.data.dataVersion > DATA_VERSION) {
+			new Notice(
+				"Anvil-Landmarks: these settings were saved by a newer version of the plugin. " +
+					"Update it to be sure everything they hold is understood."
+			);
+		}
 		setToolbarPlace(this.data.toolbar);
 		setMouseButtons(this.data);
 		setLook(this.data.look);

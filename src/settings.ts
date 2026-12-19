@@ -102,7 +102,13 @@ export function migrateData(saved: unknown): LandmarksData {
 	if (Array.isArray(record.recentColors)) {
 		data.recentColors = record.recentColors.filter((c): c is string => typeof c === "string" && c.trim() !== "").slice(0, RECENT_COLORS);
 	}
-	return data;
+	// A file from a newer version keeps its number, so going back to an older version
+	// and forward again does not run steps twice.
+	const from = typeof record.dataVersion === "number" ? record.dataVersion : DATA_VERSION;
+	data.dataVersion = Math.max(from, DATA_VERSION);
+	// Settings a newer version wrote and this one doesn't know are kept, since this
+	// object is what gets written back.
+	return Object.assign({}, record, data);
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
