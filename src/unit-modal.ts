@@ -118,7 +118,9 @@ export class UnitModal extends Modal {
 						this.done({ ...draft, equals: equalsText.trim() ? readEquals(equalsText) : null });
 						this.close();
 					});
-				save = (enabled) => b.setDisabled(!enabled);
+				save = (enabled) => {
+					b.setDisabled(!enabled);
+				};
 			});
 		check();
 	}
@@ -235,7 +237,9 @@ export class BuiltInUnitsModal extends Modal {
 						this.done(kept);
 						this.close();
 					});
-				save = (enabled) => b.setDisabled(!enabled);
+				save = (enabled) => {
+					b.setDisabled(!enabled);
+				};
 			});
 		check();
 	}

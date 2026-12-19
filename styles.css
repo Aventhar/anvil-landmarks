@@ -321,6 +321,10 @@ button.anvil-color-swatch:focus-visible {
 	border-radius: var(--lm-box-radius, var(--anvil-radius-m));
 	box-shadow: var(--lm-box-shadow, none);
 	background-color: var(--lm-box-background, var(--background-secondary));
+	border-image-source: var(--lm-box-frame-source, none);
+	border-image-slice: var(--lm-box-frame-slice, 100%);
+	border-image-width: var(--lm-box-frame-width, 1);
+	border-image-repeat: var(--lm-box-frame-repeat, stretch);
 }
 
 /* A scene narrower than its note sits where its align: says; centered by default. */

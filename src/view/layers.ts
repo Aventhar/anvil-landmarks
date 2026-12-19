@@ -69,11 +69,13 @@ export function drawLayers(
 			// A drawing being edited shows as the editor has it, saved or not.
 			const unsaved = content.kind === "drawing" ? (drawingSvg?.(content.file) ?? null) : null;
 			const file = unsaved === null ? findPicture(app, content.file, sourcePath) : null;
-			if (unsaved === null && !file) {
+			let src: string;
+			if (unsaved !== null) src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(unsaved)}`;
+			else if (file instanceof TFile) src = app.vault.getResourcePath(file);
+			else {
 				problems.push(`The layer "${layer.name}" shows "${content.file}", which isn't in the vault.`);
 				continue;
 			}
-			const src = unsaved !== null ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(unsaved)}` : app.vault.getResourcePath(file as TFile);
 			// On top, over areas and paths and under the pins: a border, a mount.
 			const onTop = content.kind === "image" && content.onTop === true;
 			const img = (onTop ? framesEl : el).createEl("img", {

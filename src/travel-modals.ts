@@ -145,7 +145,9 @@ export class TravelModeModal extends Modal {
 						this.done({ ...draft });
 						this.close();
 					});
-				save = (enabled) => b.setDisabled(!enabled);
+				save = (enabled) => {
+					b.setDisabled(!enabled);
+				};
 			});
 		check();
 	}

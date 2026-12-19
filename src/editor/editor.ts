@@ -1803,7 +1803,9 @@ export class SceneEditor extends Component {
 			.setDesc(choices.length ? "Landmarks without a label or an id can't be stops: name them first." : "Add landmarks with labels first.")
 			.addDropdown((d) => {
 				d.addOption("", "Choose a landmark…");
-				choices.forEach((c, n) => d.addOption(String(n), c.label));
+				choices.forEach((c, n) => {
+					d.addOption(String(n), c.label);
+				});
 				d.onChange((value) => {
 					const choice = choices[Number(value)];
 					if (value === "" || !choice) return;

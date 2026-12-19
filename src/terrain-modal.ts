@@ -117,7 +117,9 @@ export class TerrainModal extends Modal {
 						this.done({ ...draft, modes });
 						this.close();
 					});
-				save = (enabled) => b.setDisabled(!enabled);
+				save = (enabled) => {
+					b.setDisabled(!enabled);
+				};
 			});
 		check();
 	}

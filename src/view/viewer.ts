@@ -1466,7 +1466,16 @@ export class SceneViewer extends Component {
 		const { props, classes } = lookCss(look);
 		this.rootEl.setCssProps(props);
 		for (const [cls, on] of Object.entries(classes)) this.rootEl.toggleClass(cls, on);
-		this.boxEl.setCssProps({ "border-style": "", "border-color": "", "border-width": "", ...pictureFrameCss(this.boxFrame(look), hasBoxBorder(look)) });
+		// A picture border, as custom properties the box's CSS draws: its own border's
+		// space, or an invisible one that wide when it has none.
+		const frame = pictureFrameCss(this.boxFrame(look), hasBoxBorder(look));
+		this.boxEl.setCssProps({
+			"--lm-box-frame-source": frame["border-image-source"],
+			"--lm-box-frame-slice": frame["border-image-slice"],
+			"--lm-box-frame-width": frame["border-image-width"],
+			"--lm-box-frame-repeat": frame["border-image-repeat"],
+			"--lm-box-border": frame["border-width"] ? `${frame["border-width"]} solid transparent` : "",
+		});
 		// A border or matte changes the room around the picture: fit the box again.
 		this.fittedFrom = "";
 		this.sizeToNote();
@@ -2066,16 +2075,13 @@ export class SceneViewer extends Component {
 		const add = (shape: DrawShape, cls: string, styled: boolean): void => {
 			const d = shapePath(shape);
 			if (!d) return;
-			const path = svg.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "path");
-			path.setAttribute("class", cls);
-			path.setAttribute("d", d);
+			const path = svg.createSvg("path", { cls, attr: { d } });
 			if (styled) {
 				const closed = isBoxKind(shape.kind) || shape.closed;
 				path.setAttribute("stroke", shape.style.stroke || "none");
 				path.setAttribute("stroke-width", String(shape.style.width * scale));
 				path.setAttribute("fill", closed && shape.style.fill ? shape.style.fill : "none");
 			}
-			svg.appendChild(path);
 		};
 		const plain = (kind: DrawShape["kind"], points: Point[], closed: boolean): DrawShape => ({ kind, points, closed, rotation: 0, style: sketch.style() });
 		const drawing = sketch.drawing();

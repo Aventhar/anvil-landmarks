@@ -76,7 +76,9 @@ export class GridPresetModal extends Modal {
 						});
 						this.close();
 					});
-				save = (enabled) => b.setDisabled(!enabled);
+				save = (enabled) => {
+					b.setDisabled(!enabled);
+				};
 			});
 		check();
 	}
