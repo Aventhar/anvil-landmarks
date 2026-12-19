@@ -1,0 +1,30 @@
+name: Idea or request
+description: Suggest something new for Anvil-Landmarks, or a change.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would it help with?
+      description: What you're trying to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How you'd like it to work, if you have something in mind.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it fit?
+      options:
+        - Something new
+        - Viewing a scene (zoom, pan, toolbar, popups)
+        - The scene editor
+        - Layers, grids, fog or overlays
+        - Measuring, travel or terrain
+        - Notes, windows or Bases
+        - Study, tours, before/after or review
+        - Canvas import or export, scene packages
+        - Settings, or more than one area

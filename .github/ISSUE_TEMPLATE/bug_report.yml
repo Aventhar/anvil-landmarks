@@ -1,0 +1,91 @@
+name: Bug report
+description: Something in Anvil-Landmarks doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. The more of the form you fill in, the quicker it can be fixed.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where?
+      options:
+        - Viewing a scene (zoom, pan, toolbar, popups)
+        - The scene editor
+        - Layers, grids, fog or overlays
+        - Measuring, travel or terrain
+        - Notes, windows or Bases
+        - Study, tours, before/after or review
+        - Canvas import or export, scene packages
+        - Settings, or more than one area
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected to see instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps, from a scene someone else could start from. One of the sample scenes is ideal.
+      placeholder: |
+        1. Install the sample scenes and open Kitchen Garden
+        2. Measure from the shed to the greenhouse
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Anvil-Landmarks version
+      description: Settings → Community plugins, under Anvil-Landmarks.
+      placeholder: "0.20.0"
+    validations:
+      required: true
+  - type: input
+    id: obsidian-version
+    attributes:
+      label: Obsidian version
+      description: Settings → General.
+      placeholder: "1.16.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Device
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - iPhone or iPad
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: other-anvil
+    attributes:
+      label: Other Anvil plugins installed
+      description: Anvil-Tools or Anvil-Layouts, for example, with their versions. Leave empty if none.
+  - type: textarea
+    id: block
+    attributes:
+      label: The scene's block
+      description: The anvil-landmarks block from the note, if it's about one scene. Please leave out anything private.
+      render: yaml
+  - type: textarea
+    id: console
+    attributes:
+      label: Errors in the console
+      description: On desktop, View → Toggle Developer Tools → Console. Paste any red lines mentioning Anvil-Landmarks.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, the picture's size and type, or settings that might matter. Please leave out anything private.

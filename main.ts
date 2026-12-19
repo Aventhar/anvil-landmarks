@@ -35,6 +35,7 @@ import { SampleReport } from "./src/samples-modal";
 import { findSceneFences } from "./src/scene/fences";
 import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
+import { whenShown } from "./src/view/when-shown";
 import { SceneViewer, clearFogIn, setLook, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
 import { setMeasuring } from "./src/measure/current";
 import { GridPreset } from "./src/grid-presets";
@@ -149,8 +150,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			const { block, problems } = readSceneBlock(source);
 			if (block?.kind === "scene") {
 				const child = new MarkdownRenderChild(el);
-				const viewer = child.addChild(
-					new SceneViewer(el, {
+				const viewer = new SceneViewer(el, {
 						app: this.app,
 						scene: block,
 						sourcePath: ctx.sourcePath,
@@ -165,9 +165,14 @@ export default class AnvilLandmarksPlugin extends Plugin {
 								clearFogIn(t.file.path, t.index);
 								void this.openInTab(t.file, t.index);
 							}),
-					})
-				);
+					});
 				ctx.addChild(child);
+				// Built once the block is shown, not in the hidden editor behind reading view.
+				whenShown(el, child, () => {
+					child.addChild(viewer);
+					// Problems under the scene, as they were before it waited.
+					if (problems.length) drawProblems(el, problems, true);
+				});
 				// Notes name the note a scene is in, so they're on its first scene. Which
 				// block this is is known once it's found in the note.
 				void this.blockTarget(source, el, ctx).then((target) => {
@@ -183,9 +188,11 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				const child = new MarkdownRenderChild(el);
 				ctx.addChild(child);
 				const { show, focus, zoom, view, study, tour, compare, viewSize, align } = block;
-				drawWindow(this.windowHost(), el, { show, focus, zoom, view, study }, ctx.sourcePath, child, { viewSize, align, tour, compare });
-			}
-			if (problems.length) drawProblems(el, problems, block !== null);
+				whenShown(el, child, () => {
+					drawWindow(this.windowHost(), el, { show, focus, zoom, view, study }, ctx.sourcePath, child, { viewSize, align, tour, compare });
+					if (problems.length) drawProblems(el, problems, true);
+				});
+			} else if (problems.length) drawProblems(el, problems, block !== null);
 		});
 
 		this.addCommand({
