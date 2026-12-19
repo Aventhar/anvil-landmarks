@@ -1,17 +1,18 @@
 /**
- * The scene sidebar: a panel beside the notes for the scene in the active note (or
- * the scene tab), to work with it while reading: its view, its layers and grids,
- * measuring, and finding a landmark. See DESIGN.md, "The scene sidebar".
+ * The scene sidebar: the Scene section of the Anvil sidebar, the panel the Anvil
+ * plugins share (src/kit/sidebar.ts). It works with the scene in the active note (or
+ * the scene tab) while reading: its view, its layers and grids, measuring, and finding
+ * a landmark. See DESIGN.md, "The scene sidebar".
  *
  * Changes are written straight to the note, as small edits: the block is read fresh,
  * changed and written back, and the last few can be undone from here. A block with
  * parts that can't be read is left alone.
  *
- * Built as sections, each drawing itself from a context, so other Anvil plugins can
- * share the shape later.
+ * Built as parts, each drawing itself from a context.
  */
 
-import { App, ItemView, MarkdownView, Notice, Setting, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
+import { App, Component, ItemView, MarkdownView, Notice, Setting, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
+import { ANVIL_SIDEBAR_VIEW_TYPE, SIDEBAR_ORDER, SidebarSection as PanelSection } from "../kit/sidebar";
 import { processNote } from "../kit/notes";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
@@ -37,7 +38,11 @@ import { Change, changeScene, copyLayers, revertToDefault, showView, undoChange 
 import { deleteView, freeViewName, saveView, shownView } from "../scene/views";
 import { lockedFields } from "../locked-fields";
 
+/** The scene sidebar's own view, before it moved into the Anvil sidebar: kept so a saved workspace still opens. */
 export const SIDEBAR_VIEW_TYPE = "anvil-landmarks-sidebar";
+
+/** The Scene section's id in the Anvil sidebar. */
+export const SCENE_SECTION_ID = "anvil-landmarks.scene";
 
 /** How many changes can be undone from the sidebar. */
 const UNDO_LIMIT = 20;
@@ -80,7 +85,8 @@ export interface SidebarSection {
 	draw(el: HTMLElement, context: SectionContext): void;
 }
 
-export class SceneSidebarView extends ItemView {
+/** The Scene section's body: follows the scene in front, and draws its parts. */
+export class ScenePanel extends Component {
 	/** The scene followed: its note and block. */
 	private file: TFile | null = null;
 	private index = 0;
@@ -93,27 +99,25 @@ export class SceneSidebarView extends ItemView {
 	private search = { text: "" };
 	private writing = Promise.resolve();
 
+	private readonly app: App;
+
 	constructor(
-		leaf: WorkspaceLeaf,
+		private contentEl: HTMLElement,
 		private plugin: SidebarPlugin,
-		private sections: SidebarSection[]
+		private sections: SidebarSection[],
+		/** Called after each drawing, as whether there's a scene to show may have changed. */
+		private drawn: () => void
 	) {
-		super(leaf);
+		super();
+		this.app = plugin.app;
 	}
 
-	getViewType(): string {
-		return SIDEBAR_VIEW_TYPE;
+	/** Whether the note in front has a scene to show, or one with a problem to say. */
+	hasScene(): boolean {
+		return this.scene !== null || this.problem !== "";
 	}
 
-	getDisplayText(): string {
-		return "Scene";
-	}
-
-	getIcon(): string {
-		return "map-pinned";
-	}
-
-	async onOpen(): Promise<void> {
+	onload(): void {
 		this.contentEl.addClass("anvil-landmarks", "lm-sidebar");
 		const reread = debounce(() => void this.read(), 300, true);
 		this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => this.follow(leaf)));
@@ -136,19 +140,25 @@ export class SceneSidebarView extends ItemView {
 			if (this.file && scenes.has(this.file.path)) this.draw();
 		}, this);
 		this.follow(this.app.workspace.getMostRecentLeaf());
-		await this.read();
+		void this.read();
 	}
 
-	/** Follows the note or scene tab made active; anything else leaves the scene shown. */
-	private follow(leaf: WorkspaceLeaf | null): void {
-		const view = leaf?.view;
+	/**
+	 * Follows the note or scene tab made active in the main area; tabs in the sidebars
+	 * leave the scene shown, and anything else (a canvas, an empty tab) shows none.
+	 */
+	follow(leaf: WorkspaceLeaf | null): void {
+		if (!leaf) return;
+		const root = leaf.getRoot();
+		if (root === this.app.workspace.leftSplit || root === this.app.workspace.rightSplit) return;
+		const view = leaf.view;
 		if (view instanceof SceneView && view.getViewType() === SCENE_VIEW_TYPE) {
 			const { note, index } = view.shows();
 			const file = this.app.vault.getFileByPath(note);
 			if (file) this.show(file, index);
 		} else if (view instanceof MarkdownView && view.file) {
 			if (view.file !== this.file) this.show(view.file, 0);
-		}
+		} else this.show(null, 0);
 	}
 
 	/** Shows a scene asked for by name, such as the one whose toolbar button opened the sidebar. */
@@ -269,19 +279,12 @@ export class SceneSidebarView extends ItemView {
 		const scroll = el.scrollTop;
 		el.empty();
 		const file = this.file;
+		// Hidden by the Anvil sidebar while there's no scene; the panel's heading names the note.
+		if (!file || (!this.scene && !this.problem)) return this.drawn();
 		const head = el.createDiv({ cls: "lm-sidebar-head" });
-		if (!file) {
-			head.createDiv({ cls: "lm-sidebar-empty", text: "Open a note with a scene in it." });
-			return;
-		}
-		head.createDiv({ cls: "lm-sidebar-title", text: file.basename });
 		void this.drawPicker(head, file);
 		if (this.problem) el.createDiv({ cls: "lm-viewer-notice", text: this.problem });
 		const context = this.problem ? null : this.context();
-		if (!this.scene && !this.problem) {
-			el.createDiv({ cls: "lm-sidebar-empty", text: "No scene in this note." });
-			return;
-		}
 		const actions = head.createDiv({ cls: "lm-sidebar-actions" });
 		const action = (icon: string, label: string, run: () => void): void => {
 			const b = actions.createEl("button", { cls: "clickable-icon", attr: { "aria-label": label } });
@@ -291,13 +294,15 @@ export class SceneSidebarView extends ItemView {
 		action("external-link", "Open in its own tab", () => void this.plugin.openInTab(file, this.index));
 		const edit = this.plugin.editScene;
 		if (edit) action("pencil", "Edit scene", () => edit(file, this.index));
-		if (!context) return;
-		for (const section of this.sections) {
-			const box = el.createDiv({ cls: `lm-sidebar-section lm-sidebar-${section.id}` });
-			box.createDiv({ cls: "lm-sidebar-heading", text: section.heading });
-			section.draw(box, context);
+		if (context) {
+			for (const section of this.sections) {
+				const box = el.createDiv({ cls: `lm-sidebar-section lm-sidebar-${section.id}` });
+				box.createDiv({ cls: "lm-sidebar-heading", text: section.heading });
+				section.draw(box, context);
+			}
 		}
 		el.scrollTop = scroll;
+		this.drawn();
 	}
 
 	/** When the note has more than one scene: which one. */
@@ -733,3 +738,50 @@ const landmarksSection: SidebarSection = {
 
 /** The sections, in order. */
 export const SIDEBAR_SECTIONS: SidebarSection[] = [viewSection, layersSection, measureSection, studySection, toursSection, landmarksSection];
+
+/**
+ * The Scene section of the Anvil sidebar. Each panel draws its own ScenePanel, kept in
+ * `panels` while open so the toolbar's sidebar button can point it at a scene.
+ */
+export function sceneSection(plugin: SidebarPlugin, panels: Set<ScenePanel>): PanelSection {
+	return {
+		id: SCENE_SECTION_ID,
+		plugin: "anvil-landmarks",
+		title: "Scene",
+		order: SIDEBAR_ORDER.scene,
+		open(el, panel) {
+			const scene = new ScenePanel(el, plugin, SIDEBAR_SECTIONS, () => panel.refresh());
+			scene.load();
+			panels.add(scene);
+			return {
+				shows: () => scene.hasScene(),
+				update: (note) => scene.follow(note.leaf),
+				close: () => {
+					panels.delete(scene);
+					scene.unload();
+				},
+			};
+		},
+	};
+}
+
+/** The old scene sidebar's view, from a workspace saved before 1.1.0: opens the Anvil sidebar in its place. */
+export class OldSceneSidebarView extends ItemView {
+	getViewType(): string {
+		return SIDEBAR_VIEW_TYPE;
+	}
+
+	getDisplayText(): string {
+		return "Anvil";
+	}
+
+	getIcon(): string {
+		return "anvil";
+	}
+
+	async onOpen(): Promise<void> {
+		// Once this view has finished opening: changing the leaf from inside onOpen is undone by the open itself.
+		window.setTimeout(() => void this.leaf.setViewState({ type: ANVIL_SIDEBAR_VIEW_TYPE, active: false }), 0);
+		await Promise.resolve();
+	}
+}

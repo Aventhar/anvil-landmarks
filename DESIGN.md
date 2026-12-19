@@ -787,8 +787,11 @@ export. An exported file can be shared on its own: everything the scene needs is
       (views, the default view, undo), Layers (show and hide, order, grid and opacity
       settings, add a grid), Measure, Study, Tours (each with its stops, and how many
       aren't found; a row takes the tour), and Landmarks. Its changes are written to the
-      note (see Open questions); the section contract stays in the plugin until a
-      second plugin needs it.*
+      note (see Open questions). Since kit 1.9.0 it's the Scene section of the Anvil
+      sidebar, the panel the suite shares (anvil-kit's docs/SIDEBAR.md): a
+      `ScenePanel` component per panel, which follows the scene in front itself and
+      says whether it has one; the old `anvil-landmarks-sidebar` view stays
+      registered for a release, turning itself into the Anvil sidebar.*
     - **Overlays**: small pictures of the user's own (raster or vector: a compass
       rose, a legend, a logo, anything), fixed to the view rather than the picture,
       dragged into place, and shown or hidden. Plus one built in: a scale bar from

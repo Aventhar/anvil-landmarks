@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.8.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.9.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The glyph picker: a grid to choose what a glyph shows, like a word processor's
  * Insert Symbol. Four tabs: the characters of a font, emoji, Obsidian's icons, and

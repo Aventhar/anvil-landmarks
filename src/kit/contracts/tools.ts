@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.8.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.9.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * What Anvil-Tools offers the rest of the suite.
  *

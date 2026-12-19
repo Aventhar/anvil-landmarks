@@ -39,7 +39,9 @@ import { whenShown } from "./src/view/when-shown";
 import { SceneViewer, clearFogIn, setLook, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
 import { setMeasuring } from "./src/measure/current";
 import { GridPreset } from "./src/grid-presets";
-import { SIDEBAR_SECTIONS, SIDEBAR_VIEW_TYPE, SceneSidebarView } from "./src/sidebar/sidebar-view";
+import { OldSceneSidebarView, SCENE_SECTION_ID, SIDEBAR_VIEW_TYPE, ScenePanel, sceneSection } from "./src/sidebar/sidebar-view";
+import { addSidebarSection } from "./src/kit/sidebar";
+import { setUpAnvilSidebar, showAnvilSidebar } from "./src/kit/ui/sidebar-view";
 import { NoteLandmarkIndex } from "./src/view/note-index";
 import { writeNotes } from "./src/editor/save-notes";
 import { sameNotes, sameScene } from "./src/editor/draft";
@@ -71,6 +73,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	data: LandmarksData = defaultData();
 	/** Which notes are landmarks on which scene. */
 	noteIndex!: NoteLandmarkIndex;
+	/** The Scene sections open in Anvil sidebars, so the toolbar's sidebar button can point them at a scene. */
+	readonly scenePanels = new Set<ScenePanel>();
 	/** Anvil-Tools' API while it runs: the Anvil folder is its to set. */
 	tools: AnvilToolsApi | null = null;
 	/** Null until onload has made it: settings can change on disk while they are still loading. */
@@ -111,26 +115,29 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		);
 		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
 		const presets = (): GridPreset[] => this.data.gridPresets;
-		this.registerView(
-			SIDEBAR_VIEW_TYPE,
-			(leaf) =>
-				new SceneSidebarView(
-					leaf,
-					{
-						app: this.app,
-						noteIndex: this.noteIndex,
-						// Read each time: settings changed on disk are a new object.
-						data: {
-							get gridPresets() {
-								return presets();
-							},
+		// The scene sidebar is the Scene section of the Anvil sidebar, shared with the
+		// other Anvil plugins: whichever loads first hosts the panel.
+		setUpAnvilSidebar(this);
+		addSidebarSection(
+			this,
+			sceneSection(
+				{
+					app: this.app,
+					noteIndex: this.noteIndex,
+					// Read each time: settings changed on disk are a new object.
+					data: {
+						get gridPresets() {
+							return presets();
 						},
-						editScene: edit ?? null,
-						openInTab: (file, index) => this.openInTab(file, index),
 					},
-					SIDEBAR_SECTIONS
-				)
+					editScene: edit ?? null,
+					openInTab: (file, index) => this.openInTab(file, index),
+				},
+				this.scenePanels
+			)
 		);
+		// A workspace saved with the old scene sidebar opens the Anvil sidebar in its place.
+		this.registerView(SIDEBAR_VIEW_TYPE, (leaf) => new OldSceneSidebarView(leaf));
 		// Before the settings tab, which lists the palette as soon as it's added.
 		this.setUpPalette();
 		this.settingTab = new LandmarksSettingTab(this.app, this);
@@ -335,16 +342,10 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		}).open();
 	}
 
-	/** Opens the scene sidebar in the right sidebar, or brings it forward; on a scene, when given one. */
+	/** Opens the Anvil sidebar with its Scene section in sight; on a scene, when given one. */
 	async showSidebar(target?: SceneTarget): Promise<void> {
-		const { workspace } = this.app;
-		let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(SIDEBAR_VIEW_TYPE)[0] ?? null;
-		if (!leaf) {
-			leaf = workspace.getRightLeaf(false);
-			await leaf?.setViewState({ type: SIDEBAR_VIEW_TYPE, active: true });
-		}
-		if (leaf) await workspace.revealLeaf(leaf);
-		if (target && leaf?.view instanceof SceneSidebarView) leaf.view.showScene(target.file, target.index);
+		await showAnvilSidebar(this.app, SCENE_SECTION_ID);
+		if (target) for (const panel of this.scenePanels) panel.showScene(target.file, target.index);
 	}
 
 	async save(): Promise<void> {

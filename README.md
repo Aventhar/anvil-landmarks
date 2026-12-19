@@ -252,13 +252,18 @@ along a path.
 ### Use the scene sidebar
 
 The scene sidebar puts a scene's views, layers, tours and landmarks beside it, in
-Obsidian's right sidebar. It follows the note you're reading.
+Obsidian's right sidebar. It's the **Scene** section of the Anvil sidebar, the panel all
+the Anvil plugins share, and it follows the note you're reading.
 
 1. On the scene's toolbar, select **Scene sidebar** (the panel button). Or run
-   **Anvil-Landmarks: Show scene sidebar**.
+   **Anvil-Landmarks: Show scene sidebar**, or select the anvil button in the left
+   ribbon.
 2. If the note has more than one scene, choose one from **Scene** at the top.
 
-The sidebar's sections are:
+With Anvil-Layouts or Anvil-Tools installed, their sections sit below Scene: see
+[the Anvil sidebar](#using-it-with-the-other-anvil-plugins). Select a section's heading to fold it.
+
+The Scene section's parts are:
 
 - **View**: switch between the scene's [views](#make-views). **Save as a view** keeps
   what's shown now under a name. **Default view** sets what the scene goes back to;
@@ -1084,6 +1089,7 @@ block.
 | Command | What it does |
 |---|---|
 | Anvil-Landmarks: Show scene sidebar | Opens the scene sidebar for the note you're reading. |
+| Show Anvil sidebar | Opens the Anvil sidebar. It's offered by one Anvil plugin at a time, so its name starts with whichever that is. Also the anvil button in the left ribbon. |
 | Anvil-Landmarks: Open scene in its own tab | Opens the scene the cursor is in, in a tab of its own. |
 | Anvil-Landmarks: Edit scene | Opens the scene editor on the scene the cursor is in, or the scene in the open tab. Desktop only. |
 | Anvil-Landmarks: Export scene | Saves the scene, with its pictures and drawings, as one file you can share. |
@@ -1113,6 +1119,10 @@ Install them in any order.
 
 All Anvil plugins share:
 
+- **One sidebar.** The Anvil sidebar, in Obsidian's right
+  sidebar, has a section from each plugin for the note you're reading: **Scene** from
+  this one, **Layout** from Anvil-Layouts, and **This note** and **Vault** from
+  Anvil-Tools. Open it with the anvil button in the left ribbon.
 - **One Anvil folder** for everything they make, each kind in its own subfolder.
 - **The same pickers** for colors, fonts and glyphs. The glyph picker remembers its
   size, folder and skin tone across plugins.
