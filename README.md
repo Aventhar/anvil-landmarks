@@ -9,6 +9,27 @@ Anvil suite for Obsidian.
 `Aventhar/anvil-landmarks` with [BRAT](https://github.com/TfTHacker/obsidian42-brat).
 Everything below works today.
 
+![A campaign map in its own tab: a route measured from Ashbury through the Thornwood and Greyford into Cinder Marsh, with its length, the terrain it crosses and the travel time for each mode](docs/measuring-travel.jpg)
+
+*A map from the samples, measured. The panel gives the route's length, the terrain it
+crosses and how long each way of traveling takes; the horse can't cross the marsh.*
+
+<table>
+<tr>
+<td width="33%"><img src="docs/note-popup.jpg" alt="A garden plan with the Rhubarb bed's popup open, showing the bed's area and its note"></td>
+<td width="33%"><img src="docs/scene-editor.jpg" alt="The scene editor: scene settings on the left, the map on its canvas on the right"></td>
+<td width="33%"><img src="docs/before-after.jpg" alt="Two versions of a checkout page either side of a divider, with numbered review comments"></td>
+</tr>
+<tr>
+<td>A garden plan. A bed that has a note of its own shows that note when clicked,
+with its area measured.</td>
+<td>The scene editor. Settings on the left; place, draw and drag landmarks on the
+canvas.</td>
+<td>A design review. Two versions either side of a divider, with numbered comments
+pinned where they apply.</td>
+</tr>
+</table>
+
 ## Getting started
 
 1. **See it working.** Settings → Anvil-Landmarks → **Sample scenes** installs five
@@ -237,6 +258,9 @@ editor and drawing are desktop only.
       color: "#202830"                   # optional; near black otherwise
       soft: 24                           # optional; edges fade this far, in pixels
   ```
+
+  ![The campaign map in its Player view: fog covers everything but the coast road, the Thornwood and the towns the party has seen](docs/fog-player-view.jpg)
+
 - **Before / after**: the toolbar's compare button puts a divider across the scene,
   with one side of it on each half: a view, a layer, or the picture alone. Drag the
   divider (or focus its handle and use the arrow keys), choose the sides in the bar
