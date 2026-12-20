@@ -588,6 +588,12 @@ Overlays stay put over the view as you zoom and pan.
    long it can grow.
 4. Select **Save**.
 
+You can also move and resize an unlocked overlay right on the map, in a note or in the
+scene's own tab: drag it, or drag the small handle on its edge (it shows when you point
+at the overlay). The change is written into the scene block straight away. A window
+showing another note's scene leaves its overlays where they are. To keep an overlay
+from moving, lock it (next section): a drag on a locked overlay pans the map instead.
+
 ### Make views
 
 A view is a named set of layers and overlays to show, such as "Players" and "Game
@@ -619,8 +625,8 @@ Lock a layer so it can't be changed by accident.
    an overlay.
 
 A locked layer's picture or grid can't be changed or deleted, and its landmarks can't be
-moved, reshaped or removed. A locked overlay can't be dragged. Locked things can still
-be shown and hidden.
+moved, reshaped or removed. A locked overlay can't be dragged or resized, in the editor
+or on the map. Locked things can still be shown and hidden.
 
 ## Notes as landmarks
 
@@ -1178,6 +1184,9 @@ Install them in any order.
   once and reuse it across notes. With it:
   - A scene's box is styled like a block in Anvil-Layouts.
   - Your named colors are the same palette in both: change one, and both follow.
+  - A layout block can show a length from a note in a unit of its choosing, converted
+    with this plugin's units, your own included: `distance: 12 mi` shows as 19.3 km.
+    Set it in the layout editor, under **Show lengths in**.
 
 All Anvil plugins share:
 

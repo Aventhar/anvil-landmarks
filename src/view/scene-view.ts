@@ -8,7 +8,7 @@ import { ItemView, Menu, Notice, TFile, ViewStateResult, WorkspaceLeaf } from "o
 import { findFocus } from "../window-plan";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
-import { BlockLandmark, ReviewStatus, Scene } from "../scene/types";
+import { BlockLandmark, Corner, Point, ReviewStatus, Scene } from "../scene/types";
 import { LandmarkRef } from "./landmarks";
 import { Camera } from "./camera";
 import { FogHost, SceneViewer } from "./viewer";
@@ -41,7 +41,8 @@ export class SceneView extends ItemView {
 		private setStatus?: (target: { file: TFile; index: number }, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus) => void,
 		private exportCanvas?: (file: TFile, index: number) => void,
 		private fog?: (file: TFile, index: number) => FogHost,
-		private copyLink?: (target: { file: TFile; index: number }, ref: LandmarkRef, landmark: BlockLandmark) => void
+		private copyLink?: (target: { file: TFile; index: number }, ref: LandmarkRef, landmark: BlockLandmark) => void,
+		private changeOverlay?: (target: { file: TFile; index: number }, name: string, change: { corner?: Corner; offset?: Point; width?: number }) => void
 	) {
 		super(leaf);
 	}
@@ -173,6 +174,18 @@ export class SceneView extends ItemView {
 				notes,
 				start: focus ? { focus, zoom: null, study: null, closeUp: true } : undefined,
 				copyLink: this.copyLink ? (ref, landmark) => this.copyLink?.({ file, index }, ref, landmark) : undefined,
+				overlayMoved: this.changeOverlay
+					? (i, place) => {
+							const name = block.overlays[i]?.name;
+							if (place && name) this.changeOverlay?.({ file, index }, name, place);
+						}
+					: undefined,
+				overlayStretched: this.changeOverlay
+					? (i, width) => {
+							const name = block.overlays[i]?.name;
+							if (name) this.changeOverlay?.({ file, index }, name, { width });
+						}
+					: undefined,
 				setStatus: this.setStatus ? (ref, landmark, status) => this.setStatus?.({ file, index }, ref, landmark, status) : undefined,
 				fog: this.fog?.(file, index),
 			})

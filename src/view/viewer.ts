@@ -255,9 +255,12 @@ export interface ViewerOptions {
 	notes?: SceneNoteList;
 	/** In the editor: a drawing layer's file shown as the editor has it, unsaved, as SVG; null to show the file. */
 	drawingSvg?: (file: string) => string | null;
-	/** In the editor: an overlay was dragged to a new place, or pressed to select it. */
+	/**
+	 * An overlay was dragged to a new place, or, in the editor, pressed to select it.
+	 * Outside the editor, given where the scene can be changed, unlocked overlays can be dragged.
+	 */
 	overlayMoved?: (index: number, place: { corner: Corner; offset: Point } | null) => void;
-	/** In the editor: an overlay stretched by its handle to a new width, in screen pixels. */
+	/** An overlay stretched by its handle to a new width, in screen pixels: in the editor, or where overlays can be moved. */
 	overlayStretched?: (index: number, width: number) => void;
 	/** In the editor: the overlay selected, by index, drawn as selected. */
 	selectedOverlay?: number | null;
@@ -1193,6 +1196,8 @@ export class SceneViewer extends Component {
 		this.overlaysEl.empty();
 		this.scaleBarEl = null;
 		this.overlaysEl.toggleClass("is-editing", editing !== undefined);
+		// Outside the editor, an unlocked overlay can be dragged where the scene can be changed.
+		const movable = editing === undefined && this.options.overlayMoved !== undefined;
 		scene.overlays.forEach((overlay, index) => {
 			if (overlay.hidden) return;
 			const [vertical, horizontal] = overlay.corner.split(" ");
@@ -1200,7 +1205,9 @@ export class SceneViewer extends Component {
 			el.setCssProps({ "--lm-overlay-x": `${overlay.offset.x}px`, "--lm-overlay-y": `${overlay.offset.y}px` });
 			el.toggleClass("is-selected", editing !== undefined && selectedOverlay === index);
 			el.toggleClass("is-locked", editing !== undefined && overlay.locked);
+			el.toggleClass("is-movable", movable && !overlay.locked);
 			if (editing) el.setAttribute("aria-label", overlay.locked ? `${overlay.name}: locked` : `${overlay.name}: drag to move it`);
+			else if (movable && !overlay.locked) el.setAttribute("aria-label", `${overlay.name}: drag to move it`);
 			if (overlay.content.kind === "image") {
 				const file = findPicture(app, overlay.content.file, sourcePath);
 				if (!file) {
@@ -1313,8 +1320,15 @@ export class SceneViewer extends Component {
 				stretch = null;
 				el.removeClass("is-stretching");
 				// Called off, or the editor redraws it as it was.
-				if (event.type === "pointerup") this.options.overlayStretched?.(index, width);
-				else this.drawOverlays(true);
+				if (event.type === "pointerup") {
+					if (!this.options.editing) {
+						// Left at its new size while the note is written.
+						const overlay = this.options.scene.overlays[index];
+						if (overlay) overlay.width = width;
+						this.drawOverlays(true);
+					}
+					this.options.overlayStretched?.(index, width);
+				} else this.drawOverlays(true);
 				return;
 			}
 			if (!drag || event.pointerId !== drag.pointer) return;
@@ -1324,13 +1338,23 @@ export class SceneViewer extends Component {
 			el.setCssProps({ "--lm-overlay-drag-x": "0px", "--lm-overlay-drag-y": "0px" });
 			if (event.type !== "pointerup") return;
 			if (!moved) {
-				this.options.overlayMoved?.(index, null);
+				if (this.options.editing) this.options.overlayMoved?.(index, null);
 				return;
 			}
 			const area = this.overlaysEl.getBoundingClientRect();
 			const x = box.left - area.left + (event.clientX - from.x);
 			const y = box.top - area.top + (event.clientY - from.y);
-			this.options.overlayMoved?.(index, placeFromBox({ x, y, width: box.width, height: box.height }, { width: area.width, height: area.height }));
+			const place = placeFromBox({ x, y, width: box.width, height: box.height }, { width: area.width, height: area.height });
+			if (!this.options.editing) {
+				// Left where it was dropped while the note is written; the editor redraws its own.
+				const overlay = this.options.scene.overlays[index];
+				if (overlay) {
+					overlay.corner = place.corner;
+					overlay.offset = place.offset;
+				}
+				this.drawOverlays(true);
+			}
+			this.options.overlayMoved?.(index, place);
 		};
 		this.registerDomEvent(this.overlaysEl, "pointerup", release);
 		this.registerDomEvent(this.overlaysEl, "pointercancel", release);

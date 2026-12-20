@@ -152,7 +152,8 @@ editor and drawing are desktop only.
   vignette. Views choose it like any other layer. Overlays
   stay put over the view as you zoom and pan: pictures of your own (a compass rose,
   a legend) and a scale bar that picks a round length for the zoom. Drag them into
-  place in the editor; each keeps its place from a corner. Drag a picture's handle to
+  place in the editor, or on the map itself in a note or the scene's tab, unless
+  they're locked; each keeps its place from a corner. Drag a picture's handle to
   resize it, or the scale bar's to stretch how long it can grow.
 - **Views**: named sets of layers to show (`Player: [Roads]`), switched from the
   scene sidebar. A view can choose its overlays too, written the long way:

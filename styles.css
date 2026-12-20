@@ -2358,6 +2358,13 @@ button.lm-recent-color:focus-visible {
 	outline-offset: 2px;
 }
 
+/* On a live map, an unlocked overlay can be dragged; a locked one lets the drag pan. */
+.anvil-landmarks .lm-overlays .lm-overlay.is-movable {
+	pointer-events: auto;
+	cursor: grab;
+	touch-action: none;
+}
+
 /* A locked overlay can be selected, not dragged. */
 .anvil-landmarks .lm-overlays.is-editing .lm-overlay.is-locked {
 	cursor: default;

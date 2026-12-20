@@ -474,7 +474,7 @@ All through the registry and published contracts, as SUITE.md requires.
   - **Ideas for Layouts to borrow**: blocks that show only at some sizes, as
     landmarks show only at some zooms; frames on picture blocks; choosing a picture's
     crop by panning and zooming it; lengths in a layout's fields shown in the vault's
-    units, through `units()` below.
+    units, through `units()` below (built: Anvil-Layouts' "Show lengths in").
 - **The palette.** Colors in the look, on landmarks and on grids come from the
   suite's palette, shared with Anvil-Layouts and kept by anvil-kit (SUITE.md, Data),
   picked with the kit's color picker. A block writes a palette color as
@@ -504,8 +504,11 @@ All through the registry and published contracts, as SUITE.md requires.
   - `landmarksOn(note)`
   - `reveal(landmark)`, which opens the scene zoomed to a landmark
   - `onLandmarksChanged(callback, owner)`
-  - Later, adding without a version change: `units()`, to read and convert lengths
-    as the vault defines them
+  - `units()`, to read and convert lengths as the vault defines them, and
+    `onUnitsChanged`. *Built (1.3.0, kit 1.10.0): optional members, so the version
+    stays 2. `src/units-api.ts` reads "12 mi" (a length and nothing else), converts
+    within a family, and writes lengths with the Decimals setting. Anvil-Layouts'
+    "Show lengths in" uses it.*
 - **Names**: plugin id `anvil-landmarks`, root class `.anvil-landmarks`, class prefix
   `lm-` (to be claimed in SUITE.md), private variables `--lm-*`, code block
   `anvil-landmarks`.

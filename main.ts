@@ -38,7 +38,8 @@ import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
 import { whenShown } from "./src/view/when-shown";
 import { SceneViewer, clearFogIn, setLook, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
-import { setMeasuring } from "./src/measure/current";
+import { measuring, onMeasuringChange, setMeasuring } from "./src/measure/current";
+import { unitsApi } from "./src/units-api";
 import { GridPreset } from "./src/grid-presets";
 import { OldSceneSidebarView, SCENE_SECTION_ID, SIDEBAR_VIEW_TYPE, ScenePanel, sceneSection } from "./src/sidebar/sidebar-view";
 import { addSidebarSection } from "./src/kit/sidebar";
@@ -51,7 +52,8 @@ import { drawProblems } from "./src/problems-view";
 import { GlyphPickerHost, GlyphPickerModal } from "./src/kit/ui/glyph-picker";
 import { iconOfPick, pickOf } from "./src/icon-pick";
 import { lucideId } from "./src/view/marks";
-import { BlockLandmark, LandmarkIcon, ReviewStatus } from "./src/scene/types";
+import { BlockLandmark, Corner, LandmarkIcon, Point, ReviewStatus } from "./src/scene/types";
+import { processNote } from "./src/kit/notes";
 import { NOTE_PROPERTIES, NoteLandmark } from "./src/scene/note-landmark";
 import { changeScene } from "./src/sidebar/changes";
 import { LandmarkRef } from "./src/view/landmarks";
@@ -112,7 +114,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					(target, ref, landmark, status) => void this.setLandmarkStatus(target, ref, landmark, status),
 					(file, index) => new CanvasExportModal(this.exchangeHost(), file, index).open(),
 					(file, index) => fogHost(this.app, { file, index }, () => this.drawingsFolder()),
-					(target, ref, landmark) => void this.copyLandmarkLink(target, ref, landmark)
+					(target, ref, landmark) => void this.copyLandmarkLink(target, ref, landmark),
+					(target, name, change) => void this.changeOverlay(target, name, change)
 				)
 		);
 		this.registerObsidianProtocolHandler(LINK_ACTION, (params) => void this.openLandmarkLink(params));
@@ -170,6 +173,14 @@ export default class AnvilLandmarksPlugin extends Plugin {
 						sidebar: () => void this.blockTarget(source, el, ctx).then((t) => t && this.showSidebar(t)),
 						setStatus: (ref, landmark, status) => void this.blockTarget(source, el, ctx).then((t) => t && this.setLandmarkStatus(t, ref, landmark, status)),
 						copyLink: (ref, landmark) => void this.blockTarget(source, el, ctx).then((t) => t && this.copyLandmarkLink(t, ref, landmark)),
+						overlayMoved: (index, place) => {
+							const name = block.overlays[index]?.name;
+							if (place && name) void this.blockTarget(source, el, ctx).then((t) => t && this.changeOverlay(t, name, place));
+						},
+						overlayStretched: (index, width) => {
+							const name = block.overlays[index]?.name;
+							if (name) void this.blockTarget(source, el, ctx).then((t) => t && this.changeOverlay(t, name, { width }));
+						},
 						clearFogInTab: () =>
 							void this.blockTarget(source, el, ctx).then((t) => {
 								if (!t) return;
@@ -659,6 +670,30 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		new Notice(`Link to ${landmarkName(landmark)} copied.`);
 	}
 
+	/**
+	 * An overlay moved or resized on a live map, written into its scene block: found by
+	 * name, and left alone if it's locked or gone.
+	 */
+	async changeOverlay(target: SceneTarget, name: string, change: { corner?: Corner; offset?: Point; width?: number }): Promise<void> {
+		let problem = "";
+		await processNote(this.app, target.file, (text) => {
+			const result = changeScene(text, target.index, (scene) => {
+				const overlay = scene.overlays.find((o) => o.name === name);
+				if (!overlay || overlay.locked) {
+					problem = overlay ? `${name} is locked, so it stays where it is.` : `The scene has no overlay called ${name} anymore.`;
+					return;
+				}
+				Object.assign(overlay, change);
+			});
+			if ("problem" in result) {
+				problem = result.problem;
+				return text;
+			}
+			return problem ? text : result.text;
+		});
+		if (problem) new Notice(problem);
+	}
+
 	/** Opens what a landmark link asks for: its scene in the scene's tab, on the landmark. */
 	async openLandmarkLink(params: Record<string, string | undefined>): Promise<void> {
 		const link = readLandmarkLink(params);
@@ -708,13 +743,15 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		if (problem) new Notice(problem);
 	}
 
-	/** What Anvil-Landmarks offers the suite: windows onto scenes, drawn anywhere. */
+	/** What Anvil-Landmarks offers the suite: windows onto scenes, drawn anywhere, and the vault's units. */
 	private publishApi(): void {
 		const api: AnvilLandmarksApi = {
 			plugin: LANDMARKS_PLUGIN_ID,
 			pluginVersion: this.manifest.version,
 			apiVersion: LANDMARKS_API_VERSION,
 			render: (el, spec, sourcePath, owner) => drawWindow(this.windowHost(), el, spec, sourcePath, owner),
+			units: () => unitsApi(measuring),
+			onUnitsChanged: (callback, owner) => owner.register(onMeasuringChange(callback)),
 		};
 		publishApi(this, api);
 	}

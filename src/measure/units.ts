@@ -265,6 +265,11 @@ export class Units {
 		return this.byText.get(trimmed) ?? this.byLower.get(trimmed.toLowerCase()) ?? null;
 	}
 
+	/** The units menus offer: all but the built-in ones hidden in settings. */
+	listed(): Unit[] {
+		return this.all.filter((u) => !(u.builtIn && this.hidden.has(u.def.name)));
+	}
+
 	/** The units a measurement in this one can be shown in: its family. */
 	family(unit: Unit): Unit[] {
 		return this.all.filter((u) => u.root === unit.root && (u === unit || !(u.builtIn && this.hidden.has(u.def.name))));
