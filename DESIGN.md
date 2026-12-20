@@ -360,7 +360,7 @@ straight into study mode (`study: where`), so a lesson note can end with a self-
 
 Built in from the start: the landmark model carries labels and aliases, and areas can
 act as covers, from the first version. Sessions are session-only. Spaced repetition
-(remembering when each item is due) is left for later, as an open question.
+(remembering when each item is due) is not planned for now (see Open questions).
 
 ## Layers
 
@@ -996,19 +996,29 @@ Steps 1–5 make a useful plugin. Steps 6–12 are what make it Landmarks.
 
 ## Open questions
 
-- **A note in several scenes** (a person in many photos): a list in `landmark-on`
-  with matching positions, or one property per scene?
-- **Several scenes in one note**: give blocks an `id` so `[[Note#id]]` can name one?
-- **Stable ids for block landmarks**, so a link can point to one?
+- *Answered (1.2.0):* a note in several scenes takes lists in `landmark-on` and
+  `landmark-at` (or `landmark-area`, `landmark-path`) matched by order; a single
+  value works as before. Its other landmark- properties are shared by all its scenes.
+  Taking it off one scene removes that scene's entries, and back to one scene the
+  lists become single values again.
+- *Answered (1.2.0):* a scene block can have an `id`, named after a # in links:
+  `show: "[[Saltmarsh#harbor]]"`, `landmark-on: "[[Saltmarsh#harbor]]"`. A link
+  without a # means the note's first scene. The id is set in the scene editor's "Name
+  for links".
+- *Answered (1.2.0):* a link to a landmark is `obsidian://anvil-landmarks?…`, copied
+  from its popup or the scene editor. It opens the scene in its own tab, zoomed in on
+  the landmark and ringed, from any note or outside Obsidian. Block landmarks are named
+  by their `id`, written from their label the first time a link is copied; note
+  landmarks by their note's path; a scene past its note's first by its id, likewise
+  written (`scene-2`) when it has none.
 - *Answered:* changes from the scene sidebar are written to the note, each read fresh
   and written back as a small edit, with a default view to go back to and undo for
   the last few. A block with parts that can't be read is left alone. Grids: flat or
   pointy hexes are a choice; lining up with a printed grid by dragging two handles;
   snapping is a toggle in the editor.
 - *Answered:* the default grid rule is straight; a preset carries its own rule.
-- **Spaced repetition for study mode**: record results on note landmarks (last right,
-  next due) so Bases can list what's due, or work with existing spaced repetition
-  plugins? Either way, later.
+- *Answered:* no spaced repetition for study mode for now. If it comes, results would
+  be recorded on note landmarks (last right, next due) so Bases can list what's due.
 
 ## Prior art
 

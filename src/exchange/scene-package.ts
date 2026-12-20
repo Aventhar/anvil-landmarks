@@ -44,6 +44,8 @@ export interface PackedNote {
 	/** Its file name, "Tomatoes.md". */
 	name: string;
 	text: string;
+	/** For a note on several scenes, which of them (from 0) the exported scene is. */
+	place?: number;
 }
 
 export interface PackedDefinitions {

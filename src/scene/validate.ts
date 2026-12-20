@@ -50,6 +50,7 @@ export const SCENE_FORMAT = 1;
 
 const SCENE_KEYS = new Set([
 	"format",
+	"id",
 	"picture",
 	"size",
 	"scale",
@@ -252,6 +253,24 @@ function readViewSizeOf(record: Record_, check: Checker): ViewSize | null {
 	return check.optional(record, "view-size", readViewSize);
 }
 
+/**
+ * A scene's name for links, `[[Note#id]]`: its id, with the characters a link can't
+ * hold made dashes. "" for none.
+ */
+export function cleanSceneId(value: string): string {
+	return value
+		.trim()
+		.replace(/[#|^[\]\\/:]+/g, "-")
+		.replace(/\s+/g, " ");
+}
+
+function sceneIdOf(record: Record_, check: Checker): string {
+	const written = text(record.id);
+	const id = cleanSceneId(written);
+	if (id !== written) check.warn("id", `can't hold # | ^ [ ] \\ / or :, so it's read as "${id}".`);
+	return id;
+}
+
 function readScene(record: Record_, format: number, check: Checker): Scene | null {
 	check.unknownKeys(record, SCENE_KEYS, "");
 	const picture = text(record.picture);
@@ -263,6 +282,7 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 	const scene: Scene = {
 		kind: "scene",
 		format,
+		id: sceneIdOf(record, check),
 		picture,
 		size: check.optional(record, "size", readSize),
 		scale: check.optional(record, "scale", readScale),

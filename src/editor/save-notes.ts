@@ -6,7 +6,7 @@
 
 import { App, TFile, normalizePath } from "obsidian";
 import { freePath } from "../anvil-folder";
-import { ALL_NOTE_PROPERTIES, NOTE_PROPERTIES, noteNameFor, noteProperties } from "../scene/note-landmark";
+import { NOTE_PROPERTIES, noteNameFor, noteProperties, removePlace, writePlace } from "../scene/note-landmark";
 import { NoteDraft } from "./draft";
 
 export interface NotesSaved {
@@ -23,8 +23,8 @@ export function plannedNotePath(app: App, sceneFile: TFile, label: string, taken
 }
 
 /** The link a note's landmark-on holds to the scene's note, as Obsidian would write it from there. */
-function sceneLink(app: App, sceneFile: TFile, from: string): string {
-	return `[[${app.metadataCache.fileToLinktext(sceneFile, from, true)}]]`;
+function sceneLink(app: App, sceneFile: TFile, from: string, sceneId: string): string {
+	return `[[${app.metadataCache.fileToLinktext(sceneFile, from, true)}${sceneId ? `#${sceneId}` : ""}]]`;
 }
 
 /** Sets or removes each property: undefined removes it. */
@@ -35,7 +35,8 @@ function apply(frontmatter: Record<string, unknown>, properties: Record<string, 
 	}
 }
 
-export async function writeNotes(app: App, sceneFile: TFile, drafts: NoteDraft[], saved: NoteDraft[]): Promise<NotesSaved> {
+/** sceneId names the scene in the links of notes it creates: "" for a note's first scene. */
+export async function writeNotes(app: App, sceneFile: TFile, drafts: NoteDraft[], saved: NoteDraft[], sceneId = ""): Promise<NotesSaved> {
 	const paths = drafts.map((d) => d.landmark.note);
 	const failed: string[] = [];
 	const created = new Set<string>();
@@ -51,7 +52,7 @@ export async function writeNotes(app: App, sceneFile: TFile, drafts: NoteDraft[]
 				const file = await app.vault.create(path, draft.body);
 				const basename = file.basename;
 				await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-					apply(fm, noteProperties(landmark, sceneLink(app, sceneFile, file.path), basename));
+					apply(fm, noteProperties(landmark, sceneLink(app, sceneFile, file.path, sceneId), basename));
 					if (landmark.aliases.length) fm.aliases = [...landmark.aliases];
 				});
 				paths[index] = file.path;
@@ -62,15 +63,20 @@ export async function writeNotes(app: App, sceneFile: TFile, drafts: NoteDraft[]
 				failed.push(`${landmark.note} isn't in the vault anymore.`);
 				continue;
 			}
+			const place = landmark.place ?? -1;
 			await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+				// On one of several scenes, it's taken off only this one.
 				if (draft.removed) {
-					for (const key of ALL_NOTE_PROPERTIES) delete fm[key];
+					removePlace(fm, place);
 					return;
 				}
 				const properties = noteProperties(landmark, "", file.basename);
 				// The note already names its scene, its own way: that's left as written.
 				delete properties[NOTE_PROPERTIES.on];
+				// Its place is written for this scene alone; the rest is the same on every scene.
+				for (const key of [NOTE_PROPERTIES.at, NOTE_PROPERTIES.area, NOTE_PROPERTIES.path]) delete properties[key];
 				apply(fm, properties);
+				writePlace(fm, landmark.shape, place);
 				if (JSON.stringify(before?.landmark.aliases ?? []) !== JSON.stringify(landmark.aliases)) {
 					if (landmark.aliases.length) fm.aliases = [...landmark.aliases];
 					else delete fm.aliases;

@@ -24,7 +24,8 @@ import { setColorPalette } from "./src/color-field";
 import { bakeColorIn, setPaletteColors } from "./src/palette-colors";
 import { onApi, publishApi } from "./src/kit/registry";
 import { AnvilLandmarksApi, LANDMARKS_API_VERSION, LANDMARKS_PLUGIN_ID } from "./src/kit/contracts/landmarks";
-import { WindowHost, drawWindow } from "./src/window";
+import { WindowHost, drawWindow, sceneIn } from "./src/window";
+import { LINK_ACTION, LandmarkLink, freeLandmarkId, landmarkLinkUrl, readLandmarkLink, sceneIdFor } from "./src/landmark-link";
 import { ExportSceneModal, ImportSceneModal, SceneExchangeHost, SceneFileModal } from "./src/exchange/scene-exchange";
 import { CanvasExportModal, CanvasFileModal, importCanvasAndOpen } from "./src/exchange/canvas-export";
 import { fogHost } from "./src/fog/fog-files";
@@ -44,7 +45,7 @@ import { addSidebarSection } from "./src/kit/sidebar";
 import { setUpAnvilSidebar, showAnvilSidebar } from "./src/kit/ui/sidebar-view";
 import { NoteLandmarkIndex } from "./src/view/note-index";
 import { writeNotes } from "./src/editor/save-notes";
-import { sameNotes, sameScene } from "./src/editor/draft";
+import { landmarkName, sameNotes, sameScene } from "./src/editor/draft";
 import { LandmarksSettingTab } from "./src/settings-tab";
 import { drawProblems } from "./src/problems-view";
 import { GlyphPickerHost, GlyphPickerModal } from "./src/kit/ui/glyph-picker";
@@ -110,9 +111,11 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					(file, index) => new ExportSceneModal(this.exchangeHost(), file, index).open(),
 					(target, ref, landmark, status) => void this.setLandmarkStatus(target, ref, landmark, status),
 					(file, index) => new CanvasExportModal(this.exchangeHost(), file, index).open(),
-					(file, index) => fogHost(this.app, { file, index }, () => this.drawingsFolder())
+					(file, index) => fogHost(this.app, { file, index }, () => this.drawingsFolder()),
+					(target, ref, landmark) => void this.copyLandmarkLink(target, ref, landmark)
 				)
 		);
+		this.registerObsidianProtocolHandler(LINK_ACTION, (params) => void this.openLandmarkLink(params));
 		this.registerView(EDITOR_VIEW_TYPE, (leaf) => new SceneEditorView(leaf, this));
 		const presets = (): GridPreset[] => this.data.gridPresets;
 		// The scene sidebar is the Scene section of the Anvil sidebar, shared with the
@@ -166,6 +169,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 						edit: canEdit ? () => void this.blockTarget(source, el, ctx).then((t) => t && this.editScene(t)) : undefined,
 						sidebar: () => void this.blockTarget(source, el, ctx).then((t) => t && this.showSidebar(t)),
 						setStatus: (ref, landmark, status) => void this.blockTarget(source, el, ctx).then((t) => t && this.setLandmarkStatus(t, ref, landmark, status)),
+						copyLink: (ref, landmark) => void this.blockTarget(source, el, ctx).then((t) => t && this.copyLandmarkLink(t, ref, landmark)),
 						clearFogInTab: () =>
 							void this.blockTarget(source, el, ctx).then((t) => {
 								if (!t) return;
@@ -180,12 +184,12 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					// Problems under the scene, as they were before it waited.
 					if (problems.length) drawProblems(el, problems, true);
 				});
-				// Notes name the note a scene is in, so they're on its first scene. Which
-				// block this is is known once it's found in the note.
+				// Notes name the note a scene is in, so they're on its first scene, or on the
+				// one whose id they name. Which block this is is known once it's found in the note.
 				void this.blockTarget(source, el, ctx).then((target) => {
 					viewer.sceneIndex = target?.index ?? null;
-					if (target?.index !== 0) return;
-					const showNotes = (): void => viewer.showLandmarks(block, null, this.noteIndex.on(target.file.path).landmarks);
+					if (!target || (target.index !== 0 && !block.id)) return;
+					const showNotes = (): void => viewer.showLandmarks(block, null, this.noteIndex.forScene(target.file.path, target.index, block.id).landmarks);
 					showNotes();
 					this.noteIndex.onChange((scenes) => {
 						if (scenes.has(target.file.path)) showNotes();
@@ -613,7 +617,64 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			editScene: Platform.isMobile ? null : (target) => void this.editScene(target),
 			showSidebar: (target) => void this.showSidebar(target),
 			setStatus: (target, ref, landmark, status) => void this.setLandmarkStatus(target, ref, landmark, status),
+			copyLink: (target, ref, landmark) => void this.copyLandmarkLink(target, ref, landmark),
 		};
+	}
+
+	/**
+	 * Copies a link that opens the scene's tab on a landmark. A block landmark without an
+	 * id is given one from its label, and a scene past its note's first one too, written
+	 * into the block, so the link keeps finding them.
+	 */
+	async copyLandmarkLink(target: SceneTarget, ref: LandmarkRef, landmark: BlockLandmark): Promise<void> {
+		const link: LandmarkLink = { sceneNote: target.file.path, scene: "", landmark: "", landmarkNote: "" };
+		if (ref.kind === "note") link.landmarkNote = (landmark as NoteLandmark).note ?? landmark.link;
+		let problem = "";
+		await this.app.vault.process(target.file, (text) => {
+			const taken = findSceneFences(text).map((f) => {
+				const { block } = readSceneBlock(f.source);
+				return block?.kind === "scene" ? block.id : "";
+			});
+			const result = changeScene(text, target.index, (scene) => {
+				if (target.index > 0 && !scene.id) scene.id = sceneIdFor(target.index, taken);
+				link.scene = scene.id;
+				if (ref.kind === "note") return;
+				const same = (l: BlockLandmark): boolean => JSON.stringify(l.shape) === JSON.stringify(landmark.shape) && l.label === landmark.label;
+				const found = scene.landmarks[ref.index] && same(scene.landmarks[ref.index]) ? scene.landmarks[ref.index] : scene.landmarks.find(same);
+				if (!found) {
+					problem = "The landmark has changed since the popup opened. Try again.";
+					return;
+				}
+				if (!found.id) found.id = freeLandmarkId(scene, found.label || landmarkName(found));
+				link.landmark = found.id;
+			});
+			if ("problem" in result) {
+				problem = result.problem;
+				return text;
+			}
+			return problem ? text : result.text;
+		});
+		if (problem) return void new Notice(problem);
+		await navigator.clipboard.writeText(landmarkLinkUrl(this.app.vault.getName(), link));
+		new Notice(`Link to ${landmarkName(landmark)} copied.`);
+	}
+
+	/** Opens what a landmark link asks for: its scene in the scene's tab, on the landmark. */
+	async openLandmarkLink(params: Record<string, string | undefined>): Promise<void> {
+		const link = readLandmarkLink(params);
+		if (!link) return void new Notice("This landmark link is missing its scene or its landmark.");
+		const file = this.app.vault.getFileByPath(link.sceneNote);
+		if (!file) return void new Notice(`The landmark link's scene is in "${link.sceneNote}", which isn't in the vault.`);
+		const found = await sceneIn(this.app, file, link.scene);
+		if (!found) {
+			return void new Notice(link.scene ? `${file.basename} has no scene with the id "${link.scene}".` : `${file.basename} has no scene.`);
+		}
+		await this.openInTab(file, found.index);
+		const leaf = this.app.workspace.getLeavesOfType(SCENE_VIEW_TYPE).find((l) => {
+			const state = l.getViewState().state;
+			return state?.note === file.path && state.index === found.index;
+		});
+		if (leaf?.view instanceof SceneView) await leaf.view.showLandmark(link.landmark, link.landmarkNote);
 	}
 
 	/**

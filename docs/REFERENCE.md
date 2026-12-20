@@ -179,7 +179,18 @@ editor and drawing are desktop only.
   `landmark-label-color`, `landmark-label-background`, `landmark-label-font`,
   `landmark-label-size`, `landmark-status`, `landmark-number`). It shows like any landmark,
   and its popup shows the note. Bases, search and the graph see them as ordinary
-  properties.
+  properties. On a note's other scenes, add a # and the scene's id:
+  `"[[My map#harbor]]"`. On several scenes, `landmark-on` and `landmark-at` (or
+  `landmark-area`, `landmark-path`) are lists matched by order, one entry per scene;
+  the other properties are shared by all of them.
+- **Several scenes in one note**: a scene block can have an `id` (**Name for links**
+  in the editor), named after a # in links: `show: "[[Saltmarsh#harbor]]"`. A link
+  without a # means the note's first scene.
+- **Links to a landmark**: **Copy link** in a landmark's popup (the chain button) or
+  in the editor copies an `obsidian://anvil-landmarks?…` link. It opens the scene in
+  its own tab, zoomed in on the landmark and ringed, from any note or outside
+  Obsidian. A block landmark without an `id` gets one from its label the first time;
+  a scene past the note's first without one gets `scene-2` and so on.
 - **Windows onto another scene**: a block that shows a scene from another note,
   without copying it, live as that scene changes. A location's note shows "you are
   here" on the main map; a recipe shows where the jar is in the pantry:
@@ -200,7 +211,7 @@ editor and drawing are desktop only.
   divider between two views or layers;
   `view-size` and `align` size and place it,
   as for any scene. A window shows the
-  first scene in its note.
+  first scene in its note, or the one whose id follows the #.
 - **A Bases view**: in a base, add a **Landmarks scene** view to see its results as
   landmarks on a scene. The base's filters decide what shows (unwatered plants, open
   comments, places not yet visited). Its options pick the scene (left empty, the one

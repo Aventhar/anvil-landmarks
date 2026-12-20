@@ -34,6 +34,7 @@ route's length, the ground it crosses, and how long each way of traveling takes.
   - [Change how a scene's landmarks look](#change-how-a-scenes-landmarks-look)
   - [Frame a scene in a box](#frame-a-scene-in-a-box)
   - [Set a scene's size in a note](#set-a-scenes-size-in-a-note)
+  - [Put more than one scene in a note](#put-more-than-one-scene-in-a-note)
   - [Save, undo and revert](#save-undo-and-revert)
 - [Layers, grids and overlays](#layers-grids-and-overlays)
   - [Add a picture layer](#add-a-picture-layer)
@@ -244,11 +245,28 @@ Each landmark has a popup with its details.
    web page. An area or a path also shows its measurements, when the scene has a
    scale.
 3. If the landmark is a note, the popup shows that note.
+4. To link to the landmark from anywhere, select the link button at the top of the
+   popup. See [Link to a landmark](#link-to-a-landmark).
 
 Pointing at an area or a path lights it up. Its label sits in its middle, or halfway
 along a path.
 
 ![A garden plan with the Rhubarb bed's popup open, showing the bed's area and its note](docs/note-popup.jpg)
+
+### Link to a landmark
+
+A landmark link opens the scene in its own tab, zoomed in on the landmark and ringed.
+It works in any note, and outside Obsidian too, such as in a chat or a to-do app.
+
+1. Open the landmark's popup, then select the link button (the chain) at its top. In
+   the editor, select the landmark and use **Copy link** under **Link to it**.
+2. Paste the link where you want it. In a note, you can give it your own words:
+   `[The old mill](obsidian://anvil-landmarks?…)`.
+
+The first time you copy a link to a landmark, Anvil-Landmarks gives it an `id` made
+from its label, such as `old-mill`, and writes it in the scene block. That way the link
+keeps working if you rename the landmark. Don't change that id, or links to it stop
+finding it. A note landmark needs no id: its link names its note.
 
 ### Use the scene sidebar
 
@@ -453,6 +471,23 @@ a fixed size:
 
 In a block, these are `view-size:` and `align:`.
 
+### Put more than one scene in a note
+
+A note can hold several scene blocks, such as a region map and a close-up of its
+harbor. Links mean the note's first scene. To link to another one, give it a name:
+
+1. In the editor, select **Picture**.
+2. In **Name for links**, type a short name, such as `harbor`.
+3. Select **Save**.
+
+Then add a # and that name to the note's link: windows use
+`show: "[[Saltmarsh#harbor]]"`, and notes placed on that scene use
+`landmark-on: "[[Saltmarsh#harbor]]"`. In a block, the name is `id: harbor`.
+
+If you rename it later, links that use the old name stop finding the scene.
+Anvil-Landmarks names a scene itself (`scene-2`, `scene-3`) when it needs to, such as
+when you copy a link to one of its landmarks.
+
 ### Save, undo and revert
 
 Changes in the editor wait until you save them.
@@ -626,6 +661,27 @@ Tips:
 - To take a note off a scene, select it in the editor and use **Take it off the
   scene**. The note stays; only its `landmark-` properties are removed.
 
+**On a scene that isn't the note's first.** Add a # and the scene's name for links:
+`landmark-on: "[[My map#harbor]]"`. See
+[Put more than one scene in a note](#put-more-than-one-scene-in-a-note).
+
+**On several scenes.** A person in many photos, or a town on a world map and a region
+map: give `landmark-on` and `landmark-at` one entry each per scene, in the same order.
+
+```yaml
+landmark-on:
+  - "[[World map]]"
+  - "[[Saltmarsh#harbor]]"
+landmark-at:
+  - 1240, 860
+  - 310, 95
+```
+
+The first place goes with the first scene, the second with the second, and so on. Its
+other properties, such as its icon and color, are the same on every scene. Dragging it
+in the editor changes its place on that scene only, and **Take it off the scene** takes
+it off that scene only.
+
 ### Turn a landmark into a note
 
 Give a landmark a note of its own, to write about it.
@@ -655,7 +711,7 @@ show where the jar sits in the pantry.
    ````
 
    - `show:` the note that holds the scene, in quotes. A window shows the first scene
-     in that note.
+     in that note, or the one named after a #, such as `"[[Saltmarsh#harbor]]"`.
    - `focus:` a landmark to center on and ring, by its label or another of its names.
    - `zoom:` how close to start; `1` is 100%. Leave it out to fit the whole picture.
    - `view:` one of the scene's views.

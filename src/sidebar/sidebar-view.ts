@@ -215,7 +215,7 @@ export class ScenePanel extends Component {
 			file,
 			index: this.index,
 			scene,
-			notes: this.index === 0 ? this.plugin.noteIndex.on(file.path).landmarks : [],
+			notes: this.plugin.noteIndex.forScene(file.path, this.index, scene.id).landmarks,
 			change: (label, edit) => this.change(label, edit),
 			undoable: this.undoable.filter((c) => c.path === file.path && c.index === this.index),
 			undo: () => this.undo(),

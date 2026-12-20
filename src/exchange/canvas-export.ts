@@ -80,7 +80,7 @@ export async function exportCanvas(host: SceneExchangeHost, file: TFile, index: 
 		}
 	}
 
-	const notes = index === 0 ? host.noteIndex.on(file.path).landmarks : [];
+	const notes = host.noteIndex.forScene(file.path, index, scene.id).landmarks;
 	const areaColor = currentColor(scene.look?.color || currentVaultLook().color);
 	const terrainColor = (name: string): string => currentColor(findTerrain(measuring().terrains, name)?.color ?? "");
 	const data = sceneCanvas({ name: file.basename, scene, notes, picture: { path: pictureFile.path, size: pictureSize }, layers, areaColor, terrainColor }, choices);

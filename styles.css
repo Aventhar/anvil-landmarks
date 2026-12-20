@@ -1365,6 +1365,7 @@ button.anvil-color-swatch:focus-visible {
 	font-weight: var(--font-semibold);
 }
 
+.anvil-landmarks .lm-popup-copy,
 .anvil-landmarks .lm-popup-close {
 	margin: calc(var(--anvil-space-1) * -1);
 }

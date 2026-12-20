@@ -12,6 +12,7 @@ import { App, Component, TAbstractFile, TFile, debounce } from "obsidian";
 import { SceneWindowSpec } from "./kit/contracts/landmarks";
 import { SceneTarget } from "./editor/save";
 import { drawProblems } from "./problems-view";
+import { sceneIndexFor, sceneLinkParts } from "./scene/scene-link";
 import { findSceneFences } from "./scene/fences";
 import { readSceneBlock } from "./scene/read";
 import { BlockLandmark, Problem, ReviewStatus, Scene, ViewerAlign, ViewSize } from "./scene/types";
@@ -31,16 +32,26 @@ export interface WindowHost {
 	showSidebar(target: SceneTarget): void;
 	/** Resolves and reopens landmarks from their popup. */
 	setStatus?: (target: SceneTarget, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus) => void;
+	/** Copies a link to a landmark, from its popup. */
+	copyLink?: (target: SceneTarget, ref: LandmarkRef, landmark: BlockLandmark) => void;
 }
 
-/** The first scene in a note, and which scene block it is. */
-export async function firstScene(app: App, file: TFile): Promise<{ scene: Scene; index: number } | null> {
+/**
+ * A scene in a note, and which scene block it is: the one with the id given, or the
+ * first for none. Null when there's no such scene.
+ */
+export async function sceneIn(app: App, file: TFile, id = ""): Promise<{ scene: Scene; index: number } | null> {
 	const text = await app.vault.cachedRead(file);
+	const scenes: Array<{ scene: Scene; index: number }> = [];
 	for (const fence of findSceneFences(text)) {
 		const { block } = readSceneBlock(fence.source);
-		if (block?.kind === "scene") return { scene: block, index: fence.index };
+		if (block?.kind === "scene") scenes.push({ scene: block, index: fence.index });
 	}
-	return null;
+	const at = sceneIndexFor(
+		scenes.map((s) => s.scene.id),
+		id
+	);
+	return scenes[at] ?? null;
 }
 
 /** A window block's size and place, which the suite's contract doesn't carry (yet). */
@@ -80,8 +91,9 @@ export function drawWindow(
 	const draw = async (): Promise<void> => {
 		const turn = ++drawing;
 		const path = linkPath(spec.show);
+		const sceneId = sceneLinkParts(spec.show).scene;
 		const file = path ? app.metadataCache.getFirstLinkpathDest(path, sourcePath) : null;
-		const found = file && file.extension === "md" ? await firstScene(app, file) : null;
+		const found = file && file.extension === "md" ? await sceneIn(app, file, sceneId) : null;
 		if (turn !== drawing) return;
 		const camera = viewer?.currentCamera() ?? null;
 		if (viewer) life.removeChild(viewer);
@@ -93,11 +105,14 @@ export function drawWindow(
 			return;
 		}
 		if (!found) {
-			notice(`This window shows "${file.basename}", but it has no scene. A window shows the first scene in a note.`);
+			notice(
+				sceneId
+					? `This window shows the scene "${sceneId}" in "${file.basename}", but no scene there has that id. Check the name after the #.`
+					: `This window shows "${file.basename}", but it has no scene. A window shows the first scene in a note, or the one named after a #.`
+			);
 			return;
 		}
-		// Note landmarks are on the first scene block in their note.
-		const notes = found.index === 0 ? host.noteIndex.on(file.path).landmarks : [];
+		const notes = host.noteIndex.forScene(file.path, found.index, found.scene.id).landmarks;
 		const { scene, problems } = windowScene(found.scene, { view: spec.view ?? "", viewSize, align });
 		problems.unshift(...asked.problems);
 		const focus = spec.focus ? findFocus(scene, notes, spec.focus) : null;
@@ -120,6 +135,7 @@ export function drawWindow(
 				edit: host.editScene ? () => host.editScene?.(target) : undefined,
 				sidebar: () => host.showSidebar(target),
 				setStatus: host.setStatus ? (ref, landmark, status) => host.setStatus?.(target, ref, landmark, status) : undefined,
+				copyLink: host.copyLink ? (ref, landmark) => host.copyLink?.(target, ref, landmark) : undefined,
 			})
 		);
 		if (problems.length) {

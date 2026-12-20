@@ -13,6 +13,8 @@
 import { App, ButtonComponent, Component, Menu, Notice, Platform, Setting, TFile, TextComponent, setIcon } from "obsidian";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
+import { cleanSceneId } from "../scene/validate";
+import { freeLandmarkId, landmarkLinkUrl, sceneIdFor } from "../landmark-link";
 import { BlockLandmark, Corner, Layer, LandmarkIcon, LandmarkShape, Overlay, Point, Problem, Scene, VIEWER_ALIGNS, ViewerAlign } from "../scene/types";
 import { measuring } from "../measure/current";
 import { figures, figuresText, lengthText, sceneRuler } from "../measure/measure";
@@ -323,7 +325,7 @@ export class SceneEditor extends Component {
 			);
 			return;
 		}
-		const notes = this.indexedNotes(target);
+		const notes = this.indexedNotes(target, block.id);
 		const drawings = await readDrawings(this.app, block, target.file.path, this.drawingFallback());
 		this.restore({
 			target,
@@ -341,17 +343,16 @@ export class SceneEditor extends Component {
 
 	/**
 	 * The note landmarks on a scene, as the index has them. A note names the note its
-	 * scene is in, so they're on the first scene there.
+	 * scene is in, so they're on the first scene there, or on the one whose id it names.
 	 */
-	private indexedNotes(target: SceneTarget): NoteDraft[] {
-		if (target.index !== 0) return [];
-		return this.host.noteIndex.on(target.file.path).landmarks.map(noteDraft);
+	private indexedNotes(target: SceneTarget, id: string): NoteDraft[] {
+		return this.host.noteIndex.forScene(target.file.path, target.index, id).landmarks.map(noteDraft);
 	}
 
 	/** Notes that name this scene but can't be placed on it. */
 	private noteProblems(): NoteProblem[] {
 		const state = this.state;
-		return state && state.target.index === 0 ? this.host.noteIndex.on(state.target.file.path).problems : [];
+		return state ? this.host.noteIndex.forScene(state.target.file.path, state.target.index, state.saved.id).problems : [];
 	}
 
 	/**
@@ -366,7 +367,7 @@ export class SceneEditor extends Component {
 			return;
 		}
 		const selected = state.selection.kind === "note" ? state.notes[state.selection.index]?.landmark.note : null;
-		const notes = this.indexedNotes(state.target);
+		const notes = this.indexedNotes(state.target, state.saved.id);
 		state.savedNotes = notes;
 		state.notes = copyNotes(notes);
 		if (selected !== null) {
@@ -434,6 +435,10 @@ export class SceneEditor extends Component {
 		}
 		this.saving = true;
 		try {
+			// Notes made here link to the scene by name: one past the note's first needs one.
+			if (state.target.index > 0 && !state.draft.id && state.notes.some((n) => n.created && !n.removed)) {
+				state.draft.id = sceneIdFor(state.target.index, []);
+			}
 			if (!sameScene(state.draft, state.saved)) {
 				let result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft);
 				if (result.kind === "changed") {
@@ -466,7 +471,7 @@ export class SceneEditor extends Component {
 				state.savedDrawings = written;
 			}
 			if (!sameNotes(state.notes, state.savedNotes)) {
-				const { paths, failed } = await writeNotes(this.app, state.target.file, state.notes, state.savedNotes);
+				const { paths, failed } = await writeNotes(this.app, state.target.file, state.notes, state.savedNotes, state.draft.id);
 				if (failed.length) new Notice(`Some landmark notes couldn't be saved: ${failed.join(" ")}`);
 				// Saved notes are as the vault has them now: created ones exist, removed ones are gone from the list.
 				const selected = state.selection.kind === "note" ? state.selection.index : -1;
@@ -1440,6 +1445,22 @@ export class SceneEditor extends Component {
 		el.createDiv({ cls: "lm-editor-pane-title", text: "Scene settings" });
 
 		new Setting(el)
+			.setName("Name for links")
+			.setDesc(
+				"Names this scene after a # in links, as in [[Note#harbor]], for a note with more than one scene. Empty for the note's first scene. Links using an old name stop finding it."
+			)
+			.addText((t) => {
+				t.setPlaceholder("None").setValue(draft.id);
+				t.inputEl.addEventListener("change", () => {
+					const value = cleanSceneId(t.getValue());
+					t.setValue(value);
+					if (value === draft.id) return;
+					draft.id = value;
+					this.changed(false, false);
+				});
+			});
+
+		new Setting(el)
 			.setName("Picture")
 			.setDesc("A picture in the vault, by name or path.")
 			.addText((t) => {
@@ -2269,6 +2290,13 @@ export class SceneEditor extends Component {
 			);
 
 		this.placeFields(el, landmark);
+		this.copyLinkField(el, () => {
+			if (!landmark.id) {
+				landmark.id = freeLandmarkId(draft, landmark.label || landmarkName(landmark));
+				this.changed(false, false);
+			}
+			return { landmark: landmark.id, landmarkNote: "" };
+		});
 
 		new Setting(el)
 			.setName("Make it a note")
@@ -2277,6 +2305,31 @@ export class SceneEditor extends Component {
 					"the note's name, and its link goes in the note. Created when you save."
 			)
 			.addButton((b) => b.setButtonText("Make it a note").onClick(() => this.makeItANote(index)));
+	}
+
+	/**
+	 * Copy link: a link that opens the scene's tab on the landmark. What it needs, an id
+	 * for a block landmark or for a scene past the note's first, is given in the draft.
+	 */
+	private copyLinkField(el: HTMLElement, named: () => { landmark: string; landmarkNote: string }): void {
+		new Setting(el)
+			.setName("Link to it")
+			.setDesc("A link that opens this scene on the landmark, zoomed in, from any note or outside Obsidian.")
+			.addButton((b) =>
+				b.setButtonText("Copy link").onClick(() => {
+					const state = this.state as EditorState;
+					const { draft, target } = state;
+					const asked = named();
+					if (target.index > 0 && !draft.id) {
+						draft.id = sceneIdFor(target.index, []);
+						this.changed(false, false);
+					}
+					const link = { sceneNote: target.file.path, scene: draft.id, ...asked };
+					void navigator.clipboard.writeText(landmarkLinkUrl(this.app.vault.getName(), link)).then(() => {
+						new Notice(this.isDirty ? "Link copied. Save the scene for it to find the landmark." : "Link copied.");
+					});
+				})
+			);
 	}
 
 	/** A note landmark: the note's own name and aliases, and its landmark- properties. */
@@ -2316,6 +2369,7 @@ export class SceneEditor extends Component {
 			);
 
 		this.placeFields(el, landmark);
+		if (!draft.created) this.copyLinkField(el, () => ({ landmark: "", landmarkNote: landmark.note }));
 
 		new Setting(el)
 			.setName("Take it off the scene")

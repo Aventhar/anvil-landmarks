@@ -6,6 +6,7 @@
 
 import { App, CachedMetadata, Component, TFile, debounce } from "obsidian";
 import { NOTE_PROPERTIES, NoteLandmark, readNoteLandmark } from "../scene/note-landmark";
+import { sceneKey, sceneKeys, sceneLinkParts } from "../scene/scene-link";
 
 /** A note that names a scene but can't be placed on it, and why. */
 export interface NoteProblem {
@@ -20,19 +21,33 @@ export interface SceneNotes {
 
 const EMPTY: SceneNotes = { landmarks: [], problems: [] };
 
-/** The note `landmark-on` names, resolved as a link from the note it's in. */
-export function sceneNoteOf(app: App, file: TFile, cache: CachedMetadata): TFile | null {
+/** One scene a note's `landmark-on` names: its note (null when there's no such note) and its id, "" for the first. */
+export interface SceneTarget {
+	note: TFile | null;
+	scene: string;
+}
+
+/**
+ * The scenes `landmark-on` names, in order, resolved as links from the note it's in:
+ * one for a single value, one per entry for a list. Empty when it names none.
+ */
+export function sceneTargetsOf(app: App, file: TFile, cache: CachedMetadata): SceneTarget[] {
 	const value = cache.frontmatter?.[NOTE_PROPERTIES.on] as unknown;
-	if (value === undefined || value === null || value === "") return null;
-	// Written as a link, Obsidian has already found it; plain text is looked up the same way.
-	const link = cache.frontmatterLinks?.find((l) => l.key === NOTE_PROPERTIES.on || l.key.startsWith(`${NOTE_PROPERTIES.on}.`));
-	const target = (link?.link ?? (typeof value === "string" ? value : typeof value === "number" ? String(value) : ""))
-		.replace(/^!?\[\[|\]\]$/g, "")
-		.split("|")[0]
-		.split("#")[0]
-		.trim();
-	if (!target) return null;
-	return app.metadataCache.getFirstLinkpathDest(target, file.path);
+	if (value === undefined || value === null || value === "") return [];
+	const entries = Array.isArray(value) ? value : [value];
+	return entries.map((entry, i) => {
+		// Written as a link, Obsidian has already found it; plain text is looked up the same way.
+		const key = Array.isArray(value) ? `${NOTE_PROPERTIES.on}.${i}` : NOTE_PROPERTIES.on;
+		const link = cache.frontmatterLinks?.find((l) => l.key === key || (!Array.isArray(value) && l.key.startsWith(`${NOTE_PROPERTIES.on}.`)));
+		const written = typeof entry === "string" ? entry : typeof entry === "number" ? String(entry) : "";
+		const { note, scene } = sceneLinkParts(link ? `[[${link.link}]]` : written);
+		return { note: note ? app.metadataCache.getFirstLinkpathDest(note, file.path) : null, scene };
+	});
+}
+
+/** The note `landmark-on` names (the first, for a list), resolved as a link from the note it's in. */
+export function sceneNoteOf(app: App, file: TFile, cache: CachedMetadata): TFile | null {
+	return sceneTargetsOf(app, file, cache)[0]?.note ?? null;
 }
 
 export class NoteLandmarkIndex extends Component {
@@ -58,9 +73,33 @@ export class NoteLandmarkIndex extends Component {
 		});
 	}
 
-	/** The notes on the scene in this note. Empty until the vault has loaded. */
-	on(scenePath: string): SceneNotes {
-		return this.byScene.get(scenePath) ?? EMPTY;
+	/** The notes filed under one key: a note's path (its first scene), or `path#id`. Empty until the vault has loaded. */
+	on(key: string): SceneNotes {
+		return this.byScene.get(key) ?? EMPTY;
+	}
+
+	/**
+	 * The notes on one scene block: by `index` in its note, and its `id`. Those naming the
+	 * note alone are on its first scene; those naming `#id`, on the scene with that id.
+	 */
+	forScene(path: string, index: number, id: string): SceneNotes {
+		const keys = sceneKeys(path, index, id);
+		if (keys.length === 1) return this.on(keys[0]);
+		const merged: SceneNotes = { landmarks: [], problems: [] };
+		const seen = new Set<string>();
+		for (const key of keys) {
+			const entry = this.on(key);
+			for (const landmark of entry.landmarks) {
+				// A note naming the same scene both ways is drawn once.
+				const name = `${landmark.note}|${landmark.place ?? -1}`;
+				if (seen.has(name)) continue;
+				seen.add(name);
+				merged.landmarks.push(landmark);
+			}
+			merged.problems.push(...entry.problems);
+		}
+		merged.landmarks.sort((a, b) => a.note.localeCompare(b.note));
+		return merged;
 	}
 
 	/** Calls back with the scene notes whose landmarks changed, until `owner` unloads. */
@@ -79,13 +118,17 @@ export class NoteLandmarkIndex extends Component {
 			const cache = this.app.metadataCache.getFileCache(file);
 			const frontmatter = cache?.frontmatter;
 			if (!cache || !frontmatter || frontmatter[NOTE_PROPERTIES.on] === undefined) continue;
-			const scene = sceneNoteOf(this.app, file, cache);
-			if (!scene) continue;
-			const entry = next.get(scene.path) ?? { landmarks: [], problems: [] };
-			next.set(scene.path, entry);
-			const read = readNoteLandmark(frontmatter, { path: file.path, basename: file.basename });
-			if ("landmark" in read) entry.landmarks.push(read.landmark);
-			else entry.problems.push({ note: file.path, message: read.problem });
+			const targets = sceneTargetsOf(this.app, file, cache);
+			const several = Array.isArray(frontmatter[NOTE_PROPERTIES.on]);
+			for (const [place, target] of targets.entries()) {
+				if (!target.note) continue;
+				const key = sceneKey(target.note.path, target.scene);
+				const entry = next.get(key) ?? { landmarks: [], problems: [] };
+				next.set(key, entry);
+				const read = readNoteLandmark(frontmatter, { path: file.path, basename: file.basename }, several ? place : -1);
+				if ("landmark" in read) entry.landmarks.push(read.landmark);
+				else entry.problems.push({ note: file.path, message: read.problem });
+			}
 		}
 		for (const entry of next.values()) entry.landmarks.sort((a, b) => a.note.localeCompare(b.note));
 
@@ -93,7 +136,11 @@ export class NoteLandmarkIndex extends Component {
 		const signatures = new Map<string, string>();
 		for (const [scene, entry] of next) signatures.set(scene, JSON.stringify(entry));
 		for (const scene of new Set([...signatures.keys(), ...this.signatures.keys()])) {
-			if (signatures.get(scene) !== this.signatures.get(scene)) changed.add(scene);
+			if (signatures.get(scene) === this.signatures.get(scene)) continue;
+			changed.add(scene);
+			// Told by its note's path too, so those watching a note hear of any scene in it.
+			const hash = scene.indexOf("#");
+			if (hash >= 0) changed.add(scene.slice(0, hash));
 		}
 		this.byScene = next;
 		this.signatures = signatures;

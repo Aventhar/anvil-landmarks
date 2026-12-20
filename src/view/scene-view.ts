@@ -4,7 +4,8 @@
  * renamed, and redraws when it changes, keeping where you were looking.
  */
 
-import { ItemView, Menu, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, Notice, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
+import { findFocus } from "../window-plan";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
 import { BlockLandmark, ReviewStatus, Scene } from "../scene/types";
@@ -27,6 +28,8 @@ export class SceneView extends ItemView {
 	private viewer: SceneViewer | null = null;
 	/** The scene shown, so its note landmarks can be drawn again on their own. */
 	private scene: Scene | null = null;
+	/** A landmark a link asked for: shown close up the next time the scene is drawn. */
+	private asked: { landmark: string; landmarkNote: string } | null = null;
 
 	/** `edit` opens the scene editor on a scene: given on desktop only. */
 	constructor(
@@ -37,7 +40,8 @@ export class SceneView extends ItemView {
 		private exportScene?: (file: TFile, index: number) => void,
 		private setStatus?: (target: { file: TFile; index: number }, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus) => void,
 		private exportCanvas?: (file: TFile, index: number) => void,
-		private fog?: (file: TFile, index: number) => FogHost
+		private fog?: (file: TFile, index: number) => FogHost,
+		private copyLink?: (target: { file: TFile; index: number }, ref: LandmarkRef, landmark: BlockLandmark) => void
 	) {
 		super(leaf);
 	}
@@ -85,10 +89,10 @@ export class SceneView extends ItemView {
 
 	async onOpen(): Promise<void> {
 		this.contentEl.addClass("anvil-landmarks", "lm-scene-view");
-		// Notes are on the first scene in the note they name.
+		// Notes are on the first scene in the note they name, or the one whose id they name.
 		this.noteIndex.onChange((scenes) => {
 			const viewer = this.viewer;
-			if (viewer && this.scene && this.state.index === 0 && scenes.has(this.state.note)) viewer.showLandmarks(this.scene, null, this.noteIndex.on(this.state.note).landmarks);
+			if (viewer && this.scene && scenes.has(this.state.note)) viewer.showLandmarks(this.scene, null, this.noteIndex.forScene(this.state.note, this.state.index, this.scene.id).landmarks);
 		}, this);
 		this.registerEvent(
 			this.app.vault.on("modify", (file) => {
@@ -148,6 +152,15 @@ export class SceneView extends ItemView {
 		const index = fence.index;
 		const edit = this.edit;
 		this.scene = block;
+		const notes = this.noteIndex.forScene(file.path, index, block.id).landmarks;
+		const asked = this.asked;
+		this.asked = null;
+		const focus = asked
+			? asked.landmarkNote
+				? ((i) => (i >= 0 ? { kind: "note" as const, index: i } : null))(notes.findIndex((n) => n?.note === asked.landmarkNote))
+				: findFocus(block, notes, asked.landmark)
+			: null;
+		if (asked && !focus) new Notice(`${file.basename} has no landmark "${asked.landmarkNote || asked.landmark}" on this scene anymore.`);
 		this.viewer = this.addChild(
 			new SceneViewer(this.contentEl, {
 				app: this.app,
@@ -157,12 +170,20 @@ export class SceneView extends ItemView {
 				camera,
 				edit: edit ? () => edit(file, index) : undefined,
 				sidebar: this.sidebar ? () => this.sidebar?.(file, index) : undefined,
-				notes: index === 0 ? this.noteIndex.on(file.path).landmarks : [],
+				notes,
+				start: focus ? { focus, zoom: null, study: null, closeUp: true } : undefined,
+				copyLink: this.copyLink ? (ref, landmark) => this.copyLink?.({ file, index }, ref, landmark) : undefined,
 				setStatus: this.setStatus ? (ref, landmark, status) => this.setStatus?.({ file, index }, ref, landmark, status) : undefined,
 				fog: this.fog?.(file, index),
 			})
 		);
 		this.viewer.sceneIndex = index;
+	}
+
+	/** Shows a landmark close up and ringed, as a link to it asks: by id or label, or by its note's path. */
+	async showLandmark(landmark: string, landmarkNote: string): Promise<void> {
+		this.asked = { landmark, landmarkNote };
+		await this.draw(null);
 	}
 
 	/** The note and scene this tab shows, for the scene sidebar to follow. */

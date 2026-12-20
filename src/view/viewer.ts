@@ -29,6 +29,7 @@ import { MouseButtons, ToolbarPlace } from "../settings";
 import { Look, blankLook, hasBoxBorder, lookCss, mergeLooks } from "../look";
 import { PictureFrame, pictureFrameCss } from "../kit/frames";
 import { landmarkName } from "../editor/draft";
+import { closeUpZoom } from "../landmark-link";
 import {
 	Camera,
 	clampZoom,
@@ -230,6 +231,8 @@ export interface ViewerOptions {
 	sidebar?: () => void;
 	/** Resolves and reopens landmarks from their popup; left out, the popup only shows the status. */
 	setStatus?: SetStatus;
+	/** Copies a link to a landmark, from its popup; left out, the popup has no Copy link. */
+	copyLink?: (ref: LandmarkRef, landmark: BlockLandmark) => void;
 	/** In a scene's own tab: fog can be cleared here, written by this. */
 	fog?: FogHost;
 	/** In a note: the fog button opens the scene's tab to clear fog there. */
@@ -243,7 +246,7 @@ export interface ViewerOptions {
 	 * Outside the editor, given: note landmarks can be dragged to a new place, which
 	 * this writes to the note. Areas and paths move whole; landmarks on locked layers stay.
 	 */
-	moveNote?: (note: string, shape: LandmarkShape) => void;
+	moveNote?: (note: string, shape: LandmarkShape, place: number) => void;
 	/** In the scene editor: landmarks are selected and dragged rather than opened. */
 	editing?: ViewerEditing;
 	/** The landmark selected in the editor, drawn as selected. */
@@ -274,6 +277,8 @@ export interface ViewerStart {
 	tour?: string | null;
 	/** Opens compared, two sides by name; left out, the scene's own `compare:`. */
 	compare?: CompareSpec | null;
+	/** Without a zoom, zooms in on the landmark focused, as a link to it does. */
+	closeUp?: boolean;
 }
 
 /** Scenes hiding their resolved landmarks, by note path and scene: set from the sidebar, for this session. */
@@ -1360,8 +1365,8 @@ export class SceneViewer extends Component {
 		if (!this.picture) return;
 		const landmark = start.focus ? this.landmark(start.focus) : null;
 		const at = landmark ? anchorOf(landmark.shape) : { x: this.picture.width / 2, y: this.picture.height / 2 };
-		const zoom = start.zoom ?? this.camera.zoom;
 		const view = this.view();
+		const zoom = start.zoom ?? (start.closeUp && landmark ? closeUpZoom(landmark.shape, landmark.zoom, this.camera.zoom, view) : this.camera.zoom);
 		this.moved = start.zoom !== null || landmark !== null;
 		this.apply({ x: view.width / 2 - at.x * zoom, y: view.height / 2 - at.y * zoom, zoom });
 		if (start.focus && landmark) this.markFocus();
@@ -1765,6 +1770,12 @@ export class SceneViewer extends Component {
 		const popup = (this.popupEl = this.areaEl.createDiv({ cls: "lm-popup", attr: { role: "dialog", "aria-label": landmarkName(landmark) } }));
 		const head = popup.createDiv({ cls: "lm-popup-head" });
 		head.createDiv({ cls: "lm-popup-title", text: landmarkName(landmark) });
+		const copyLink = this.options.copyLink;
+		if (copyLink && !this.options.editing) {
+			const copy = head.createEl("button", { cls: "lm-popup-copy clickable-icon", attr: { "aria-label": "Copy link" } });
+			setIcon(copy, "link");
+			copy.addEventListener("click", () => copyLink(ref, landmark));
+		}
 		const close = head.createEl("button", { cls: "lm-popup-close clickable-icon", attr: { "aria-label": "Close" } });
 		setIcon(close, "x");
 		close.addEventListener("click", () => this.closePopup(true));
@@ -2108,7 +2119,7 @@ export class SceneViewer extends Component {
 			return;
 		}
 		const note = ref.kind === "note" ? this.notes()[ref.index] : undefined;
-		if (note) this.options.moveNote?.(note.note, shape);
+		if (note) this.options.moveNote?.(note.note, shape, note.place ?? -1);
 	}
 
 	/** A dragged landmark's shape with the pointer at `point`. */

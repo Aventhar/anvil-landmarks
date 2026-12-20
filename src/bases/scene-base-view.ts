@@ -12,11 +12,13 @@
  */
 
 import { BasesAllOptions, BasesEntry, BasesPropertyId, BasesView, BasesViewConfig, Notice, QueryController, TFile, debounce } from "obsidian";
+import { sceneLinkParts } from "../scene/scene-link";
 import { sceneNoteOf } from "../view/note-index";
 import { SceneViewer } from "../view/viewer";
 import { SceneTarget } from "../editor/save";
-import { WindowHost, firstScene } from "../window";
-import { BaseRow, baseNotes, chooseScene, labelText, newNoteProperties, notShown, placeProperties } from "./base-plan";
+import { WindowHost, sceneIn } from "../window";
+import { BaseRow, baseNotes, chooseScene, labelText, newNoteProperties, notShown } from "./base-plan";
+import { writePlace } from "../scene/note-landmark";
 import { LandmarkShape } from "../scene/types";
 
 export const BASES_VIEW_ID = "anvil-landmarks-scene";
@@ -76,10 +78,16 @@ export class SceneBaseView extends BasesView {
 	/** The note the options name for the scene, as a path or a link. */
 	private chosenScene(config: BasesViewConfig): TFile | null {
 		const value = config.get(OPTION.scene);
-		const text = typeof value === "string" ? value.trim().replace(/^!?\[\[|\]\]$/g, "").split("|")[0] : "";
+		const text = typeof value === "string" ? sceneLinkParts(value).note : "";
 		if (!text) return null;
 		const file = this.app.vault.getFileByPath(text) ?? this.app.metadataCache.getFirstLinkpathDest(text, "");
 		return file instanceof TFile ? file : null;
+	}
+
+	/** The scene id the options name after a #, when they name `file`; "" for its first scene. */
+	private chosenSceneId(config: BasesViewConfig, file: TFile): string {
+		const value = config.get(OPTION.scene);
+		return typeof value === "string" && this.chosenScene(config)?.path === file.path ? sceneLinkParts(value).scene : "";
 	}
 
 	private rows(label: BasesPropertyId | null, icon: BasesPropertyId | null): BaseRow[] {
@@ -101,7 +109,7 @@ export class SceneBaseView extends BasesView {
 		const chosen = this.chosenScene(config);
 		const path = chooseScene(rows, chosen?.path ?? null);
 		const file = path ? this.app.vault.getFileByPath(path) : null;
-		const found = file ? await firstScene(this.app, file) : null;
+		const found = file ? await sceneIn(this.app, file, this.chosenSceneId(config, file)) : null;
 		if (turn !== this.drawing) return;
 
 		const camera = this.viewer?.currentCamera() ?? null;
@@ -119,8 +127,7 @@ export class SceneBaseView extends BasesView {
 			return;
 		}
 
-		// Note landmarks are on the first scene block in their note.
-		const notes = found.index === 0 ? baseNotes(this.host.noteIndex.on(file.path).landmarks, rows) : [];
+		const notes = baseNotes(this.host.noteIndex.forScene(file.path, found.index, found.scene.id).landmarks, rows);
 		const scene = { ...found.scene, landmarks: config.get(OPTION.own) === true ? found.scene.landmarks : [] };
 		const target: SceneTarget = { file, index: found.index };
 		// Properties take wikilinks, whatever the vault's link style.
@@ -136,7 +143,7 @@ export class SceneBaseView extends BasesView {
 				openInTab: () => void this.host.openInTab(file, found.index),
 				edit: this.host.editScene ? () => this.host.editScene?.(target) : undefined,
 				sidebar: () => this.host.showSidebar(target),
-				moveNote: (note, shape) => void this.moveNote(note, shape),
+				moveNote: (note, shape, place) => void this.moveNote(note, shape, place),
 				addNote: (at) => {
 					void this.createFileForView(undefined, (frontmatter: Record<string, unknown>) => {
 						Object.assign(frontmatter, newNoteProperties(link, at));
@@ -154,16 +161,12 @@ export class SceneBaseView extends BasesView {
 	}
 
 	/** A note landmark dragged to a new place: its landmark-at (or -area, -path) rewritten, nothing else. */
-	private async moveNote(path: string, shape: LandmarkShape): Promise<void> {
+	private async moveNote(path: string, shape: LandmarkShape, place: number): Promise<void> {
 		const file = this.app.vault.getFileByPath(path);
 		if (!file) return;
 		try {
-			await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
-				for (const [key, value] of Object.entries(placeProperties(shape))) {
-					if (value === undefined) delete frontmatter[key];
-					else frontmatter[key] = value;
-				}
-			});
+			// On one of several scenes, only that scene's entry moves.
+			await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => writePlace(frontmatter, shape, place));
 		} catch (error) {
 			console.error(`Anvil-Landmarks: moving the landmark in ${path} failed`, error);
 			new Notice(`Couldn't move ${file.basename}: its properties couldn't be written.`);

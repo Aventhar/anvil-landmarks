@@ -210,6 +210,8 @@ export const VIEWER_ALIGNS: ViewerAlign[] = ["left", "center", "right"];
 export interface Scene {
 	kind: "scene";
 	format: number;
+	/** Its name for links, `[[Note#id]]`, when a note has more than one scene; "" for none. */
+	id: string;
 	picture: string;
 	/** The picture's size when the block was written, or null if not recorded yet. */
 	size: Size | null;

@@ -8,6 +8,7 @@ import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, normalizePath } 
 import { freePath } from "../anvil-folder";
 import { Definitions, applyImport, planImport } from "../measure/exchange";
 import { findSceneFences } from "../scene/fences";
+import { keepOnlyPlace } from "../scene/note-landmark";
 import { readSceneBlock } from "../scene/read";
 import { replaceFence, writeScene } from "../scene/write";
 import { findPicture } from "../view/picture";
@@ -57,11 +58,15 @@ export async function ensureFolder(app: App, folder: string): Promise<void> {
 
 const fileName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
-/** The landmark notes on a scene, by path: only the first scene in a note has them. */
-function landmarkNotes(host: SceneExchangeHost, file: TFile, index: number): TFile[] {
-	if (index !== 0) return [];
-	const paths = [...new Set(host.noteIndex.on(file.path).landmarks.map((l) => l.note))];
-	return paths.map((p) => host.app.vault.getFileByPath(p)).filter((f): f is TFile => f !== null);
+/** The landmark notes on a scene, with which of their scenes it is (-1 for a note on one). */
+function landmarkNotes(host: SceneExchangeHost, file: TFile, index: number, id: string): Array<{ file: TFile; place: number }> {
+	const found: Array<{ file: TFile; place: number }> = [];
+	for (const landmark of host.noteIndex.forScene(file.path, index, id).landmarks) {
+		if (found.some((f) => f.file.path === landmark.note)) continue;
+		const note = host.app.vault.getFileByPath(landmark.note);
+		if (note) found.push({ file: note, place: landmark.place ?? -1 });
+	}
+	return found;
 }
 
 export interface ExportChoices {
@@ -83,9 +88,9 @@ export async function exportScene(host: SceneExchangeHost, file: TFile, index: n
 	const refs: Array<{ role: FileRole; ref: string; from: string }> = sceneRefs(block).map((r) => ({ ...r, from: file.path }));
 	const notes: PackedNote[] = [];
 	if (choices.notes) {
-		for (const note of landmarkNotes(host, file, index)) {
+		for (const { file: note, place } of landmarkNotes(host, file, index, block.id)) {
 			const noteText = await app.vault.read(note);
-			notes.push({ name: note.name, text: noteText });
+			notes.push(place >= 0 ? { name: note.name, text: noteText, place } : { name: note.name, text: noteText });
 			for (const ref of noteIconRefs(noteText)) if (!refs.some((r) => r.ref === ref)) refs.push({ role: "icon", ref, from: note.path });
 		}
 	}
@@ -110,7 +115,7 @@ export async function exportScene(host: SceneExchangeHost, file: TFile, index: n
 		definitions: usedDefinitions(
 			block,
 			{ units: defs.units, timeUnits: defs.timeUnits, travel: defs.travel, terrains: defs.terrains },
-			choices.notes && index === 0 ? host.noteIndex.on(file.path).landmarks.map((l) => l.terrain) : []
+			choices.notes ? host.noteIndex.forScene(file.path, index, block.id).landmarks.map((l) => l.terrain) : []
 		),
 	};
 	const folder = host.exportsFolder();
@@ -176,12 +181,14 @@ export async function importScene(host: SceneExchangeHost, file: TFile, folder: 
 	lines.unshift(`The scene is in ${sceneNote.path}.`);
 
 	let notesMade = 0;
+	const importedId = sceneRead.id;
 	for (const note of pkg.notes) {
 		const path = freePath(join(places.folder, note.name.endsWith(".md") ? note.name : `${note.name}.md`), (p) => app.vault.getAbstractFileByPath(p) !== null);
 		const made = await app.vault.create(path, repointNote(note.text, map));
-		// On the new scene, never on a note of the same name already here.
+		// On the new scene, never on a note of the same name already here; by its id, if it has one.
 		await app.fileManager.processFrontMatter(made, (fm: Record<string, unknown>) => {
-			fm["landmark-on"] = `[[${app.metadataCache.fileToLinktext(sceneNote, made.path, true)}]]`;
+			if (note.place !== undefined) keepOnlyPlace(fm, note.place);
+			fm["landmark-on"] = `[[${app.metadataCache.fileToLinktext(sceneNote, made.path, true)}${importedId ? `#${importedId}` : ""}]]`;
 		});
 		notesMade++;
 	}
@@ -214,9 +221,16 @@ export class ExportSceneModal extends Modal {
 	}
 
 	onOpen(): void {
-		const notes = landmarkNotes(this.host, this.file, this.index).length;
-		const choices: ExportChoices = { name: this.file.basename, wholeNote: true, notes: notes > 0 };
 		this.titleEl.setText("Export scene");
+		void this.host.app.vault.cachedRead(this.file).then((text) => {
+			const fence = findSceneFences(text)[this.index];
+			const block = fence ? readSceneBlock(fence.source).block : null;
+			this.draw(landmarkNotes(this.host, this.file, this.index, block?.kind === "scene" ? block.id : "").length);
+		});
+	}
+
+	private draw(notes: number): void {
+		const choices: ExportChoices = { name: this.file.basename, wholeNote: true, notes: notes > 0 };
 		this.contentEl.createEl("p", {
 			text: `Writes one file to ${this.host.exportsFolder()} with the scene and everything it shows, to import into any vault.`,
 		});

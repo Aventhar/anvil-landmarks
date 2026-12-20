@@ -154,6 +154,7 @@ function overlayLines(overlay: Overlay): string[] {
 export function writeScene(scene: Scene): string {
 	const lines: string[] = [];
 	if (scene.format !== 1) lines.push(`format: ${scene.format}`);
+	if (scene.id) lines.push(`id: ${yamlString(scene.id)}`);
 	lines.push(`picture: ${yamlString(scene.picture)}`);
 	if (scene.size) lines.push(`size: ${size(scene.size)}`);
 	if (scene.scale) lines.push(`scale: ${scale(scene.scale)}`);
