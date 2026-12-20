@@ -1,6 +1,6 @@
 {
 	"name": "anvil-landmarks",
-	"version": "1.1.0",
+	"version": "1.1.1",
 	"description": "Explorable pictures with landmarks that link to notes: maps, floor plans, diagrams, photos.",
 	"main": "main.js",
 	"scripts": {
