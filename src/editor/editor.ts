@@ -436,7 +436,7 @@ export class SceneEditor extends Component {
 		this.saving = true;
 		try {
 			// Notes made here link to the scene by name: one past the note's first needs one.
-			if (state.target.index > 0 && !state.draft.id && state.notes.some((n) => n.created && !n.removed)) {
+			if (!this.host.noteIndex.isFirstScene(state.target.file.path, state.target.index) && !state.draft.id && state.notes.some((n) => n.created && !n.removed)) {
 				state.draft.id = sceneIdFor(state.target.index, []);
 			}
 			if (!sameScene(state.draft, state.saved)) {
@@ -2320,7 +2320,7 @@ export class SceneEditor extends Component {
 					const state = this.state as EditorState;
 					const { draft, target } = state;
 					const asked = named();
-					if (target.index > 0 && !draft.id) {
+					if (!this.host.noteIndex.isFirstScene(target.file.path, target.index) && !draft.id) {
 						draft.id = sceneIdFor(target.index, []);
 						this.changed(false, false);
 					}

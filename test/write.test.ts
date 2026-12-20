@@ -84,7 +84,7 @@ describe("writeScene", () => {
 			.filter((name) => name.endsWith(".md"))
 			.flatMap((name) => findSceneFences(readFileSync(join(root, name), "utf8")))
 			.filter((fence) => readSceneBlock(fence.source).block?.kind === "scene");
-		expect(fences).toHaveLength(5);
+		expect(fences).toHaveLength(6);
 		for (const fence of fences) expect(writeScene(scene(fence.source))).toBe(`${fence.source}\n`);
 	});
 

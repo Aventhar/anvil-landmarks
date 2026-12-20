@@ -147,7 +147,8 @@ The samples are:
 
 - **The Ashen Reach**: a campaign map with a scale, travel times, terrain, a hidden
   game master's layer, fog over what the players haven't seen, a frame, a compass rose,
-  and a view onto it from Port Halloway's note.
+  and a view onto it from Port Halloway's note. A second scene in the same note charts
+  Halloway Bay, and Lantern Rock's note sits on both.
 - **Willow Cottage**: a floor plan measured from one wall, with a wiring layer.
 - **Kitchen Garden**: a garden plan whose plants are notes, with a tour round it.
 - **Seas of the Moon**: a photograph of the Moon to study, with a self-test.

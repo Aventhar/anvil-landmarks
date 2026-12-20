@@ -15,6 +15,7 @@ import { App, Component, ItemView, MarkdownView, Notice, Setting, TFile, Workspa
 import { ANVIL_SIDEBAR_VIEW_TYPE, SIDEBAR_ORDER, SidebarSection as PanelSection } from "../kit/sidebar";
 import { processNote } from "../kit/notes";
 import { findSceneFences } from "../scene/fences";
+import { firstSceneIndex } from "../scene/scene-link";
 import { readSceneBlock } from "../scene/read";
 import { BlockLandmark, Layer, Scene } from "../scene/types";
 import { gridText } from "../scene/write";
@@ -157,7 +158,8 @@ export class ScenePanel extends Component {
 			const file = this.app.vault.getFileByPath(note);
 			if (file) this.show(file, index);
 		} else if (view instanceof MarkdownView && view.file) {
-			if (view.file !== this.file) this.show(view.file, 0);
+			// -1: the note's first scene, which a window block can come before.
+			if (view.file !== this.file) this.show(view.file, -1);
 		} else this.show(null, 0);
 	}
 
@@ -194,7 +196,7 @@ export class ScenePanel extends Component {
 			this.source = "";
 			return this.draw();
 		}
-		if (this.index >= fences.length) this.index = 0;
+		if (this.index < 0 || this.index >= fences.length) this.index = firstSceneIndex(text);
 		const fence = fences[this.index];
 		const { block, problems } = readSceneBlock(fence.source);
 		const unchanged = fence.source === this.source;

@@ -22,3 +22,15 @@ zoom: 1
 view: Player
 view-size: 640 x 320
 ```
+
+## The harbor
+
+A second window, onto the chart of Halloway Bay: the second scene in
+[[The Ashen Reach]], named `harbor`, picked out with a # after the note's name.
+
+```anvil-landmarks
+show: "[[The Ashen Reach#harbor]]"
+focus: Port Halloway
+zoom: 0.4
+view-size: 640 x 320
+```

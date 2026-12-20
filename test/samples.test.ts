@@ -7,6 +7,9 @@ import { SAMPLES_ROOT, SampleFile, cleanFolder, planSamples, sampleFileUrl, sha2
 import { SAMPLES_ROOT as BUILD_ROOT, sampleFiles } from "../scripts/sample-files.mjs";
 import { findSceneFences } from "../src/scene/fences";
 import { readSceneBlock } from "../src/scene/read";
+import { readNoteLandmark } from "../src/scene/note-landmark";
+import { sceneIndexFor, sceneLinkParts } from "../src/scene/scene-link";
+import { Scene } from "../src/scene/types";
 
 const text = (entry: SampleFile): string => new TextDecoder().decode(entry.data);
 
@@ -96,14 +99,14 @@ describe("the published samples", () => {
 		}
 	});
 
-	it("are five scenes and three windows, each read with nothing skipped", () => {
+	it("are six scenes and four windows, each read with nothing skipped", () => {
 		const kinds = scenes.map(({ note, fence }) => {
 			const { block, problems } = readSceneBlock(fence.source);
 			expect(problems, note.path).toEqual([]);
 			return block?.kind;
 		});
-		expect(kinds.filter((k) => k === "scene")).toHaveLength(5);
-		expect(kinds.filter((k) => k === "window")).toHaveLength(3);
+		expect(kinds.filter((k) => k === "scene")).toHaveLength(6);
+		expect(kinds.filter((k) => k === "window")).toHaveLength(4);
 	});
 
 	it("record the size their pictures really are", () => {
@@ -134,22 +137,30 @@ describe("the published samples", () => {
 	it("place their note landmarks on a sample scene, inside its picture", () => {
 		const landmarkNotes = notes.filter((n) => text(n).includes("landmark-on:"));
 		expect(landmarkNotes.length).toBeGreaterThan(0);
+		let onSeveral = 0;
 		for (const note of landmarkNotes) {
 			const front = parse(/^---\n([\s\S]*?)\n---/.exec(text(note))![1]) as Record<string, unknown>;
-			const on = /^\[\[(.+)\]\]$/.exec(String(front["landmark-on"]))![1];
-			const scene = scenes.find((s) => s.note.path.endsWith(`/${on}.md`));
-			expect(scene, note.path).toBeDefined();
-			const { block } = readSceneBlock(scene!.fence.source);
-			if (block?.kind !== "scene" || !block.size) throw new Error(`${on} has no size`);
-			// A point as a list, [x, y]; an area as the block writes one, "x,y x,y x,y".
-			const points: number[][] = front["landmark-at"]
-				? [front["landmark-at"] as number[]]
-				: String(front["landmark-area"]).trim().split(/\s+/).map((pair) => pair.split(",").map(Number));
-			expect(points.every((p) => p.length === 2 && p.every(Number.isFinite)), note.path).toBe(true);
-			for (const [x, y] of points) {
-				expect(x >= 0 && x <= block.size.width && y >= 0 && y <= block.size.height, `${note.path} at ${x}, ${y}`).toBe(true);
-			}
+			const on = front["landmark-on"];
+			const links = Array.isArray(on) ? on.map(String) : [String(on)];
+			if (links.length > 1) onSeveral++;
+			links.forEach((link, place) => {
+				const parts = sceneLinkParts(link);
+				const inNote = scenes
+					.filter((s) => s.note.path.endsWith(`/${parts.note}.md`))
+					.map((s) => readSceneBlock(s.fence.source).block)
+					.filter((b): b is Scene => b?.kind === "scene");
+				const block = inNote[sceneIndexFor(inNote.map((b) => b.id), parts.scene)];
+				expect(block, `${note.path} → ${link}`).toBeDefined();
+				if (!block.size) throw new Error(`${link} has no size`);
+				const read = readNoteLandmark(front, { path: note.path, basename: "x" }, Array.isArray(on) ? place : -1);
+				if (!("landmark" in read)) throw new Error(`${note.path}: ${read.problem}`);
+				const { shape } = read.landmark;
+				for (const { x, y } of shape.kind === "point" ? [shape.at] : shape.points) {
+					expect(x >= 0 && x <= block.size.width && y >= 0 && y <= block.size.height, `${note.path} on ${link} at ${x}, ${y}`).toBe(true);
+				}
+			});
 		}
+		expect(onSeveral, "a note on several scenes").toBeGreaterThan(0);
 	});
 
 	it("install anywhere", () => {

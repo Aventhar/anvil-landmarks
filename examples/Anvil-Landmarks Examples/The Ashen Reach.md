@@ -15,8 +15,8 @@ marsh and the old coast road are its landmarks, each a click away from its own n
 - **GM notes** is a layer over the map, hidden from players: the bog-wight patrols, the
   smugglers' cave and their route out to Lantern Rock. Its two landmarks belong to that
   layer and hide with it. The **Player** and **GM** views switch between the two.
-- [[Port Halloway]] has a note of its own. The other places are block landmarks: a label
-  and an icon, no note until one is needed.
+- [[Port Halloway]] and [[Lantern Rock]] have notes of their own. The other places are
+  block landmarks: a label and an icon, no note until one is needed.
 - **Frame**: an old map's border, a picture with a see-through middle, laid over the
   map as a picture layer that's on top (over the areas and paths, under the pins) and
   stretched over the whole map. Every view shows it.
@@ -34,6 +34,9 @@ marsh and the old coast road are its landmarks, each a click away from its own n
 - **Views**: **Player** shows the map under its fog, with its compass and scale bar,
   **GM** shows everything and the GM notes, and **Handout** is the bare framed map,
   overlays and all hidden, to share.
+- **Links**: open any landmark's popup and select the chain button to copy a link to
+  it. Paste it in any note, or outside Obsidian: it opens the map in its own tab, zoomed
+  in on that place and ringed.
 
 ```anvil-landmarks
 picture: Anvil-Landmarks Examples/Attachments/scenes/ashen-reach.svg
@@ -71,9 +74,6 @@ landmarks:
   - at: 600, 295
     label: Hollow Keep
     icon: lucide:castle
-  - at: 1600, 895
-    label: Lantern Rock
-    icon: lucide:flame
   - area: 230,620 330,520 480,500 640,540 720,650 680,800 540,880 360,860 250,770
     label: The Thornwood
     terrain: Forest
@@ -110,4 +110,44 @@ views:
   Handout:
     layers: [Frame]
     overlays: []
+```
+
+## Halloway Bay
+
+A second scene in the same note: a sea chart of the bay between Port Halloway and
+Lantern Rock. It's named `harbor` with `id:` (**Name for links** in the editor), so
+links can pick it out with a #: `[[The Ashen Reach#harbor]]`. A link without a # still
+means the map above.
+
+- [[Lantern Rock]] is one note on both scenes: its `landmark-on` and `landmark-at` are
+  lists, matched by order, one entry for the map and one for the chart.
+- [[Port Halloway]] has a window onto this chart, by its name.
+- The chart has its own scale, 100 px = 3 mi, from its scale bar. Measure the channel
+  out past the Teeth.
+
+```anvil-landmarks
+id: harbor
+picture: Anvil-Landmarks Examples/Attachments/scenes/halloway-bay.svg
+size: 1600 x 1000
+scale: 100 px = 3 mi
+units: mi
+travel: [On foot, Horse, Riverboat]
+look:
+  color: "#a33b2a"
+  label-color: "#3f3426"
+  label-background: "#f4ecd8"
+landmarks:
+  - at: 220, 300
+    label: Port Halloway
+    link: "[[Port Halloway]]"
+    icon: lucide:anchor
+  - area: 620,470 641,428 701,396 760,385 819,396 879,428 900,470 879,512 819,544 760,555 701,544 641,512
+    label: The Teeth
+    aliases: [Halloway Teeth]
+    icon: lucide:triangle-alert
+  - path: 230,520 380,600 560,640 760,610 960,560 1130,560 1260,620 1600,760
+    label: Halloway Channel
+  - at: 1190, 250
+    label: Wreck of the Merrow
+    icon: lucide:skull
 ```

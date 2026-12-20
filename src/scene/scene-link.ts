@@ -5,6 +5,9 @@
  * Obsidian.
  */
 
+import { findSceneFences } from "./fences";
+import { readSceneBlock } from "./read";
+
 /** A link's note and the scene id after its #, "" for none: "[[Saltmarsh#harbor|Harbor]]" → Saltmarsh, harbor. */
 export function sceneLinkParts(link: string): { note: string; scene: string } {
 	const inner = link
@@ -34,9 +37,17 @@ export function sceneKey(path: string, scene: string): string {
  * The keys a scene's note landmarks may be filed under: the note's path for its first
  * scene (named by a link without a #), and `path#id` for a scene with an id.
  */
-export function sceneKeys(path: string, index: number, id: string): string[] {
+export function sceneKeys(path: string, first: boolean, id: string): string[] {
 	const keys: string[] = [];
-	if (index === 0) keys.push(path);
+	if (first) keys.push(path);
 	if (id) keys.push(sceneKey(path, id));
 	return keys;
+}
+
+/**
+ * Which block in a note's text is its first scene, counting every anvil-landmarks block:
+ * a window before it isn't a scene, so a link without a # skips it. 0 when there's none.
+ */
+export function firstSceneIndex(text: string): number {
+	return findSceneFences(text).find((fence) => readSceneBlock(fence.source).block?.kind === "scene")?.index ?? 0;
 }

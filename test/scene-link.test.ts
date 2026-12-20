@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sceneIndexFor, sceneKey, sceneKeys, sceneLinkParts } from "../src/scene/scene-link";
+import { firstSceneIndex, sceneIndexFor, sceneKey, sceneKeys, sceneLinkParts } from "../src/scene/scene-link";
 import { NoteLandmark, keepOnlyPlace, readNoteLandmark, removePlace, writePlace } from "../src/scene/note-landmark";
 import { readSceneBlock } from "../src/scene/read";
 import { writeScene } from "../src/scene/write";
@@ -27,10 +27,17 @@ describe("naming one of several scenes in a note", () => {
 	it("files notes under the note's path for its first scene, and path#id for a named one", () => {
 		expect(sceneKey("Saltmarsh.md", "")).toBe("Saltmarsh.md");
 		expect(sceneKey("Saltmarsh.md", "harbor")).toBe("Saltmarsh.md#harbor");
-		expect(sceneKeys("Saltmarsh.md", 0, "")).toEqual(["Saltmarsh.md"]);
-		expect(sceneKeys("Saltmarsh.md", 0, "harbor")).toEqual(["Saltmarsh.md", "Saltmarsh.md#harbor"]);
-		expect(sceneKeys("Saltmarsh.md", 1, "harbor")).toEqual(["Saltmarsh.md#harbor"]);
-		expect(sceneKeys("Saltmarsh.md", 1, "")).toEqual([]);
+		expect(sceneKeys("Saltmarsh.md", true, "")).toEqual(["Saltmarsh.md"]);
+		expect(sceneKeys("Saltmarsh.md", true, "harbor")).toEqual(["Saltmarsh.md", "Saltmarsh.md#harbor"]);
+		expect(sceneKeys("Saltmarsh.md", false, "harbor")).toEqual(["Saltmarsh.md#harbor"]);
+		expect(sceneKeys("Saltmarsh.md", false, "")).toEqual([]);
+	});
+
+	it("counts a window before a note's first scene as not a scene", () => {
+		const fence = (body: string): string => ["```anvil-landmarks", body, "```"].join("\n");
+		expect(firstSceneIndex([fence("picture: a.png"), fence("picture: b.png")].join("\n\n"))).toBe(0);
+		expect(firstSceneIndex([fence('show: "[[Other]]"'), fence("picture: b.png")].join("\n\n"))).toBe(1);
+		expect(firstSceneIndex("No scenes here.")).toBe(0);
 	});
 
 	it("reads and writes a scene's id, first in the block", () => {

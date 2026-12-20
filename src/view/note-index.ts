@@ -6,7 +6,7 @@
 
 import { App, CachedMetadata, Component, TFile, debounce } from "obsidian";
 import { NOTE_PROPERTIES, NoteLandmark, readNoteLandmark } from "../scene/note-landmark";
-import { sceneKey, sceneKeys, sceneLinkParts } from "../scene/scene-link";
+import { firstSceneIndex, sceneKey, sceneKeys, sceneLinkParts } from "../scene/scene-link";
 
 /** A note that names a scene but can't be placed on it, and why. */
 export interface NoteProblem {
@@ -57,6 +57,8 @@ export class NoteLandmarkIndex extends Component {
 	private signatures = new Map<string, string>();
 	private listeners = new Set<(scenes: Set<string>) => void>();
 	private ready = false;
+	/** Scene note path → which of its blocks is its first scene, once read: a window can come before it. */
+	private firstScenes = new Map<string, number>();
 
 	constructor(private app: App) {
 		super();
@@ -70,6 +72,11 @@ export class NoteLandmarkIndex extends Component {
 			this.registerEvent(this.app.metadataCache.on("changed", rebuild));
 			this.registerEvent(this.app.vault.on("delete", rebuild));
 			this.registerEvent(this.app.vault.on("rename", rebuild));
+			this.registerEvent(
+				this.app.vault.on("modify", (file) => {
+					if (this.firstScenes.has(file.path)) void this.learnFirstScenes([file.path]);
+				})
+			);
 		});
 	}
 
@@ -83,7 +90,7 @@ export class NoteLandmarkIndex extends Component {
 	 * note alone are on its first scene; those naming `#id`, on the scene with that id.
 	 */
 	forScene(path: string, index: number, id: string): SceneNotes {
-		const keys = sceneKeys(path, index, id);
+		const keys = sceneKeys(path, this.isFirstScene(path, index), id);
 		if (keys.length === 1) return this.on(keys[0]);
 		const merged: SceneNotes = { landmarks: [], problems: [] };
 		const seen = new Set<string>();
@@ -100,6 +107,29 @@ export class NoteLandmarkIndex extends Component {
 		}
 		merged.landmarks.sort((a, b) => a.note.localeCompare(b.note));
 		return merged;
+	}
+
+	/** Whether this block is its note's first scene: what a link without a # names. Until the note is read, block 0. */
+	isFirstScene(path: string, index: number): boolean {
+		return index === (this.firstScenes.get(path) ?? 0);
+	}
+
+	/** Reads which block is each note's first scene, telling those watching a note when that changes. */
+	private async learnFirstScenes(paths: string[]): Promise<void> {
+		const changed = new Set<string>();
+		for (const path of paths) {
+			const file = this.app.vault.getFileByPath(path);
+			if (!file) {
+				this.firstScenes.delete(path);
+				continue;
+			}
+			const first = firstSceneIndex(await this.app.vault.cachedRead(file));
+			if (this.firstScenes.get(path) === first) continue;
+			const told = this.firstScenes.has(path) || first !== 0;
+			this.firstScenes.set(path, first);
+			if (told) changed.add(path);
+		}
+		if (changed.size) for (const listener of this.listeners) listener(changed);
 	}
 
 	/** Calls back with the scene notes whose landmarks changed, until `owner` unloads. */
@@ -146,5 +176,8 @@ export class NoteLandmarkIndex extends Component {
 		this.signatures = signatures;
 		this.ready = true;
 		if (changed.size) for (const listener of this.listeners) listener(changed);
+		// Notes naming a scene note without a # are on its first scene: which block that is, read from it.
+		const unread = [...next.keys()].filter((key) => !key.includes("#") && !this.firstScenes.has(key));
+		if (unread.length) void this.learnFirstScenes(unread);
 	}
 }

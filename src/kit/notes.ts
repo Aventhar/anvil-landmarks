@@ -1,10 +1,12 @@
-// Generated from anvil-kit 1.9.1. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.9.2. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Changing a note's text safely. A note open in an editor may hold typing not yet
  * saved to disk; rewriting the file would lose it. So a note open in an editor is
  * changed through the editor, which holds the latest text, and only the run of text
  * that differs is replaced: the cursor, the scroll and undo stay as they were. A note open
- * nowhere is changed with `vault.process`, which re-reads the file as it writes.
+ * nowhere, or only in reading view, is changed with `vault.process`, which re-reads the
+ * file as it writes: reading view has nothing unsaved, and its hidden editor is never
+ * saved, so a change made there would be lost.
  */
 
 import { App, MarkdownView, TFile } from "obsidian";
@@ -29,11 +31,15 @@ export function textChange(before: string, after: string): { start: number; end:
 	return { start, end: before.length - tail, text: after.slice(start, after.length - tail) };
 }
 
-/** The editor showing this note, if one does. Every editor on a note holds the same text. */
+/**
+ * The editor this note is being edited in, if it is: open in editing view, not reading
+ * view. Every editor on a note holds the same text.
+ */
 function openEditor(app: App, file: TFile): MarkdownView | null {
 	let found: MarkdownView | null = null;
 	app.workspace.iterateAllLeaves((leaf) => {
-		if (!found && leaf.view instanceof MarkdownView && leaf.view.file?.path === file.path) found = leaf.view;
+		const view = leaf.view;
+		if (!found && view instanceof MarkdownView && view.file?.path === file.path && view.getMode() === "source") found = view;
 	});
 	return found;
 }

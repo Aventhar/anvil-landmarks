@@ -336,7 +336,8 @@ Five finished scenes, one for each kind of use, install from Settings → Anvil-
 
 - **The Ashen Reach**: a campaign map with a scale, travel modes, terrain, a hidden GM layer,
   fog over what the players haven't seen, a frame, overlays, and a window onto it
-  from Port Halloway's note.
+  from Port Halloway's note; a second scene in the note, a chart of Halloway Bay named
+  `harbor`, with Lantern Rock a note on both scenes.
 - **Willow Cottage**: a floor plan calibrated from one wall, with a wiring layer.
 - **Kitchen Garden**: a garden plan whose plants are notes, placed by their properties.
 - **Seas of the Moon**: a photograph of the Moon to study, feature by feature, with a

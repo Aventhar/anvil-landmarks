@@ -18,7 +18,7 @@ means editing those paths.
 
 | Note | Use | What it demonstrates |
 |---|---|---|
-| The Ashen Reach | Map | Points, areas and a path; a scale from the map's own scale bar; travel modes; a hidden GM layer with its own landmarks; fog over what the players haven't seen, partly cleared; an old map's border as a picture layer on top; a compass rose and the scale bar as overlays; a look of its own; Player, GM and Handout views that choose overlays too; a landmark linked to a note (Port Halloway), whose note has a window back onto the map |
+| The Ashen Reach | Map | Points, areas and a path; a scale from the map's own scale bar; travel modes; a hidden GM layer with its own landmarks; fog over what the players haven't seen, partly cleared; an old map's border as a picture layer on top; a compass rose and the scale bar as overlays; a look of its own; Player, GM and Handout views that choose overlays too; a landmark linked to a note (Port Halloway), whose note has a window back onto the map; a second scene in the same note, a chart of Halloway Bay with `id: harbor`, which Port Halloway's second window names as `[[The Ashen Reach#harbor]]`; Lantern Rock, one note on both scenes with matching `landmark-on` and `landmark-at` lists; Copy link from any popup |
 | Willow Cottage | Floor plan | Rooms as areas; calibrating from one wall of known length; a one-foot grid; a Wiring layer and an Electrics view |
 | Kitchen Garden | Garden | Areas for beds; note landmarks: Tomatoes (a point) and Rhubarb (an area) place themselves on the scene with `landmark-` properties; Tomatoes has a window onto the garden, focused on itself; a tour, Garden walk, takes in six stops |
 | Seas of the Moon | Study | A photograph with features at their pixel positions; aliases that study mode accepts as right; a scale from a known size; a window that opens in study mode, to test yourself |
@@ -32,7 +32,7 @@ means editing those paths.
   wide; under the same license. The same file Anvil-Layouts' samples use. Credited
   inside the note that uses it, so the credit travels with the example.
 
-Every other picture (the map, its frame and compass rose, the floor plan, the garden and the checkout screens) was
+Every other picture (the map, its frame and compass rose, the bay chart, the floor plan, the garden and the checkout screens) was
 drawn for these examples and carries no restrictions. The Ashen Reach, its places and
 the Fernway shop are made up.
 

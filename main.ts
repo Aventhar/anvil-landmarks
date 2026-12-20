@@ -188,7 +188,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				// one whose id they name. Which block this is is known once it's found in the note.
 				void this.blockTarget(source, el, ctx).then((target) => {
 					viewer.sceneIndex = target?.index ?? null;
-					if (!target || (target.index !== 0 && !block.id)) return;
+					if (!target) return;
 					const showNotes = (): void => viewer.showLandmarks(block, null, this.noteIndex.forScene(target.file.path, target.index, block.id).landmarks);
 					showNotes();
 					this.noteIndex.onChange((scenes) => {
@@ -636,7 +636,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				return block?.kind === "scene" ? block.id : "";
 			});
 			const result = changeScene(text, target.index, (scene) => {
-				if (target.index > 0 && !scene.id) scene.id = sceneIdFor(target.index, taken);
+				if (!this.noteIndex.isFirstScene(target.file.path, target.index) && !scene.id) scene.id = sceneIdFor(target.index, taken);
 				link.scene = scene.id;
 				if (ref.kind === "note") return;
 				const same = (l: BlockLandmark): boolean => JSON.stringify(l.shape) === JSON.stringify(landmark.shape) && l.label === landmark.label;
