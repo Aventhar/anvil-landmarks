@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.9.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.9.1. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The Anvil sidebar: one panel in the right sidebar, shared by every Anvil plugin
  * installed. It follows the note in front, and each plugin adds a section to it. See

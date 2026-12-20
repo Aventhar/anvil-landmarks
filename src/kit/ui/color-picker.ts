@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.9.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.9.1. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Picking a color, the same way in every Anvil plugin: the suite's palette first
  * (picking one links the setting to it), then the theme's colors, then a mixer with

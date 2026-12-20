@@ -78,7 +78,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	/** Anvil-Tools' API while it runs: the Anvil folder is its to set. */
 	tools: AnvilToolsApi | null = null;
 	/** Null until onload has made it: settings can change on disk while they are still loading. */
-	private settingTab: LandmarksSettingTab | null = null;
+	private settingsTab: LandmarksSettingTab | null = null;
 	/** Unsaved changes for the editor tab being opened to keep editing them. */
 	private pendingRestore: EditorState | null = null;
 
@@ -140,8 +140,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		this.registerView(SIDEBAR_VIEW_TYPE, (leaf) => new OldSceneSidebarView(leaf));
 		// Before the settings tab, which lists the palette as soon as it's added.
 		this.setUpPalette();
-		this.settingTab = new LandmarksSettingTab(this.app, this);
-		this.addSettingTab(this.settingTab);
+		this.settingsTab = new LandmarksSettingTab(this.app, this);
+		this.addSettingTab(this.settingsTab);
 		this.setUpTools();
 		// A view for Bases: the base's results, as landmarks on a scene. False when
 		// Bases is turned off, which is fine: there's nothing to show them in.
@@ -305,7 +305,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		setMouseButtons(this.data);
 		setLook(this.data.look);
 		setMeasuring(this.data);
-		if (this.settingTab?.containerEl.isShown()) this.settingTab.update();
+		if (this.settingsTab?.containerEl.isShown()) this.settingsTab.update();
 	}
 
 	/** The Import fonts tool's families, offered first for label fonts. Empty without Anvil-Tools. */
@@ -515,7 +515,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	private setUpTools(): void {
 		onApi<AnvilToolsApi>(this, TOOLS_PLUGIN_ID, TOOLS_API_VERSION, (api) => {
 			this.tools = api;
-			if (this.settingTab?.containerEl.isShown()) this.settingTab.update();
+			if (this.settingsTab?.containerEl.isShown()) this.settingsTab.update();
 			if (!api) return;
 			api.onAnvilFolderChanged?.((folder, _from, moved) => {
 				if (this.followsTools()) void this.adoptAnvilFolder(cleanAnvilFolder(folder), moved);
@@ -601,7 +601,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			}
 		}
 		const list = (cs: PaletteColor[]): string => JSON.stringify(cs.map((c) => [c.id, c.name]));
-		if (list(before ?? []) !== list(colors) && this.settingTab?.containerEl.isShown()) this.settingTab.update();
+		if (list(before ?? []) !== list(colors) && this.settingsTab?.containerEl.isShown()) this.settingsTab.update();
 	}
 
 	/** What a window onto a scene needs: the vault, the note landmarks, and opening and editing scenes. */
@@ -667,7 +667,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		if (move) this.anvilFolderMoved(from);
 		// Moved by Sync, with its files: the palette is read from there.
 		else void this.palette.reload();
-		if (!this.typingFolder && this.settingTab?.containerEl.isShown()) this.settingTab.update();
+		if (!this.typingFolder && this.settingsTab?.containerEl.isShown()) this.settingsTab.update();
 	}
 
 	/** Where the Anvil folder was before a change still settling, while typing. */
