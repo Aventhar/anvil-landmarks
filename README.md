@@ -264,6 +264,10 @@ the Anvil plugins share, and it follows the note you're reading.
 With Anvil-Layouts or Anvil-Tools installed, their sections sit below Scene: see
 [the Anvil sidebar](#using-it-with-the-other-anvil-plugins). Select a section's heading to fold it.
 
+![A note with a map and an encyclopedia layout, and the Anvil sidebar beside it: the Scene section folded, then Layout with the layout the note uses, This note with its properties, hidden properties, lock and glyphs, and Vault with the last backup, the trash and the spelling list](docs/anvil-sidebar.jpg)
+
+*The Anvil sidebar with all three plugins installed. Scene is folded here; select its heading to open it.*
+
 The Scene section's parts are:
 
 - **View**: switch between the scene's [views](#make-views). **Save as a view** keeps
