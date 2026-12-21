@@ -2622,7 +2622,8 @@ button.lm-recent-color:focus-visible {
  */
 .print .anvil-landmarks .lm-viewer {
 	display: inline-flex;
-	width: var(--lm-print-width, 100%);
+	/* Until it's drawn, its own size, so it's drawn as it is in the note. */
+	width: var(--lm-print-width, var(--lm-viewer-width, 100%));
 	height: var(--lm-print-height, var(--lm-viewer-height, 480px));
 	max-width: none;
 	zoom: min(1, calc(100cqw / var(--lm-print-width, 100cqw)));
