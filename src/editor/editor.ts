@@ -10,6 +10,7 @@
  * Changes wait for Save. See DESIGN.md, The scene editor.
  */
 
+import { makeReorderable } from "../kit/ui/reorder";
 import { differsInView, editView, renameInBase, sameAsEveryView, useForEveryView } from "../scene/view-settings";
 import { angleField } from "../angle-field";
 import { App, ButtonComponent, Component, Menu, Notice, Platform, Setting, TFile, TextComponent, setIcon } from "obsidian";
@@ -261,6 +262,7 @@ export class SceneEditor extends Component {
 		const tools = canvasHead.createDiv({ cls: "lm-editor-tools", attr: { role: "toolbar", "aria-label": "Canvas tools" } });
 		for (const { tool, icon, label } of TOOLS) {
 			const button = tools.createEl("button", { cls: "lm-editor-tool clickable-icon", attr: { "aria-label": label } });
+			button.dataset.anvilItem = tool;
 			setIcon(button, icon);
 			button.addEventListener("click", () => this.setTool(tool));
 			this.toolButtons.set(tool, button);
@@ -269,6 +271,7 @@ export class SceneEditor extends Component {
 			cls: "lm-editor-tool lm-editor-snap clickable-icon",
 			attr: { "aria-label": "Snap to the grid: points put down land on a grid's corners and centers", "aria-pressed": "false" },
 		}));
+		snap.dataset.anvilItem = "snap";
 		setIcon(snap, "magnet");
 		snap.addEventListener("click", () => {
 			this.snapping = !this.snapping;
@@ -276,12 +279,17 @@ export class SceneEditor extends Component {
 			snap.setAttribute("aria-pressed", String(this.snapping));
 		});
 		this.drawToolsEl = tools.createDiv({ cls: "lm-editor-draw-tools", attr: { role: "group", "aria-label": "Drawing tools" } });
+		this.drawToolsEl.dataset.anvilItem = "drawing-tools";
 		for (const { tool, icon, label } of DRAW_TOOLS) {
 			const button = this.drawToolsEl.createEl("button", { cls: "lm-editor-tool clickable-icon", attr: { "aria-label": label } });
 			setIcon(button, icon);
 			button.addEventListener("click", () => this.setSketchTool(tool));
+			button.dataset.anvilItem = tool;
 			this.drawToolButtons.set(tool, button);
 		}
+		// Each in the order the person dragged its buttons into; the drawing tools move as one.
+		makeReorderable(this.app, tools, "anvil-landmarks.editor-tools");
+		makeReorderable(this.app, this.drawToolsEl, "anvil-landmarks.editor-drawing-tools");
 		this.toolHintEl = canvasHead.createDiv({ cls: "lm-editor-tool-hint" });
 		this.canvasEl = canvasPane.createDiv({ cls: "lm-editor-canvas" });
 		this.setTool("select");

@@ -223,6 +223,10 @@ Tips:
 - When the toolbar sits in a strip above or below the picture, the strip also shows
   the pointer's position in picture pixels. That's handy when you type positions by
   hand.
+- Put the toolbar's buttons in the order you like: drag a button onto another. Or
+  right-click a button for **Move left**, **Move right** and **Reset toolbar order**,
+  or press Alt and an arrow key. Every scene's toolbar follows the same order. The
+  editor's canvas tools and drawing tools can be reordered the same way.
 
 ### Open a scene in its own tab
 

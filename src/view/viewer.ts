@@ -15,6 +15,7 @@
  * click.
  */
 
+import { makeReorderable } from "../kit/ui/reorder";
 import { BoxKind, DrawShape, DrawStyle, Drawing, draggedBox, isBoxKind, outline, shapeAt, shapePath, thinned } from "../drawing/model";
 import { fittedSize, setSize } from "./fit-size";
 import { cellsText, gridCount, gridTerrain, ruleGrid } from "../measure/grid-rules";
@@ -600,12 +601,15 @@ export class SceneViewer extends Component {
 		const bar = (this.toolbarEl = parent.createDiv({ cls: "lm-toolbar" }));
 		const button = (icon: string, label: string, action: () => void): HTMLElement => {
 			const el = bar.createEl("button", { cls: "lm-tool clickable-icon", attr: { "aria-label": label } });
+			// Its id for the order the person drags the buttons into.
+			el.dataset.anvilItem = icon;
 			setIcon(el, icon);
 			el.addEventListener("click", action);
 			return el;
 		};
 		button("zoom-out", "Zoom out", () => this.zoomBy(1 / STEP));
 		this.zoomEl = bar.createEl("button", { cls: "lm-tool lm-zoom", text: "100%", attr: { "aria-label": "Show at 100%" } });
+		this.zoomEl.dataset.anvilItem = "zoom-level";
 		this.zoomEl.addEventListener("click", () => this.zoomTo(1));
 		button("zoom-in", "Zoom in", () => this.zoomBy(STEP));
 		button("maximize", "Fit the whole picture", () => this.fitPicture());
@@ -642,6 +646,8 @@ export class SceneViewer extends Component {
 		if (this.options.sidebar) button("panel-right", "Scene sidebar: views, layers and landmarks", this.options.sidebar);
 		if (this.options.edit) button("pencil", "Edit scene", this.options.edit);
 		if (this.options.openInTab) button("external-link", "Open in its own tab", this.options.openInTab);
+		// In the order the person dragged them into, the same on every scene.
+		makeReorderable(this.options.app, bar, "anvil-landmarks.scene-toolbar");
 	}
 
 	private pictureLoaded(img: HTMLImageElement): void {

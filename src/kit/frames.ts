@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.11.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.12.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Picture frames: a picture drawn around a box as its border, cut into corners and
  * edges as CSS's border-image does. An ornate frame, a photo mount or a torn edge,

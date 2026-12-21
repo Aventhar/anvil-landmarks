@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.11.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.12.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 export { type AnvilApi, getApi, onApi, publishApi } from "./registry";
 export * from "./contracts/layouts";
 export * from "./contracts/landmarks";
@@ -16,3 +16,5 @@ export * from "./colors";
 export * from "./palette";
 export * from "./palette-store";
 export * from "./sidebar";
+export * from "./order";
+export * from "./ui/reorder";

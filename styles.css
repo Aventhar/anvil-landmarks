@@ -398,6 +398,19 @@ button.anvil-color-swatch:focus-visible {
 	min-width: 0;
 	max-width: 100%;
 }
+
+/* Toolbar buttons put in another order by dragging: where a dragged one will go. */
+.anvil-reorder-item.is-dragging {
+	opacity: 0.4;
+}
+
+.anvil-reorder-item.is-drop-before {
+	box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.anvil-reorder-item.is-drop-after {
+	box-shadow: inset -2px 0 0 var(--interactive-accent);
+}
 /* anvil-kit:tokens:end */
 
 /* A scene block that can't be shown: what's wrong, and where. */

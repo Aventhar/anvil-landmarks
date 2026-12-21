@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.11.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.12.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The suite's palette, as one plugin holds it: read from `Palettes/palette.json` in
  * the plugin's Anvil folder, watched for changes from any plugin or device, written

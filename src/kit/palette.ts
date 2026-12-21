@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.11.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.12.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The suite's palette: named colors shared by every Anvil plugin, kept in one file
  * in the Anvil folder (`Palettes/palette.json`). See SUITE.md, Data.
