@@ -71,7 +71,7 @@ export function drawWindow(
 	sourcePath: string,
 	owner: Component,
 	place?: WindowPlace
-): void {
+): Promise<void> {
 	// From the contract, the size and place are written as in a block.
 	const asked = place ? { ...place, problems: [] } : contractPlace(spec);
 	const { viewSize, align } = asked;
@@ -145,6 +145,7 @@ export function drawWindow(
 				true
 			);
 		}
+		await viewer.ready;
 	};
 
 	const redraw = debounce(() => void draw(), 300, true);
@@ -158,5 +159,6 @@ export function drawWindow(
 	host.noteIndex.onChange((scenes) => {
 		if (shownPath && scenes.has(shownPath)) redraw();
 	}, life);
-	void draw();
+	// Settled once first drawn: a PDF export waits for it.
+	return draw();
 }

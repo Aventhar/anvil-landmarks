@@ -2595,3 +2595,51 @@ button.lm-recent-color:focus-visible {
 	background: var(--lm-terrain-color);
 	vertical-align: baseline;
 }
+
+/*
+ * Exported to PDF: the scene as the export drew it, without its controls, made smaller
+ * to fit the paper. The page is laid out again at the paper's width when it prints, so
+ * the box keeps the size it was drawn at (--lm-print-width and -height, set once it's
+ * drawn) and is zoomed, which keeps the picture's place and zoom, the overlays and the
+ * scale bar as they were.
+ */
+.print .anvil-landmarks .lm-toolbar,
+.print .anvil-landmarks .lm-strip,
+.print .anvil-landmarks .lm-readout {
+	display: none;
+}
+
+.print .anvil-landmarks {
+	container-type: inline-size;
+}
+
+/*
+ * Kept in one piece, on one page: split across two, the zoomed picture's pins land in
+ * the wrong place and the browser shrinks the whole page to fit them. Placed by its
+ * align: as a line's only content.
+ */
+.print .anvil-landmarks .lm-viewer {
+	display: inline-flex;
+	width: var(--lm-print-width, 100%);
+	height: var(--lm-print-height, var(--lm-viewer-height, 480px));
+	max-width: none;
+	zoom: min(1, calc(100cqw / var(--lm-print-width, 100cqw)));
+	vertical-align: top;
+}
+
+.print .lm-print-center {
+	text-align: center;
+}
+
+.print .lm-print-left {
+	text-align: start;
+}
+
+.print .lm-print-right {
+	text-align: end;
+}
+
+.print .lm-print-center > :not(.lm-viewer),
+.print .lm-print-right > :not(.lm-viewer) {
+	text-align: start;
+}

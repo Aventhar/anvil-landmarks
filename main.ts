@@ -36,7 +36,7 @@ import { SampleReport } from "./src/samples-modal";
 import { findSceneFences } from "./src/scene/fences";
 import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
-import { whenShown } from "./src/view/when-shown";
+import { printReady, printing, whenShown } from "./src/view/when-shown";
 import { SceneViewer, clearFogIn, setLook, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
 import { measuring, onMeasuringChange, setMeasuring } from "./src/measure/current";
 import { unitsApi } from "./src/units-api";
@@ -205,7 +205,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				});
 				// Notes name the note a scene is in, so they're on its first scene, or on the
 				// one whose id they name. Which block this is is known once it's found in the note.
-				void this.blockTarget(source, el, ctx).then((target) => {
+				const found = this.blockTarget(source, el, ctx).then((target) => {
 					viewer.sceneIndex = target?.index ?? null;
 					if (!target) return;
 					const showNotes = (): void => viewer.showLandmarks(block, null, this.noteIndex.forScene(target.file.path, target.index, block.id).landmarks);
@@ -214,14 +214,19 @@ export default class AnvilLandmarksPlugin extends Plugin {
 						if (scenes.has(target.file.path)) showNotes();
 					}, child);
 				});
+				// A PDF export waits for what a block returns: the picture, its layers and its notes.
+				if (printing(el)) return Promise.all([viewer.ready, found]).then(() => printReady(el));
 			} else if (block?.kind === "window") {
 				const child = new MarkdownRenderChild(el);
 				ctx.addChild(child);
 				const { show, focus, zoom, view, study, tour, compare, viewSize, align } = block;
+				let drawn: Promise<void> = Promise.resolve();
 				whenShown(el, child, () => {
-					drawWindow(this.windowHost(), el, { show, focus, zoom, view, study }, ctx.sourcePath, child, { viewSize, align, tour, compare });
+					drawn = drawWindow(this.windowHost(), el, { show, focus, zoom, view, study }, ctx.sourcePath, child, { viewSize, align, tour, compare });
 					if (problems.length) drawProblems(el, problems, true);
 				});
+				// Drawn at once when printing, so this waits for it.
+				if (printing(el)) return drawn.then(() => printReady(el));
 			} else if (problems.length) drawProblems(el, problems, block !== null);
 		});
 
@@ -757,7 +762,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			plugin: LANDMARKS_PLUGIN_ID,
 			pluginVersion: this.manifest.version,
 			apiVersion: LANDMARKS_API_VERSION,
-			render: (el, spec, sourcePath, owner) => drawWindow(this.windowHost(), el, spec, sourcePath, owner),
+			render: (el, spec, sourcePath, owner) => void drawWindow(this.windowHost(), el, spec, sourcePath, owner),
 			units: () => unitsApi(measuring),
 			onUnitsChanged: (callback, owner) => owner.register(onMeasuringChange(callback)),
 		};

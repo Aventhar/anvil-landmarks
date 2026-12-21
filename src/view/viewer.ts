@@ -442,6 +442,9 @@ export class SceneViewer extends Component {
 	private noticeEl!: HTMLElement;
 
 	private picture: Size | null = null;
+	private markReady: () => void = () => {};
+	/** Settled once the picture is drawn and fitted, or can't be: printing waits for it. */
+	readonly ready = new Promise<void>((resolve) => (this.markReady = resolve));
 	private camera: Camera = { x: 0, y: 0, zoom: 1 };
 	/** Whether the user has moved the view since it was fitted, so a resize refits only if not. */
 	private moved = false;
@@ -479,6 +482,8 @@ export class SceneViewer extends Component {
 		// In a note: its own view size, or the picture's shape; either way it follows the note's size.
 		this.sized = !inTab;
 		if (!inTab) root.addClass(`lm-align-${scene.align}`);
+		// Printed, it's placed as a line's content, so where it sits is its block's to say.
+		if (!inTab) this.containerEl.addClass(`lm-print-${scene.align}`);
 
 		this.boxEl = root.createDiv({ cls: "lm-box" });
 		this.areaEl = this.boxEl.createDiv({ cls: "lm-area" });
@@ -512,6 +517,7 @@ export class SceneViewer extends Component {
 			// Nothing to look at: just the reason, without an empty frame.
 			root.remove();
 			this.showNotice(`The picture "${scene.picture}" isn't in the vault. Check its name, or add the file.`, true);
+			this.markReady();
 			return;
 		}
 		const img = this.stageEl.createEl("img", {
@@ -532,6 +538,7 @@ export class SceneViewer extends Component {
 		img.addEventListener("error", () => {
 			root.remove();
 			this.showNotice(`The picture "${file.path}" can't be shown. Is it an image?`, true);
+			this.markReady();
 		});
 
 		this.listen();
@@ -660,6 +667,7 @@ export class SceneViewer extends Component {
 		const compare = this.options.start?.compare ?? this.options.scene.compare;
 		if (compare && !this.options.editing) this.startCompare(compare);
 		this.resumeFog();
+		this.markReady();
 	}
 
 	private showNotice(text: string, error: boolean): void {
