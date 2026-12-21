@@ -73,10 +73,12 @@ export interface LandmarksData {
 	builtInUnits: UnitTweaks;
 	/** The colors last used in drawings, newest first. */
 	recentColors: string[];
+	/** Whether the person has been told, once, that notes still use the old property names. */
+	oldPropertiesTold: boolean;
 }
 
 export function defaultData(): LandmarksData {
-	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), terrains: defaultTerrains(), gridPresets: [], look: blankLook(), builtInUnits: {}, recentColors: [] };
+	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), terrains: defaultTerrains(), gridPresets: [], look: blankLook(), builtInUnits: {}, recentColors: [], oldPropertiesTold: false };
 }
 
 /** Saved settings as this version reads them: anything missing or unknown gets its default. */
@@ -90,6 +92,7 @@ export function migrateData(saved: unknown): LandmarksData {
 	if (MIDDLE_BUTTONS.includes(record.middleButton as MiddleButton)) data.middleButton = record.middleButton as MiddleButton;
 	if (RIGHT_BUTTONS.includes(record.rightButton as RightButton)) data.rightButton = record.rightButton as RightButton;
 	if (typeof record.useToolsFolder === "boolean") data.useToolsFolder = record.useToolsFolder;
+	if (typeof record.oldPropertiesTold === "boolean") data.oldPropertiesTold = record.oldPropertiesTold;
 	data.folder = cleanAnvilFolder(record.folder);
 	if (DECIMALS.includes(record.decimals as Decimals)) data.decimals = record.decimals as Decimals;
 	if (Array.isArray(record.units)) data.units = record.units.map(readUnitDef).filter((u): u is UnitDef => u !== null);

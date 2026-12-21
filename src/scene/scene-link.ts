@@ -1,6 +1,6 @@
 /**
  * Naming one scene among several in a note. A scene block may have an `id`, and a link
- * names it after a #: `show: "[[Saltmarsh#harbor]]"`, `landmark-on: "[[Saltmarsh#harbor]]"`.
+ * names it after a #: `show: "[[Saltmarsh#harbor]]"`, `anv-landmark-on: "[[Saltmarsh#harbor]]"`.
  * A link without a # names the note's first scene, as it always has. Plain code, no
  * Obsidian.
  */

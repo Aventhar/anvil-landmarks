@@ -135,12 +135,12 @@ describe("the published samples", () => {
 	});
 
 	it("place their note landmarks on a sample scene, inside its picture", () => {
-		const landmarkNotes = notes.filter((n) => text(n).includes("landmark-on:"));
+		const landmarkNotes = notes.filter((n) => text(n).includes("anv-landmark-on:"));
 		expect(landmarkNotes.length).toBeGreaterThan(0);
 		let onSeveral = 0;
 		for (const note of landmarkNotes) {
 			const front = parse(/^---\n([\s\S]*?)\n---/.exec(text(note))![1]) as Record<string, unknown>;
-			const on = front["landmark-on"];
+			const on = front["anv-landmark-on"];
 			const links = Array.isArray(on) ? on.map(String) : [String(on)];
 			if (links.length > 1) onSeveral++;
 			links.forEach((link, place) => {

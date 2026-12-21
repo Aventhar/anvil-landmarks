@@ -8,7 +8,7 @@ import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, normalizePath } 
 import { freePath } from "../anvil-folder";
 import { Definitions, applyImport, planImport } from "../measure/exchange";
 import { findSceneFences } from "../scene/fences";
-import { keepOnlyPlace } from "../scene/note-landmark";
+import { NOTE_PROPERTIES, keepOnlyPlace, renameOldProperties } from "../scene/note-landmark";
 import { readSceneBlock } from "../scene/read";
 import { replaceFence, writeScene } from "../scene/write";
 import { findPicture } from "../view/picture";
@@ -187,8 +187,10 @@ export async function importScene(host: SceneExchangeHost, file: TFile, folder: 
 		const made = await app.vault.create(path, repointNote(note.text, map));
 		// On the new scene, never on a note of the same name already here; by its id, if it has one.
 		await app.fileManager.processFrontMatter(made, (fm: Record<string, unknown>) => {
+			// A package from before 1.5.0 has the old names: the new ones, first.
+			renameOldProperties(fm);
 			if (note.place !== undefined) keepOnlyPlace(fm, note.place);
-			fm["landmark-on"] = `[[${app.metadataCache.fileToLinktext(sceneNote, made.path, true)}${importedId ? `#${importedId}` : ""}]]`;
+			fm[NOTE_PROPERTIES.on] = `[[${app.metadataCache.fileToLinktext(sceneNote, made.path, true)}${importedId ? `#${importedId}` : ""}]]`;
 		});
 		notesMade++;
 	}

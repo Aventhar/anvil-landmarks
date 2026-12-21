@@ -4,22 +4,22 @@
  * the properties to write for a landmark. Plain code, no Obsidian.
  *
  * ```yaml
- * landmark-on: "[[Saltmarsh]]"
- * landmark-at: [1240, 860]
- * landmark-icon: lucide:anchor
+ * anv-landmark-on: "[[Saltmarsh]]"
+ * anv-landmark-at: [1240, 860]
+ * anv-landmark-icon: lucide:anchor
  * ```
  *
  * A note names the note its scene is in; the first scene in that note is the one it's
  * on, or the one whose `id` follows a #: `[[Saltmarsh#harbor]]`. Its label is the
- * note's name unless `landmark-label` says otherwise, and its other names are the
+ * note's name unless `anv-landmark-label` says otherwise, and its other names are the
  * note's own `aliases`.
  *
  * A note on several scenes (a town on two maps) lists them, and its places in the same
  * order, one per scene:
  *
  * ```yaml
- * landmark-on: ["[[Saltmarsh]]", "[[Coast#north]]"]
- * landmark-at: ["1240, 860", "310, 95"]
+ * anv-landmark-on: ["[[Saltmarsh]]", "[[Coast#north]]"]
+ * anv-landmark-at: ["1240, 860", "310, 95"]
  * ```
  *
  * Its other landmark- properties are the same on every scene.
@@ -54,36 +54,86 @@ function widthOf(value: unknown): number | null {
 
 /** The property names. Fixed, not settings, so every vault's notes work the same way. */
 export const NOTE_PROPERTIES = {
-	on: "landmark-on",
-	at: "landmark-at",
-	area: "landmark-area",
-	path: "landmark-path",
-	icon: "landmark-icon",
-	layer: "landmark-layer",
-	label: "landmark-label",
-	zoom: "landmark-zoom",
-	color: "landmark-color",
-	size: "landmark-size",
-	labelShown: "landmark-label-shown",
-	labelPosition: "landmark-label-position",
-	labelColor: "landmark-label-color",
-	labelBackground: "landmark-label-background",
-	labelFont: "landmark-label-font",
-	labelSize: "landmark-label-size",
-	status: "landmark-status",
-	number: "landmark-number",
-	terrain: "landmark-terrain",
-	width: "landmark-width",
+	on: "anv-landmark-on",
+	at: "anv-landmark-at",
+	area: "anv-landmark-area",
+	path: "anv-landmark-path",
+	icon: "anv-landmark-icon",
+	layer: "anv-landmark-layer",
+	label: "anv-landmark-label",
+	zoom: "anv-landmark-zoom",
+	color: "anv-landmark-color",
+	size: "anv-landmark-size",
+	labelShown: "anv-landmark-label-shown",
+	labelPosition: "anv-landmark-label-position",
+	labelColor: "anv-landmark-label-color",
+	labelBackground: "anv-landmark-label-background",
+	labelFont: "anv-landmark-label-font",
+	labelSize: "anv-landmark-label-size",
+	status: "anv-landmark-status",
+	number: "anv-landmark-number",
+	terrain: "anv-landmark-terrain",
+	width: "anv-landmark-width",
 } as const;
 
-/** Every landmark- property: what taking a note off its scene removes. */
+/** Every anv-landmark- property: what taking a note off its scene removes. */
 export const ALL_NOTE_PROPERTIES: string[] = Object.values(NOTE_PROPERTIES);
+
+/**
+ * Before 1.5.0 the properties had no anv- prefix: "landmark-at". Those names are still
+ * read, and a note's are renamed whenever Anvil-Landmarks writes to it, or all at once
+ * with the Rename old landmark properties command.
+ */
+export const OLD_NOTE_PROPERTIES: Record<string, string> = Object.fromEntries(ALL_NOTE_PROPERTIES.map((name) => [name.replace(/^anv-/, ""), name]));
+
+/** Whether a note's properties use any of the old names. */
+export function hasOldProperties(frontmatter: Record<string, unknown> | undefined): boolean {
+	return !!frontmatter && Object.keys(frontmatter).some((key) => key in OLD_NOTE_PROPERTIES);
+}
+
+/** A note's properties read with each old name as its new one. Where a note has both, the new one wins. */
+export function currentProperties(frontmatter: Record<string, unknown>): Record<string, unknown> {
+	if (!hasOldProperties(frontmatter)) return frontmatter;
+	const current: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(frontmatter)) {
+		const now = OLD_NOTE_PROPERTIES[key];
+		if (!now) current[key] = value;
+		else if (!(now in frontmatter)) current[now] = value;
+	}
+	return current;
+}
+
+/** The old names where a base names them: in filters, formulas and columns. Longest first, so none stops short. */
+const OLD_IN_BASE = new RegExp(
+	`(?<![\\w-])(${Object.keys(OLD_NOTE_PROPERTIES)
+		.sort((a, b) => b.length - a.length)
+		.join("|")})(?![\\w-])`,
+	"g"
+);
+
+/** A base file's text with the old property names made the new ones, or null when it has none. */
+export function renameOldInBase(text: string): string | null {
+	const renamed = text.replace(OLD_IN_BASE, "anv-$1");
+	return renamed === text ? null : renamed;
+}
+
+/**
+ * Renames a note's old properties to the new names, in place and in the same order.
+ * Where a note has both, the new one is kept. Returns whether anything changed.
+ */
+export function renameOldProperties(frontmatter: Record<string, unknown>): boolean {
+	if (!hasOldProperties(frontmatter)) return false;
+	const current = currentProperties(frontmatter);
+	for (const key of Object.keys(frontmatter)) delete frontmatter[key];
+	Object.assign(frontmatter, current);
+	return true;
+}
 
 /** A landmark that's a note: the same as a block landmark, with the note it is. */
 export interface NoteLandmark extends BlockLandmark {
 	/** The note's path. */
 	note: string;
-	/** Which of the scenes listed in landmark-on this is, from 0; -1 or left out when it names one scene. */
+	/** Which of the scenes listed in anv-landmark-on this is, from 0; -1 or left out when it names one scene. */
 	place?: number;
 }
 
@@ -115,12 +165,13 @@ function aliasesOf(frontmatter: Record<string, unknown>): string[] {
 
 /**
  * The landmark a note's properties describe, or why it can't be placed. Only for a note
- * with `landmark-on`: which scene that names is the caller's to work out.
+ * with `anv-landmark-on`: which scene that names is the caller's to work out.
  */
-export function readNoteLandmark(frontmatter: Record<string, unknown>, note: { path: string; basename: string }, place = -1): NoteRead {
+export function readNoteLandmark(given: Record<string, unknown>, note: { path: string; basename: string }, place = -1): NoteRead {
 	const P = NOTE_PROPERTIES;
-	const given = (value: unknown): boolean => value !== undefined && value !== null && value !== "";
-	const places = ([P.at, P.area, P.path] as const).filter((key) => given(placeValue(frontmatter[key], place)));
+	const frontmatter = currentProperties(given);
+	const has = (value: unknown): boolean => value !== undefined && value !== null && value !== "";
+	const places = ([P.at, P.area, P.path] as const).filter((key) => has(placeValue(frontmatter[key], place)));
 	if (places.length === 0) {
 		if (place >= 0) {
 			return {
@@ -233,25 +284,25 @@ function colorProperty(value: unknown): string {
 	return isColor(color) ? color : "";
 }
 
-/** A note landmark's own label settings, from its landmark-label- properties: none when it has none. */
+/** A note landmark's own label settings, from its anv-landmark-label- properties: none when it has none. */
 function labelLookOf(frontmatter: Record<string, unknown>): { labelLook?: LabelLook } {
-	const look = readLabelLook(frontmatter, "landmark-", () => undefined);
+	const look = readLabelLook(frontmatter, "anv-landmark-", () => undefined);
 	return look ? { labelLook: look } : {};
 }
 
-/** The landmark-label- properties for a landmark's label settings, undefined for each it doesn't set. */
+/** The anv-landmark-label- properties for a landmark's label settings, undefined for each it doesn't set. */
 function labelProperties(look: LabelLook | null | undefined): Record<string, unknown> {
 	const props: Record<string, unknown> = {};
-	for (const key of Object.keys(LABEL_LOOK_KEYS)) props[`landmark-${key}`] = undefined;
-	for (const [key, value] of labelLookEntries(look)) props[`landmark-${key}`] = value;
+	for (const key of Object.keys(LABEL_LOOK_KEYS)) props[`anv-landmark-${key}`] = undefined;
+	for (const [key, value] of labelLookEntries(look)) props[`anv-landmark-${key}`] = value;
 	return props;
 }
 
-/** "1240, 860": a point as one entry of a landmark-at list. */
+/** "1240, 860": a point as one entry of a anv-landmark-at list. */
 const pointEntry = (shape: LandmarkShape): string => (shape.kind === "point" ? `${num(shape.at.x)}, ${num(shape.at.y)}` : pointsText(shape.points));
 
 /**
- * Writes a landmark's place into a note's properties: the whole landmark-at (or -area,
+ * Writes a landmark's place into a note's properties: the whole anv-landmark-at (or -area,
  * -path) for a note on one scene, or its entry in the list for one of several. The
  * other place properties are removed for one scene, and their entry emptied for one
  * of several.
@@ -282,7 +333,7 @@ export function writePlace(frontmatter: Record<string, unknown>, shape: Landmark
 
 /**
  * Takes a note off one of its scenes. On one scene (or the last of several), every
- * landmark- property goes; on several, that scene's entry goes from landmark-on and
+ * landmark- property goes; on several, that scene's entry goes from anv-landmark-on and
  * from the place lists, and a note left on one scene is written as one again.
  */
 export function removePlace(frontmatter: Record<string, unknown>, place: number): void {
@@ -307,7 +358,7 @@ export function removePlace(frontmatter: Record<string, unknown>, place: number)
 
 /**
  * A note on several scenes, made a note on one of them: each place list cut to its
- * entry for `place`, written as a note on one scene writes it. landmark-on is the
+ * entry for `place`, written as a note on one scene writes it. anv-landmark-on is the
  * caller's to set.
  */
 export function keepOnlyPlace(frontmatter: Record<string, unknown>, place: number): void {

@@ -96,7 +96,7 @@ editor and drawing are desktop only.
   size (`color:` and `size:` small, medium or large), and its label's own settings
   under Label in the editor (`label-shown`, `label-position`, `label-color`,
   `label-background`, `label-font`, `label-size`). On a note, each is the same name
-  with `landmark-` in front: `landmark-color`, `landmark-label-position` and so on.
+  with `anv-landmark-` in front: `anv-landmark-color`, `anv-landmark-label-position` and so on.
 - **The box**: the box a scene shows in, styled like a block in Anvil-Layouts: its
   border (width, style and color), corner radius, a shadow, a matte between the border
   and the picture, and the background. The border can be a picture of your own (an
@@ -200,16 +200,16 @@ editor and drawing are desktop only.
 ### Notes, windows and bases
 
 - **Note landmarks**: any note can place itself on a scene with properties,
-  `landmark-on: "[[My map]]"` and `landmark-at: [1240, 860]` (or `landmark-area`,
-  `landmark-path`; and optionally
-  `landmark-icon`, `landmark-layer`, `landmark-label`, `landmark-zoom`,
-  `landmark-color`, `landmark-size`, `landmark-label-shown`, `landmark-label-position`,
-  `landmark-label-color`, `landmark-label-background`, `landmark-label-font`,
-  `landmark-label-size`, `landmark-status`, `landmark-number`). It shows like any landmark,
+  `anv-landmark-on: "[[My map]]"` and `anv-landmark-at: [1240, 860]` (or `anv-landmark-area`,
+  `anv-landmark-path`; and optionally
+  `anv-landmark-icon`, `anv-landmark-layer`, `anv-landmark-label`, `anv-landmark-zoom`,
+  `anv-landmark-color`, `anv-landmark-size`, `anv-landmark-label-shown`, `anv-landmark-label-position`,
+  `anv-landmark-label-color`, `anv-landmark-label-background`, `anv-landmark-label-font`,
+  `anv-landmark-label-size`, `anv-landmark-status`, `anv-landmark-number`). It shows like any landmark,
   and its popup shows the note. Bases, search and the graph see them as ordinary
   properties. On a note's other scenes, add a # and the scene's id:
-  `"[[My map#harbor]]"`. On several scenes, `landmark-on` and `landmark-at` (or
-  `landmark-area`, `landmark-path`) are lists matched by order, one entry per scene;
+  `"[[My map#harbor]]"`. On several scenes, `anv-landmark-on` and `anv-landmark-at` (or
+  `anv-landmark-area`, `anv-landmark-path`) are lists matched by order, one entry per scene;
   the other properties are shared by all of them.
 - **Several scenes in one note**: a scene block can have an `id` (**Name for links**
   in the editor), named after a # in links: `show: "[[Saltmarsh#harbor]]"`. A link
@@ -244,7 +244,7 @@ editor and drawing are desktop only.
   landmarks on a scene. The base's filters decide what shows (unwatered plants, open
   comments, places not yet visited). Its options pick the scene (left empty, the one
   most results are on), properties for labels and icons, and whether the scene's own
-  landmarks show too. Drag a note's landmark to move it (its `landmark-at` is
+  landmarks show too. Drag a note's landmark to move it (its `anv-landmark-at` is
   rewritten), and the toolbar's **Add a landmark note** button makes a new note where
   you click, already placed on the scene.
 
@@ -331,7 +331,7 @@ editor and drawing are desktop only.
   both. `compare: Old map | New map` in a block or a window opens it that way.
 - **Review status**: for comments pinned to a screenshot or a mockup. A landmark's
   `status:` is open or resolved and its `number:` shows on its pin (set both in the
-  editor, or `landmark-status` and `landmark-number` on a note). A comment's popup
+  editor, or `anv-landmark-status` and `anv-landmark-number` on a note). A comment's popup
   has a Resolve or Reopen button, which writes the change back to the block or the
   note; resolved ones fade, with a check when they have no number. The scene
   sidebar counts them ("2 open, 3 resolved"), can hide the resolved ones, and finds
@@ -438,14 +438,17 @@ vault: a scene never loads one from the web.
 
 It writes to notes only when you ask it to:
 
-- **Saving in the scene editor** writes that scene's block, and the `landmark-`
+- **Saving in the scene editor** writes that scene's block, and the `anv-landmark-`
   properties of the landmark notes you changed. A block changed since the editor
   read it isn't overwritten without asking.
 - **Resolve** or **Reopen** in a comment's popup writes its `status:`, in the block or
   the note.
 - **Clearing fog** writes the layer's `cleared:` list, and brushing writes its strokes
   file.
-- **Choose this note's landmark icon** writes that note's `landmark-icon`.
+- **Choose this note's landmark icon** writes that note's `anv-landmark-icon`.
+- **Rename old landmark properties** renames notes' `landmark-` properties (from before
+  1.5.0) to `anv-landmark-`, and the same names in bases, after asking. Old names are
+  read either way, and a note's are renamed whenever Anvil-Landmarks writes to it.
 - **Import scene**, **Import scene from Canvas** and installing the samples add new
   notes. A file already at a path is never replaced.
 

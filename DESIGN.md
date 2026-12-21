@@ -230,7 +230,7 @@ stretch at its own pace.
   to the rest). They share, export and import with units and modes, and scene
   exports carry the terrains their landmarks name.
 - **Areas name a terrain** (`terrain: Swamp`), in the block, as a note's
-  `landmark-terrain`, or in the editor's Terrain menu. Where areas overlap, the
+  `anv-landmark-terrain`, or in the editor's Terrain menu. Where areas overlap, the
   **smallest wins**, so a clearing in a forest is a clearing.
 - **Roads are paths with a terrain**, counted by **width** (`width: 30`, picture
   pixels, 24 when unset): the ground within half the width of the line, rounded at
@@ -274,16 +274,16 @@ in the block's `landmarks:` list.
 **Note landmarks** are notes that place themselves in a scene through properties:
 
 ```yaml
-landmark-on: "[[Saltmarsh]]"
-landmark-at: [1240, 860]
-landmark-icon: lucide:anchor
+anv-landmark-on: "[[Saltmarsh]]"
+anv-landmark-at: [1240, 860]
+anv-landmark-icon: lucide:anchor
 ```
 
 **Property names are fixed**, not chosen in settings: everyone's notes then work the
 same way, and Bases filters and samples can be shared. The names above are working
 names, settled as the build goes; once released, they don't change.
 
-- An area uses `landmark-area` with its points, and a path uses `landmark-path`, each
+- An area uses `anv-landmark-area` with its points, and a path uses `anv-landmark-path`, each
   written as text the way the block writes them: `"950,650 1210,650 1210,1030"`. Not a
   list of lists: Obsidian reads `[[950, 650], …]` as a link, and Properties can't show
   nested lists.
@@ -293,7 +293,7 @@ names, settled as the build goes; once released, they don't change.
 - Because they're properties, the rest of Obsidian sees them: Bases tables, search,
   the graph, and other plugins.
 - **Shown at some zooms only**: `zoom: 150% to 400%` in the block, or
-  `landmark-zoom` in a note, shows a landmark only from one zoom to another (`from
+  `anv-landmark-zoom` in a note, shows a landmark only from one zoom to another (`from
   150%`, `up to 80%`). Street names that come in as you zoom in, regions that go
   away. Layers take `zoom:` too, and a landmark hides with its layer. The editor
   shows what's out of range faded, so it can still be worked on.
@@ -462,7 +462,7 @@ All through the registry and published contracts, as SUITE.md requires.
   - **A scene block in Layouts**, showing a window onto a scene inside a layout: a
     place's card with its own spot on the map, centered on its landmark; a character
     sheet with where they live; a lair's floor plan in a statblock. Note landmarks
-    already keep `landmark-on` and `landmark-at` as properties, which Layouts already
+    already keep `anv-landmark-on` and `anv-landmark-at` as properties, which Layouts already
     reads, so "this note's place" needs no new data, only `render` below. So windows
     (step 10) are built as that call from the start: Landmarks' own window blocks
     and Layouts' scene block draw through the same `render(el, spec, …)`.
@@ -484,7 +484,7 @@ All through the registry and published contracts, as SUITE.md requires.
     palette and theme colors show as they are, opening `ColorPickerModal` with the
     plugin's `PaletteStore`; `colorName` says a palette color by its name.
   - `src/palette-colors.ts` (plain code): the palette as last seen. Writing a scene,
-    its look or a note landmark's `landmark-color` brings references up to date
+    its look or a note landmark's `anv-landmark-color` brings references up to date
     (`currentReferences`: today's name, today's value), never in a sweep.
   - `isColor` accepts variables, `var(--name)` or `var(--name, <color>)`.
   - A color deleted anywhere is baked into the vault's look and grid presets
@@ -520,11 +520,11 @@ options for picking a note and properties.
 
 - **A Landmarks view for any base**: the base's results, shown as landmarks in a
   scene. The options are the scene's note, the position property (default
-  `landmark-at`), and optionally icon and label properties. The base's filters decide
+  `anv-landmark-at`), and optionally icon and label properties. The base's filters decide
   what shows: unvisited places, plants due for water, open review comments, every
   photo Grandma is in.
 - **Click to add**: clicking an empty spot creates a note through `createFileForView`,
-  with `landmark-on` and `landmark-at` already filled in.
+  with `anv-landmark-on` and `anv-landmark-at` already filled in.
 - **Dragging** a landmark in the view updates the note's properties.
 - **The other way round needs nothing new**: note landmarks are ordinary properties, so
   a table or cards view of them works in Bases already.
@@ -637,7 +637,7 @@ the vault doesn't have.
 - **Nothing is overwritten.** A file already in the vault with identical bytes is
   reused. One with the same name but different bytes is saved under a new name, and
   the block's references are rewritten to match.
-- Note landmarks are created beside the scene's note, with `landmark-on` pointing at
+- Note landmarks are created beside the scene's note, with `anv-landmark-on` pointing at
   the new scene, never at a same-named note already in the vault.
 - Units and travel modes are added as a units import would add them.
 - A summary at the end says what was added, what was reused, and what was renamed.
@@ -678,8 +678,8 @@ export. An exported file can be shared on its own: everything the scene needs is
 5. **Note landmarks**: properties, dragging writes them, Make it a note. *Built:
    `src/scene/note-landmark.ts` reads and writes the properties, `src/view/note-index.ts`
    keeps which notes are on which scene from the metadata cache. A note is on the first
-   scene in the note `landmark-on` names. Its label is the note's name unless
-   `landmark-label` says otherwise; its other names are its `aliases`. Its popup shows
+   scene in the note `anv-landmark-on` names. Its label is the note's name unless
+   `anv-landmark-label` says otherwise; its other names are its `aliases`. Its popup shows
    the note (the Anvil-Layouts card comes later). In the editor, notes are listed with
    the block landmarks; moving one, or changing its icon, layer, label or aliases,
    writes its properties on Save; **Take it off the scene** removes its landmark-
@@ -849,19 +849,19 @@ export. An exported file can be shared on its own: everything the scene needs is
       pointed, clicked, never), `label-position` (top, bottom, left, right or a
       corner: `--lm-look-label-x` and `-y`, -1, 0 or 1), `lift`, `label-color`, `label-background` (a color or none),
       `label-font` and `label-size`; what it leaves out follows the vault's, and
-      what that leaves out, the theme. A landmark's own `color:` (`landmark-color`
+      what that leaves out, the theme. A landmark's own `color:` (`anv-landmark-color`
       on a note) colors its pin and outline, and its own `size:` (small, medium,
-      large; `landmark-size` on a note) sizes its pin and icon, set on the mark as
+      large; `anv-landmark-size` on a note) sizes its pin and icon, set on the mark as
       `--lm-mark-pin` and `--lm-mark-icon` over the look's. Its label's own settings
       (`label-shown`, `label-position`, `label-color`, `label-background`,
-      `label-font`, `label-size`; `landmark-label-…` on a note) are a `LabelLook`,
+      `label-font`, `label-size`; `anv-landmark-label-…` on a note) are a `LabelLook`,
       the look's label fields, set on the mark as `--lm-mark-label-*` properties and
       `is-label-*` classes over the viewer's; the editor draws them under Label with
       the same rows, over the scene's look. An area's or path's label with no icon
       stays on its middle unless the landmark sets a position. Study mode's answers
       show their labels whatever the look says.*
     - **Shown at some zooms only**: see Landmarks. *Built: `zoom:` on landmarks and
-      layers, `landmark-zoom` on note landmarks, read by `readZoomRange` in
+      layers, `anv-landmark-zoom` on note landmarks, read by `readZoomRange` in
       `src/scene/values.ts`; set in the editor, and for layers in the sidebar.*
     - **More grids**: dot grids. *Built: `dots 5 mm`, a dot at each corner, bigger
       every N, snapping to the dots. Triangle grids (`triangle 1 in`: rows and two
@@ -881,10 +881,10 @@ export. An exported file can be shared on its own: everything the scene needs is
     Only results that are note landmarks on that scene show; a line under the view
     counts the rest. The toolbar's map-pin-plus button makes a note at the next click
     through `createFileForView`. Dragging a note's landmark rewrites its
-    `landmark-at` (areas and paths move whole), and an icon property can stand in for
-    `landmark-icon`. What to show is worked out in `src/bases/base-plan.ts`, tested on
+    `anv-landmark-at` (areas and paths move whole), and an icon property can stand in for
+    `anv-landmark-icon`. What to show is worked out in `src/bases/base-plan.ts`, tested on
     its own. A position
-    property other than `landmark-at` isn't planned: one name keeps notes readable
+    property other than `anv-landmark-at` isn't planned: one name keeps notes readable
     everywhere.*
 13. **Every icon kind**, through the glyph picker, which moved to anvil-kit in 1.2.0.
     *Built: `src/icon-pick.ts` maps an icon to the picker's tabs and back (lucide ↔
@@ -893,7 +893,7 @@ export. An exported file can be shared on its own: everything the scene needs is
     remembers the last font. A font's characters come from Anvil-Tools' `glyphsOf`;
     without it, the tab says why. The picker opens from a button beside the editor's
     Icon field (block and note landmarks alike), beside a travel mode's Icon, and from
-    the command "Choose this note's landmark icon", which writes `landmark-icon`.*
+    the command "Choose this note's landmark icon", which writes `anv-landmark-icon`.*
 14. **Drawing layers**, saved as SVG. Colors from a simple picker with the
     user's recent ones, line weight, fill and stroke; straight lines, freehand, and
     paths that close by snapping to their first point; circles, ellipses, squares,
@@ -957,7 +957,7 @@ export. An exported file can be shared on its own: everything the scene needs is
     window's own over the scene's; in the contract since kit 1.7.0, written as in a block). Review status built:
     `src/review.ts` (counts, badges, toggling; tested on its own). A landmark's
     `status:` (open or resolved; todo, done, fixed and the like read as one of them)
-    and `number:`, or `landmark-status` and `landmark-number` on a note. Pins show
+    and `number:`, or `anv-landmark-status` and `anv-landmark-number` on a note. Pins show
     the number in a badge (a check when resolved without one); resolved ones fade.
     The popup's Resolve / Reopen writes back: a note's property through
     processFrontMatter, a block's landmark through the vault, found by its place in
@@ -1015,13 +1015,13 @@ Steps 1–5 make a useful plugin. Steps 6–12 are what make it Landmarks.
 
 ## Open questions
 
-- *Answered (1.2.0):* a note in several scenes takes lists in `landmark-on` and
-  `landmark-at` (or `landmark-area`, `landmark-path`) matched by order; a single
-  value works as before. Its other landmark- properties are shared by all its scenes.
+- *Answered (1.2.0):* a note in several scenes takes lists in `anv-landmark-on` and
+  `anv-landmark-at` (or `anv-landmark-area`, `anv-landmark-path`) matched by order; a single
+  value works as before. Its other anv-landmark- properties are shared by all its scenes.
   Taking it off one scene removes that scene's entries, and back to one scene the
   lists become single values again.
 - *Answered (1.2.0):* a scene block can have an `id`, named after a # in links:
-  `show: "[[Saltmarsh#harbor]]"`, `landmark-on: "[[Saltmarsh#harbor]]"`. A link
+  `show: "[[Saltmarsh#harbor]]"`, `anv-landmark-on: "[[Saltmarsh#harbor]]"`. A link
   without a # means the note's first scene. The id is set in the scene editor's "Name
   for links".
 - *Answered (1.2.0):* a link to a landmark is `obsidian://anvil-landmarks?…`, copied

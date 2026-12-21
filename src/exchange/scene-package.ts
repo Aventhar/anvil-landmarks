@@ -126,10 +126,10 @@ export function sceneRefs(scene: Scene): Array<{ role: FileRole; ref: string }> 
 	return refs;
 }
 
-/** `image:<path>` icons in a note's landmark-icon property, as written. */
+/** `image:<path>` icons in a note's anv-landmark-icon property (or the old landmark-icon), as written. */
 export function noteIconRefs(text: string): string[] {
 	const refs: string[] = [];
-	for (const match of text.matchAll(/^landmark-icon:\s*["']?image:([^"'\n]+?)["']?\s*$/gm)) refs.push(match[1].trim());
+	for (const match of text.matchAll(/^(?:anv-)?landmark-icon:\s*["']?image:([^"'\n]+?)["']?\s*$/gm)) refs.push(match[1].trim());
 	return refs;
 }
 
@@ -332,7 +332,7 @@ export function repointScene(scene: Scene, map: Map<string, string>): Scene {
 
 /** A landmark note's text with its icon pictures pointed at where they landed. */
 export function repointNote(text: string, map: Map<string, string>): string {
-	return text.replace(/^(landmark-icon:\s*["']?image:)([^"'\n]+?)(["']?\s*)$/gm, (all, head: string, ref: string, tail: string) =>
+	return text.replace(/^((?:anv-)?landmark-icon:\s*["']?image:)([^"'\n]+?)(["']?\s*)$/gm, (all, head: string, ref: string, tail: string) =>
 		map.has(ref.trim()) ? `${head}${map.get(ref.trim())}${tail}` : all
 	);
 }

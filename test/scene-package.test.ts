@@ -182,6 +182,6 @@ describe("importing a scene", () => {
 
 	it("points a landmark note's icon picture at where it landed", () => {
 		const map = new Map([["Icons/tomato.png", "Anvil/Raster/tomato 2.png"]]);
-		expect(repointNote('landmark-icon: "image:Icons/tomato.png"\nother: x', map)).toBe('landmark-icon: "image:Anvil/Raster/tomato 2.png"\nother: x');
+		expect(repointNote('anv-landmark-icon: "image:Icons/tomato.png"\nother: x', map)).toBe('anv-landmark-icon: "image:Anvil/Raster/tomato 2.png"\nother: x');
 	});
 });

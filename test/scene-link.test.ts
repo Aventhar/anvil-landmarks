@@ -58,9 +58,9 @@ describe("naming one of several scenes in a note", () => {
 
 describe("a note on several scenes", () => {
 	const fm = (): Record<string, unknown> => ({
-		"landmark-on": ["[[Saltmarsh]]", "[[Coast#north]]"],
-		"landmark-at": ["1240, 860", "310, 95"],
-		"landmark-icon": "lucide:house",
+		"anv-landmark-on": ["[[Saltmarsh]]", "[[Coast#north]]"],
+		"anv-landmark-at": ["1240, 860", "310, 95"],
+		"anv-landmark-icon": "lucide:house",
 	});
 
 	it("reads its place on each scene from the matching entry", () => {
@@ -74,41 +74,41 @@ describe("a note on several scenes", () => {
 	});
 
 	it("takes points as lists too", () => {
-		const read = readNoteLandmark({ ...fm(), "landmark-at": [[1240, 860], [310, 95]] }, note, 1);
+		const read = readNoteLandmark({ ...fm(), "anv-landmark-at": [[1240, 860], [310, 95]] }, note, 1);
 		expect(landmarkOf(read)?.shape).toEqual({ kind: "point", at: { x: 310, y: 95 } });
 	});
 
 	it("says which scene has no place, and how to give it one", () => {
-		const short = { ...fm(), "landmark-at": ["1240, 860"] };
+		const short = { ...fm(), "anv-landmark-at": ["1240, 860"] };
 		expect(problemOf(readNoteLandmark(short, note, 1))).toContain("second scene");
 		// One point written as two numbers is one place, not two.
-		expect(problemOf(readNoteLandmark({ ...fm(), "landmark-at": [1240, 860] }, note, 0))).toContain("one entry per scene");
+		expect(problemOf(readNoteLandmark({ ...fm(), "anv-landmark-at": [1240, 860] }, note, 0))).toContain("one entry per scene");
 	});
 
 	it("reads a note on one scene as it always has", () => {
-		const read = readNoteLandmark({ "landmark-on": "[[Saltmarsh]]", "landmark-at": [1240, 860] }, note);
+		const read = readNoteLandmark({ "anv-landmark-on": "[[Saltmarsh]]", "anv-landmark-at": [1240, 860] }, note);
 		expect(landmarkOf(read)?.shape).toEqual({ kind: "point", at: { x: 1240, y: 860 } });
 	});
 
 	it("moves its place on one scene, leaving the other alone", () => {
 		const props = fm();
 		writePlace(props, { kind: "point", at: { x: 400, y: 100 } }, 1);
-		expect(props["landmark-at"]).toEqual(["1240, 860", "400, 100"]);
+		expect(props["anv-landmark-at"]).toEqual(["1240, 860", "400, 100"]);
 		writePlace(props, { kind: "area", points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }] }, 0);
-		expect(props["landmark-area"]).toEqual(["0,0 10,0 10,10", ""]);
-		expect(props["landmark-at"]).toEqual(["", "400, 100"]);
+		expect(props["anv-landmark-area"]).toEqual(["0,0 10,0 10,10", ""]);
+		expect(props["anv-landmark-at"]).toEqual(["", "400, 100"]);
 	});
 
 	it("moves a note on one scene as before", () => {
-		const props: Record<string, unknown> = { "landmark-on": "[[Saltmarsh]]", "landmark-at": [1, 2] };
+		const props: Record<string, unknown> = { "anv-landmark-on": "[[Saltmarsh]]", "anv-landmark-at": [1, 2] };
 		writePlace(props, { kind: "path", points: [{ x: 0, y: 0 }, { x: 5, y: 5 }] }, -1);
-		expect(props).toEqual({ "landmark-on": "[[Saltmarsh]]", "landmark-path": "0,0 5,5" });
+		expect(props).toEqual({ "anv-landmark-on": "[[Saltmarsh]]", "anv-landmark-path": "0,0 5,5" });
 	});
 
 	it("is taken off one scene, and written as a note on one scene when one is left", () => {
 		const props = fm();
 		removePlace(props, 0);
-		expect(props).toEqual({ "landmark-on": "[[Coast#north]]", "landmark-at": [310, 95], "landmark-icon": "lucide:house" });
+		expect(props).toEqual({ "anv-landmark-on": "[[Coast#north]]", "anv-landmark-at": [310, 95], "anv-landmark-icon": "lucide:house" });
 		removePlace(props, -1);
 		expect(props).toEqual({});
 	});
@@ -116,6 +116,6 @@ describe("a note on several scenes", () => {
 	it("keeps only one scene's place, for a note imported onto that scene", () => {
 		const props = fm();
 		keepOnlyPlace(props, 1);
-		expect(props["landmark-at"]).toEqual([310, 95]);
+		expect(props["anv-landmark-at"]).toEqual([310, 95]);
 	});
 });

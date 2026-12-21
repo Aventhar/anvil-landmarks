@@ -59,19 +59,19 @@ describe("review status in a block", () => {
 });
 
 describe("review status on a note", () => {
-	it("is read from landmark-status and landmark-number, and written back", () => {
-		const read = readNoteLandmark({ "landmark-on": "[[Shop]]", "landmark-at": [1, 2], "landmark-status": "Closed", "landmark-number": 7 }, { path: "Comments/Fonts.md", basename: "Fonts" });
+	it("is read from anv-landmark-status and anv-landmark-number, and written back", () => {
+		const read = readNoteLandmark({ "anv-landmark-on": "[[Shop]]", "anv-landmark-at": [1, 2], "anv-landmark-status": "Closed", "anv-landmark-number": 7 }, { path: "Comments/Fonts.md", basename: "Fonts" });
 		if (!("landmark" in read)) throw new Error(read.problem);
 		expect([read.landmark.status, read.landmark.number]).toEqual(["resolved", "7"]);
 		const props = noteProperties(read.landmark, "[[Shop]]", "Fonts");
-		expect([props["landmark-status"], props["landmark-number"]]).toEqual(["resolved", "7"]);
+		expect([props["anv-landmark-status"], props["anv-landmark-number"]]).toEqual(["resolved", "7"]);
 	});
 
 	it("is left off a note that isn't in a review, and a bad one doesn't lose the landmark", () => {
-		const read = readNoteLandmark({ "landmark-on": "[[Shop]]", "landmark-at": [1, 2], "landmark-status": "someday" }, { path: "a.md", basename: "a" });
+		const read = readNoteLandmark({ "anv-landmark-on": "[[Shop]]", "anv-landmark-at": [1, 2], "anv-landmark-status": "someday" }, { path: "a.md", basename: "a" });
 		if (!("landmark" in read)) throw new Error(read.problem);
 		expect(read.landmark.status).toBeNull();
-		expect(noteProperties(read.landmark, "[[Shop]]", "a")["landmark-status"]).toBeUndefined();
+		expect(noteProperties(read.landmark, "[[Shop]]", "a")["anv-landmark-status"]).toBeUndefined();
 	});
 });
 

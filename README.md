@@ -486,7 +486,7 @@ harbor. Links mean the note's first scene. To link to another one, give it a nam
 
 Then add a # and that name to the note's link: windows use
 `show: "[[Saltmarsh#harbor]]"`, and notes placed on that scene use
-`landmark-on: "[[Saltmarsh#harbor]]"`. In a block, the name is `id: harbor`.
+`anv-landmark-on: "[[Saltmarsh#harbor]]"`. In a block, the name is `id: harbor`.
 
 If you rename it later, links that use the old name stop finding the scene.
 Anvil-Landmarks names a scene itself (`scene-2`, `scene-3`) when it needs to, such as
@@ -698,8 +698,8 @@ ordinary properties, so you can list every plant in a garden or every place on a
 1. Open the note you want to place.
 2. Add two properties (with **Add property** from the note's menu, or by typing at the
    top of the note):
-   - `landmark-on`: the note that holds the scene, as a link, such as `[[My map]]`.
-   - `landmark-at`: where it goes, as two numbers in picture pixels, such as
+   - `anv-landmark-on`: the note that holds the scene, as a link, such as `[[My map]]`.
+   - `anv-landmark-at`: where it goes, as two numbers in picture pixels, such as
      `[1240, 860]`.
 3. Open the scene's note. The note shows on the scene as a landmark.
 
@@ -707,15 +707,22 @@ The note goes on the first scene in that note. In the property editor, it looks 
 this when shown as text:
 
 ```yaml
-landmark-on: "[[My map]]"
-landmark-at: [1240, 860]
-landmark-icon: lucide:sprout
+anv-landmark-on: "[[My map]]"
+anv-landmark-at: [1240, 860]
+anv-landmark-icon: lucide:sprout
 ```
 
-For an area or a path, use `landmark-area` or `landmark-path` instead of
-`landmark-at`. Other optional properties include `landmark-icon`, `landmark-layer`,
-`landmark-label`, `landmark-zoom`, `landmark-color` and `landmark-size`. The full list
+For an area or a path, use `anv-landmark-area` or `anv-landmark-path` instead of
+`anv-landmark-at`. Other optional properties include `anv-landmark-icon`, `anv-landmark-layer`,
+`anv-landmark-label`, `anv-landmark-zoom`, `anv-landmark-color` and `anv-landmark-size`. The full list
 is in the [reference](docs/REFERENCE.md#notes-windows-and-bases).
+
+**Notes from before 1.5.0.** Every property an Anvil plugin reads starts with `anv-`,
+so it never mixes with your own. Until 1.5.0 these were named without it:
+`landmark-on`, `landmark-at` and so on. The old names still work, and a note gets the
+new ones whenever Anvil-Landmarks writes to it. To rename them all at once, run
+**Anvil-Landmarks: Rename old landmark properties**. It also updates bases that filter
+on the old names, so they keep finding your notes.
 
 Tips:
 
@@ -725,20 +732,20 @@ Tips:
 - To choose a note's icon without typing, open the note and run
   **Anvil-Landmarks: Choose this note's landmark icon**.
 - To take a note off a scene, select it in the editor and use **Take it off the
-  scene**. The note stays; only its `landmark-` properties are removed.
+  scene**. The note stays; only its `anv-landmark-` properties are removed.
 
 **On a scene that isn't the note's first.** Add a # and the scene's name for links:
-`landmark-on: "[[My map#harbor]]"`. See
+`anv-landmark-on: "[[My map#harbor]]"`. See
 [Put more than one scene in a note](#put-more-than-one-scene-in-a-note).
 
 **On several scenes.** A person in many photos, or a town on a world map and a region
-map: give `landmark-on` and `landmark-at` one entry each per scene, in the same order.
+map: give `anv-landmark-on` and `anv-landmark-at` one entry each per scene, in the same order.
 
 ```yaml
-landmark-on:
+anv-landmark-on:
   - "[[World map]]"
   - "[[Saltmarsh#harbor]]"
-landmark-at:
+anv-landmark-at:
   - 1240, 860
   - 310, 95
 ```
@@ -801,7 +808,7 @@ not yet visited.
    - **Label** and **Icon**: properties to use for each landmark's label and icon.
      Left empty, each note's own.
    - **Show the scene's own landmarks**: also show the landmarks in the block.
-4. Drag a note's landmark to move it. Its `landmark-at` property is rewritten.
+4. Drag a note's landmark to move it. Its `anv-landmark-at` property is rewritten.
 5. To add a note, select **Add a landmark note** on the toolbar, then click where it
    goes. The new note is already placed on the scene.
 
@@ -1002,7 +1009,7 @@ dealt with.
 
 The scene sidebar's **Landmarks** section counts open and resolved comments, can hide
 the resolved ones (**Hide resolved**), and finds comments by number or status. For a
-note landmark, use the `landmark-status` and `landmark-number` properties, and a base
+note landmark, use the `anv-landmark-status` and `anv-landmark-number` properties, and a base
 can list the open ones.
 
 ## Sharing scenes
@@ -1226,6 +1233,7 @@ block.
 | Anvil-Landmarks: Export scene | Saves the scene, with its pictures and drawings, as one file you can share. |
 | Anvil-Landmarks: Export scene to Canvas | Makes a canvas from the scene. |
 | Anvil-Landmarks: Choose this note's landmark icon | Opens the glyph picker for a note that's placed on a scene. |
+| Anvil-Landmarks: Rename old landmark properties | Gives notes from before 1.5.0 the new `anv-landmark-` property names, and updates bases that name the old ones. Asks first. |
 | Anvil-Landmarks: Import scene from Canvas | Makes a scene from the open canvas, or one you choose. |
 | Anvil-Landmarks: Import scene | Brings in a scene file someone sent you. |
 
@@ -1272,7 +1280,7 @@ Scenes work by touch on phones and tablets. You can:
 - Switch views, show and hide layers, and use the scene sidebar.
 - Measure, use study mode, take tours, compare before and after, and clear fog.
 - Resolve and reopen review comments.
-- Type or change a scene's block, and a note's `landmark-` properties, by hand.
+- Type or change a scene's block, and a note's `anv-landmark-` properties, by hand.
 
 Desktop only:
 
@@ -1311,9 +1319,9 @@ original picture, or in the editor, select **Picture** and use **Use the picture
 size**, then move the landmarks.
 
 **My note doesn't show up on the scene.**
-Check that `landmark-on` links to the note that holds the scene, and that the note's
-first scene is the one you mean. The note needs exactly one of `landmark-at`,
-`landmark-area` or `landmark-path`. In the editor, the **Landmarks** list says how many
+Check that `anv-landmark-on` links to the note that holds the scene, and that the note's
+first scene is the one you mean. The note needs exactly one of `anv-landmark-at`,
+`anv-landmark-area` or `anv-landmark-path`. In the editor, the **Landmarks** list says how many
 notes name the scene but can't be placed, and why.
 
 **A landmark doesn't show.**
@@ -1351,7 +1359,7 @@ it's there, then save again. The editor keeps your changes.
 
 Anvil-Landmarks changes your notes only when you ask it to:
 
-- **Saving in the scene editor** writes that scene's block, and the `landmark-`
+- **Saving in the scene editor** writes that scene's block, and the `anv-landmark-`
   properties of note landmarks you changed. If the block changed since the editor read
   it, it asks before overwriting.
 - **Resolve** or **Reopen** in a comment's popup writes its status, in the block or the
@@ -1360,8 +1368,11 @@ Anvil-Landmarks changes your notes only when you ask it to:
   strokes to a file.
 - **Changes in the scene sidebar** (views, layers, the default view) are written into
   the scene's block.
-- **Moving a note landmark in a base** rewrites its `landmark-at`.
-- **Choose this note's landmark icon** writes that note's `landmark-icon`.
+- **Moving a note landmark in a base** rewrites its `anv-landmark-at`.
+- **Choose this note's landmark icon** writes that note's `anv-landmark-icon`.
+- **Rename old landmark properties** renames notes' `landmark-` properties to
+  `anv-landmark-`, and the same names in your bases, after asking. Writing to a note
+  for any of the reasons above also renames its old properties.
 - **Import scene**, **Import scene from Canvas**, **Make it a note** and installing the
   samples add new notes. A file already there is never replaced.
 

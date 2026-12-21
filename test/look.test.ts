@@ -94,8 +94,8 @@ describe("the look", () => {
 		const text = writeScene(block);
 		expect(text).toContain("look:\n  pin: small\n  labels: pointed\n  label-color: \"#222\"\n");
 		expect(readSceneBlock(text).block).toEqual(block);
-		expect(noteProperties(block.landmarks[0], "[[Map]]", "Inn")["landmark-color"]).toBe("crimson");
-		const note = readNoteLandmark({ "landmark-on": "[[Map]]", "landmark-at": [1, 2], "landmark-color": "#0a0" }, { path: "Inn.md", basename: "Inn" });
+		expect(noteProperties(block.landmarks[0], "[[Map]]", "Inn")["anv-landmark-color"]).toBe("crimson");
+		const note = readNoteLandmark({ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-color": "#0a0" }, { path: "Inn.md", basename: "Inn" });
 		expect("landmark" in note && note.landmark.color).toBe("#0a0");
 	});
 

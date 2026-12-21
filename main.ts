@@ -54,7 +54,8 @@ import { iconOfPick, pickOf } from "./src/icon-pick";
 import { lucideId } from "./src/view/marks";
 import { BlockLandmark, Corner, LandmarkIcon, Point, ReviewStatus } from "./src/scene/types";
 import { processNote } from "./src/kit/notes";
-import { NOTE_PROPERTIES, NoteLandmark } from "./src/scene/note-landmark";
+import { NOTE_PROPERTIES, NoteLandmark, currentProperties, hasOldProperties, renameOldProperties } from "./src/scene/note-landmark";
+import { offerRenameOldProperties } from "./src/old-properties";
 import { changeScene } from "./src/sidebar/changes";
 import { viewed } from "./src/scene/view-settings";
 import { LandmarkRef } from "./src/view/landmarks";
@@ -274,17 +275,25 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			},
 		});
 		this.addCommand({
+			id: "rename-old-landmark-properties",
+			name: "Rename old landmark properties",
+			callback: () => void offerRenameOldProperties(this.app),
+		});
+		this.app.workspace.onLayoutReady(() => window.setTimeout(() => void this.tellOfOldProperties(), 3000));
+		this.addCommand({
 			id: "choose-landmark-icon",
 			name: "Choose this note's landmark icon",
 			checkCallback: (checking) => {
 				const file = this.app.workspace.getActiveFile();
-				const frontmatter = file ? this.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
+				const cached = file ? this.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
+				const frontmatter = cached ? currentProperties(cached) : undefined;
 				if (!file || !frontmatter || frontmatter[NOTE_PROPERTIES.on] === undefined) return false;
 				if (!checking) {
 					const value: unknown = frontmatter[NOTE_PROPERTIES.icon];
 					const read = typeof value === "string" && value.trim() ? readIcon(value) : null;
 					this.pickIcon(read && "value" in read ? read.value : null, (icon) => {
 						void this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+							renameOldProperties(fm);
 							fm[NOTE_PROPERTIES.icon] = iconText(icon);
 						});
 					});
@@ -374,6 +383,22 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	async showSidebar(target?: SceneTarget): Promise<void> {
 		await showAnvilSidebar(this.app, SCENE_SECTION_ID);
 		if (target) for (const panel of this.scenePanels) panel.showScene(target.file, target.index);
+	}
+
+	/**
+	 * Once: notes that still use the property names from before 1.5.0 work as they are,
+	 * and can be renamed with a command.
+	 */
+	private async tellOfOldProperties(): Promise<void> {
+		if (this.data.oldPropertiesTold) return;
+		const notes = this.app.vault.getMarkdownFiles().filter((file) => hasOldProperties(this.app.metadataCache.getFileCache(file)?.frontmatter)).length;
+		if (!notes) return;
+		new Notice(
+			`Anvil-Landmarks now names its note properties anv-landmark-on, anv-landmark-at and so on. ${notes === 1 ? "1 note uses" : `${notes} notes use`} the old names, which still work. Run "Rename old landmark properties" to update them and your bases.`,
+			20000
+		);
+		this.data.oldPropertiesTold = true;
+		await this.save();
 	}
 
 	async save(): Promise<void> {
@@ -727,13 +752,14 @@ export default class AnvilLandmarksPlugin extends Plugin {
 
 	/**
 	 * Resolves or reopens a landmark where it's written: a note landmark's own
-	 * landmark-status, or the scene block's landmark, found again by its place.
+	 * anv-landmark-status, or the scene block's landmark, found again by its place.
 	 */
 	async setLandmarkStatus(target: SceneTarget, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus): Promise<void> {
 		if (ref.kind === "note") {
 			const note = this.app.vault.getFileByPath((landmark as NoteLandmark).note ?? landmark.link);
 			if (!note) return void new Notice("The landmark's note isn't in the vault anymore.");
 			await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
+				renameOldProperties(fm);
 				fm[NOTE_PROPERTIES.status] = status;
 			});
 			return;

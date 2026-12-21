@@ -75,7 +75,7 @@ export function labelText(value: string): string {
 
 /**
  * The properties that say where a note is, for a landmark dragged to a new place: its
- * new landmark-at, -area or -path, and undefined for the other two, to remove them.
+ * new anv-landmark-at, -area or -path, and undefined for the other two, to remove them.
  */
 export function placeProperties(shape: LandmarkShape): Record<string, unknown> {
 	const all = noteProperties({ shape, label: "", aliases: [], link: "", icon: null, layer: "", id: "", zoom: null, color: "", size: null, status: null, number: "", terrain: "", width: null }, "", "");

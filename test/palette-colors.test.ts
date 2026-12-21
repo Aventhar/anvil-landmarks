@@ -53,7 +53,7 @@ describe("palette colors in scenes", () => {
 		expect(written).not.toContain("--al-color-");
 		const again = readSceneBlock(written);
 		expect(again.problems).toEqual([]);
-		expect(noteProperties(block.landmarks[0], "Map", "Inn")["landmark-color"]).toBe("var(--anvil-color-ink, #2a2118)");
+		expect(noteProperties(block.landmarks[0], "Map", "Inn")["anv-landmark-color"]).toBe("var(--anvil-color-ink, #2a2118)");
 	});
 
 	it("deleted, are written into the vault's look and grid presets", () => {

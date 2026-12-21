@@ -6,7 +6,7 @@ landmarks in the block below.
 
 Two of the landmarks aren't in the block at all. [[Tomatoes]] and [[Rhubarb]] are
 notes that place themselves on this scene with their own properties: open either one
-and look at `landmark-on` and `landmark-at`. That's what makes them **note landmarks**.
+and look at `anv-landmark-on` and `anv-landmark-at`. That's what makes them **note landmarks**.
 They show up here like any other landmark, and Bases can list them like any other note:
 every plant in the garden, what needs feeding this week, what's been harvested.
 

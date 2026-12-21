@@ -41,10 +41,10 @@ describe("zoom ranges", () => {
 		expect(writeScene(block)).toContain("    zoom: from 150%\n");
 		const again = readSceneBlock(writeScene(block)).block;
 		expect(again).toEqual(block);
-		expect(noteProperties(block.landmarks[0], "[[Map]]", "Hamlet")["landmark-zoom"]).toBe("200% to 800%");
-		const note = readNoteLandmark({ "landmark-on": "[[Map]]", "landmark-at": [1, 2], "landmark-zoom": "from 300%" }, { path: "Hamlet.md", basename: "Hamlet" });
+		expect(noteProperties(block.landmarks[0], "[[Map]]", "Hamlet")["anv-landmark-zoom"]).toBe("200% to 800%");
+		const note = readNoteLandmark({ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-zoom": "from 300%" }, { path: "Hamlet.md", basename: "Hamlet" });
 		expect("landmark" in note && note.landmark.zoom).toEqual({ min: 3, max: null });
-		const bad = readNoteLandmark({ "landmark-on": "[[Map]]", "landmark-at": [1, 2], "landmark-zoom": "soon" }, { path: "Hamlet.md", basename: "Hamlet" });
+		const bad = readNoteLandmark({ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-zoom": "soon" }, { path: "Hamlet.md", basename: "Hamlet" });
 		expect("landmark" in bad && bad.landmark.zoom).toBeNull();
 	});
 });

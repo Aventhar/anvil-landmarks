@@ -4,7 +4,7 @@ import { NoteLandmark, readNoteLandmark } from "../src/scene/note-landmark";
 
 const row = (path: string, scene: string | null, label = "", icon = ""): BaseRow => ({ path, scene, label, icon });
 const noteOn = (path: string, x: number): NoteLandmark => {
-	const read = readNoteLandmark({ "landmark-on": "[[Garden]]", "landmark-at": [x, 10] }, { path, basename: path.replace(/\.md$/, "") });
+	const read = readNoteLandmark({ "anv-landmark-on": "[[Garden]]", "anv-landmark-at": [x, 10] }, { path, basename: path.replace(/\.md$/, "") });
 	if (!("landmark" in read)) throw new Error(read.problem);
 	return read.landmark;
 };
@@ -63,7 +63,7 @@ describe("the notes a base shows", () => {
 
 describe("a note made by clicking on the scene", () => {
 	it("is on the scene, at the rounded point", () => {
-		expect(newNoteProperties("[[Garden]]", { x: 10.4, y: 20.6 })).toEqual({ "landmark-on": "[[Garden]]", "landmark-at": [10, 21] });
+		expect(newNoteProperties("[[Garden]]", { x: 10.4, y: 20.6 })).toEqual({ "anv-landmark-on": "[[Garden]]", "anv-landmark-at": [10, 21] });
 	});
 
 	it("reads back as a note landmark", () => {
@@ -74,12 +74,12 @@ describe("a note made by clicking on the scene", () => {
 
 describe("a note landmark dragged in the view", () => {
 	it("writes its new point and clears the other places", () => {
-		expect(placeProperties({ kind: "point", at: { x: 12, y: 34 } })).toEqual({ "landmark-at": [12, 34], "landmark-area": undefined, "landmark-path": undefined });
+		expect(placeProperties({ kind: "point", at: { x: 12, y: 34 } })).toEqual({ "anv-landmark-at": [12, 34], "anv-landmark-area": undefined, "anv-landmark-path": undefined });
 	});
 
 	it("writes a moved area as its points", () => {
 		const area = placeProperties({ kind: "area", points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }] });
-		expect(area["landmark-area"]).toBe("0,0 10,0 10,10");
-		expect(area["landmark-at"]).toBeUndefined();
+		expect(area["anv-landmark-area"]).toBe("0,0 10,0 10,10");
+		expect(area["anv-landmark-at"]).toBeUndefined();
 	});
 });

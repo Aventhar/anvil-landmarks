@@ -119,7 +119,7 @@ Lantern Rock. It's named `harbor` with `id:` (**Name for links** in the editor),
 links can pick it out with a #: `[[The Ashen Reach#harbor]]`. A link without a # still
 means the map above.
 
-- [[Lantern Rock]] is one note on both scenes: its `landmark-on` and `landmark-at` are
+- [[Lantern Rock]] is one note on both scenes: its `anv-landmark-on` and `anv-landmark-at` are
   lists, matched by order, one entry for the map and one for the chart.
 - [[Port Halloway]] has a window onto this chart, by its name.
 - The chart has its own scale, 100 px = 3 mi, from its scale bar. Measure the channel

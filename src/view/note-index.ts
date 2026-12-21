@@ -5,7 +5,7 @@
  */
 
 import { App, CachedMetadata, Component, TFile, debounce } from "obsidian";
-import { NOTE_PROPERTIES, NoteLandmark, readNoteLandmark } from "../scene/note-landmark";
+import { NOTE_PROPERTIES, NoteLandmark, currentProperties, readNoteLandmark } from "../scene/note-landmark";
 import { firstSceneIndex, sceneKey, sceneKeys, sceneLinkParts } from "../scene/scene-link";
 
 /** A note that names a scene but can't be placed on it, and why. */
@@ -21,31 +21,34 @@ export interface SceneNotes {
 
 const EMPTY: SceneNotes = { landmarks: [], problems: [] };
 
-/** One scene a note's `landmark-on` names: its note (null when there's no such note) and its id, "" for the first. */
+/** One scene a note's `anv-landmark-on` names: its note (null when there's no such note) and its id, "" for the first. */
 export interface SceneTarget {
 	note: TFile | null;
 	scene: string;
 }
 
 /**
- * The scenes `landmark-on` names, in order, resolved as links from the note it's in:
+ * The scenes `anv-landmark-on` names, in order, resolved as links from the note it's in:
  * one for a single value, one per entry for a list. Empty when it names none.
  */
 export function sceneTargetsOf(app: App, file: TFile, cache: CachedMetadata): SceneTarget[] {
-	const value = cache.frontmatter?.[NOTE_PROPERTIES.on] as unknown;
+	const frontmatter = cache.frontmatter;
+	// The name the note uses: the new one, or the old one from before 1.5.0.
+	const name = frontmatter?.[NOTE_PROPERTIES.on] !== undefined ? NOTE_PROPERTIES.on : NOTE_PROPERTIES.on.replace(/^anv-/, "");
+	const value = frontmatter?.[name] as unknown;
 	if (value === undefined || value === null || value === "") return [];
 	const entries = Array.isArray(value) ? value : [value];
 	return entries.map((entry, i) => {
 		// Written as a link, Obsidian has already found it; plain text is looked up the same way.
-		const key = Array.isArray(value) ? `${NOTE_PROPERTIES.on}.${i}` : NOTE_PROPERTIES.on;
-		const link = cache.frontmatterLinks?.find((l) => l.key === key || (!Array.isArray(value) && l.key.startsWith(`${NOTE_PROPERTIES.on}.`)));
+		const key = Array.isArray(value) ? `${name}.${i}` : name;
+		const link = cache.frontmatterLinks?.find((l) => l.key === key || (!Array.isArray(value) && l.key.startsWith(`${name}.`)));
 		const written = typeof entry === "string" ? entry : typeof entry === "number" ? String(entry) : "";
 		const { note, scene } = sceneLinkParts(link ? `[[${link.link}]]` : written);
 		return { note: note ? app.metadataCache.getFirstLinkpathDest(note, file.path) : null, scene };
 	});
 }
 
-/** The note `landmark-on` names (the first, for a list), resolved as a link from the note it's in. */
+/** The note `anv-landmark-on` names (the first, for a list), resolved as a link from the note it's in. */
 export function sceneNoteOf(app: App, file: TFile, cache: CachedMetadata): TFile | null {
 	return sceneTargetsOf(app, file, cache)[0]?.note ?? null;
 }
@@ -146,7 +149,7 @@ export class NoteLandmarkIndex extends Component {
 		const next = new Map<string, SceneNotes>();
 		for (const file of this.app.vault.getMarkdownFiles()) {
 			const cache = this.app.metadataCache.getFileCache(file);
-			const frontmatter = cache?.frontmatter;
+			const frontmatter = cache?.frontmatter ? currentProperties(cache.frontmatter) : undefined;
 			if (!cache || !frontmatter || frontmatter[NOTE_PROPERTIES.on] === undefined) continue;
 			const targets = sceneTargetsOf(this.app, file, cache);
 			const several = Array.isArray(frontmatter[NOTE_PROPERTIES.on]);

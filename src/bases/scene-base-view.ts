@@ -7,7 +7,7 @@
  * result that's a note landmark on it shows where its landmark- properties put it;
  * the scene's own block landmarks show too if the options say so. A toolbar button
  * makes a new note at a clicked spot, through Bases' own new-note flow, with
- * landmark-on and landmark-at filled in, and dragging a note's landmark moves it,
+ * anv-landmark-on and anv-landmark-at filled in, and dragging a note's landmark moves it,
  * rewriting its place.
  */
 
@@ -18,7 +18,7 @@ import { SceneViewer } from "../view/viewer";
 import { SceneTarget } from "../editor/save";
 import { WindowHost, sceneIn } from "../window";
 import { BaseRow, baseNotes, chooseScene, labelText, newNoteProperties, notShown } from "./base-plan";
-import { writePlace } from "../scene/note-landmark";
+import { renameOldProperties, writePlace } from "../scene/note-landmark";
 import { LandmarkShape } from "../scene/types";
 
 export const BASES_VIEW_ID = "anvil-landmarks-scene";
@@ -121,7 +121,7 @@ export class SceneBaseView extends BasesView {
 			this.holderEl.createDiv({
 				cls: "lm-viewer-notice",
 				text: !path
-					? "None of these results is a landmark on a scene. Pick a scene in this view's options, or filter for notes with landmark-on."
+					? "None of these results is a landmark on a scene. Pick a scene in this view's options, or filter for notes with anv-landmark-on."
 					: `${file?.basename ?? path} has no scene. Pick a note with a scene in this view's options.`,
 			});
 			return;
@@ -160,13 +160,16 @@ export class SceneBaseView extends BasesView {
 		}
 	}
 
-	/** A note landmark dragged to a new place: its landmark-at (or -area, -path) rewritten, nothing else. */
+	/** A note landmark dragged to a new place: its anv-landmark-at (or -area, -path) rewritten, nothing else. */
 	private async moveNote(path: string, shape: LandmarkShape, place: number): Promise<void> {
 		const file = this.app.vault.getFileByPath(path);
 		if (!file) return;
 		try {
 			// On one of several scenes, only that scene's entry moves.
-			await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => writePlace(frontmatter, shape, place));
+			await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+				renameOldProperties(frontmatter);
+				writePlace(frontmatter, shape, place);
+			});
 		} catch (error) {
 			console.error(`Anvil-Landmarks: moving the landmark in ${path} failed`, error);
 			new Notice(`Couldn't move ${file.basename}: its properties couldn't be written.`);

@@ -1,8 +1,8 @@
 ---
 tags: [landmarks-sample]
-landmark-on: "[[Kitchen Garden]]"
-landmark-at: [1140, 215]
-landmark-icon: lucide:sprout
+anv-landmark-on: "[[Kitchen Garden]]"
+anv-landmark-at: [1140, 215]
+anv-landmark-icon: lucide:sprout
 sown: 2026-03-10
 variety: Gardener's Delight
 ---

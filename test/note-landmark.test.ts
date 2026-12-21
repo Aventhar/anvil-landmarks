@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeNote, noteDraft, sameNotes, landmarkGroups, validSelection, NoteDraft } from "../src/editor/draft";
 import { readSceneBlock } from "../src/scene/read";
-import { NoteLandmark, noteNameFor, noteProperties, pointsText, readNoteLandmark } from "../src/scene/note-landmark";
+import { NoteLandmark, hasOldProperties, noteNameFor, noteProperties, pointsText, readNoteLandmark, renameOldInBase, renameOldProperties } from "../src/scene/note-landmark";
 import { Scene } from "../src/scene/types";
 
 const note = { path: "Garden/Tomatoes.md", basename: "Tomatoes" };
@@ -10,7 +10,7 @@ const problemOf = (read: ReturnType<typeof readNoteLandmark>): string => ("probl
 describe("reading a note's landmark properties", () => {
 	it("reads a point, its icon, layer, label and aliases", () => {
 		const read = readNoteLandmark(
-			{ "landmark-on": "[[Kitchen Garden]]", "landmark-at": [1140, 215], "landmark-icon": "lucide:sprout", "landmark-layer": "Beds", aliases: ["Toms", "Love apples"] },
+			{ "anv-landmark-on": "[[Kitchen Garden]]", "anv-landmark-at": [1140, 215], "anv-landmark-icon": "lucide:sprout", "anv-landmark-layer": "Beds", aliases: ["Toms", "Love apples"] },
 			note
 		);
 		expect(read).toEqual({
@@ -35,39 +35,39 @@ describe("reading a note's landmark properties", () => {
 	});
 
 	it("reads a point written as text, an area, a path, and a label of its own", () => {
-		expect(readNoteLandmark({ "landmark-at": "10, 20" }, note)).toMatchObject({ landmark: { shape: { kind: "point", at: { x: 10, y: 20 } } } });
-		expect(readNoteLandmark({ "landmark-area": "950,650 1210,650 1210,1030 950,1030" }, note)).toMatchObject({ landmark: { shape: { kind: "area" } } });
-		expect(readNoteLandmark({ "landmark-path": "0,0 10,10", "landmark-label": "Path to the shed", alias: "Shed path" }, note)).toMatchObject({
+		expect(readNoteLandmark({ "anv-landmark-at": "10, 20" }, note)).toMatchObject({ landmark: { shape: { kind: "point", at: { x: 10, y: 20 } } } });
+		expect(readNoteLandmark({ "anv-landmark-area": "950,650 1210,650 1210,1030 950,1030" }, note)).toMatchObject({ landmark: { shape: { kind: "area" } } });
+		expect(readNoteLandmark({ "anv-landmark-path": "0,0 10,10", "anv-landmark-label": "Path to the shed", alias: "Shed path" }, note)).toMatchObject({
 			landmark: { shape: { kind: "path" }, label: "Path to the shed", aliases: ["Shed path"] },
 		});
 	});
 
 	it("says why a note can't be placed", () => {
-		expect(problemOf(readNoteLandmark({ "landmark-on": "[[X]]" }, note))).toMatch(/has no place/);
-		expect(problemOf(readNoteLandmark({ "landmark-at": [1, 2], "landmark-area": "0,0 1,0 1,1" }, note))).toMatch(/more than one place/);
-		expect(problemOf(readNoteLandmark({ "landmark-at": "here" }, note))).toMatch(/^landmark-at should be two numbers/);
-		expect(problemOf(readNoteLandmark({ "landmark-area": "0,0 1,1" }, note))).toMatch(/at least 3 points/);
+		expect(problemOf(readNoteLandmark({ "anv-landmark-on": "[[X]]" }, note))).toMatch(/has no place/);
+		expect(problemOf(readNoteLandmark({ "anv-landmark-at": [1, 2], "anv-landmark-area": "0,0 1,0 1,1" }, note))).toMatch(/more than one place/);
+		expect(problemOf(readNoteLandmark({ "anv-landmark-at": "here" }, note))).toMatch(/^anv-landmark-at should be two numbers/);
+		expect(problemOf(readNoteLandmark({ "anv-landmark-area": "0,0 1,1" }, note))).toMatch(/at least 3 points/);
 	});
 
 	it("keeps a landmark whose icon can't be read, with the default icon", () => {
-		expect(readNoteLandmark({ "landmark-at": [1, 2], "landmark-icon": "image:clip.webm" }, note)).toMatchObject({ landmark: { icon: null } });
+		expect(readNoteLandmark({ "anv-landmark-at": [1, 2], "anv-landmark-icon": "image:clip.webm" }, note)).toMatchObject({ landmark: { icon: null } });
 	});
 });
 
 describe("writing a note's landmark properties", () => {
-	const landmark = (readNoteLandmark({ "landmark-at": [1140, 215], "landmark-icon": "emoji:🍅" }, note) as { landmark: NoteLandmark }).landmark;
+	const landmark = (readNoteLandmark({ "anv-landmark-at": [1140, 215], "anv-landmark-icon": "emoji:🍅" }, note) as { landmark: NoteLandmark }).landmark;
 
 	it("writes what's set and removes what isn't", () => {
 		expect(noteProperties(landmark, "[[Kitchen Garden]]", "Tomatoes")).toEqual({
-			"landmark-on": "[[Kitchen Garden]]",
-			"landmark-at": [1140, 215],
-			"landmark-area": undefined,
-			"landmark-path": undefined,
-			"landmark-icon": "emoji:🍅",
-			"landmark-layer": undefined,
-			"landmark-label": undefined,
+			"anv-landmark-on": "[[Kitchen Garden]]",
+			"anv-landmark-at": [1140, 215],
+			"anv-landmark-area": undefined,
+			"anv-landmark-path": undefined,
+			"anv-landmark-icon": "emoji:🍅",
+			"anv-landmark-layer": undefined,
+			"anv-landmark-label": undefined,
 		});
-		expect(noteProperties({ ...landmark, label: "Cherry tomatoes" }, "", "Tomatoes")["landmark-label"]).toBe("Cherry tomatoes");
+		expect(noteProperties({ ...landmark, label: "Cherry tomatoes" }, "", "Tomatoes")["anv-landmark-label"]).toBe("Cherry tomatoes");
 		expect(pointsText([{ x: 1, y: 2.5 }, { x: 3, y: 4 }])).toBe("1,2.5 3,4");
 	});
 
@@ -80,30 +80,30 @@ describe("writing a note's landmark properties", () => {
 });
 
 describe("a note landmark's pin size", () => {
-	it("is read from landmark-size and written back", () => {
-		const read = readNoteLandmark({ "landmark-on": "[[Map]]", "landmark-at": [1, 2], "landmark-size": "small" }, note);
+	it("is read from anv-landmark-size and written back", () => {
+		const read = readNoteLandmark({ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-size": "small" }, note);
 		if ("problem" in read) throw new Error(read.problem);
 		expect(read.landmark.size).toBe("small");
-		expect(noteProperties(read.landmark, "[[Map]]", "Tomatoes")["landmark-size"]).toBe("small");
-		const bad = readNoteLandmark({ "landmark-on": "[[Map]]", "landmark-at": [1, 2], "landmark-size": "enormous" }, note);
+		expect(noteProperties(read.landmark, "[[Map]]", "Tomatoes")["anv-landmark-size"]).toBe("small");
+		const bad = readNoteLandmark({ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-size": "enormous" }, note);
 		expect("landmark" in bad && bad.landmark.size).toBeNull();
-		expect("landmark" in bad && noteProperties(bad.landmark, "[[Map]]", "Tomatoes")["landmark-size"]).toBeUndefined();
+		expect("landmark" in bad && noteProperties(bad.landmark, "[[Map]]", "Tomatoes")["anv-landmark-size"]).toBeUndefined();
 	});
 });
 
 describe("a note landmark's label settings", () => {
-	it("are read from landmark-label- properties and written back", () => {
+	it("are read from anv-landmark-label- properties and written back", () => {
 		const read = readNoteLandmark(
-			{ "landmark-on": "[[Map]]", "landmark-at": [1, 2], "landmark-label-position": "right", "landmark-label-shown": "hover", "landmark-label-size": "huge" },
+			{ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-label-position": "right", "anv-landmark-label-shown": "hover", "anv-landmark-label-size": "huge" },
 			note
 		);
 		if ("problem" in read) throw new Error(read.problem);
 		expect(read.landmark.labelLook).toMatchObject({ labels: "pointed", labelPosition: "right", labelSize: null });
 		const props = noteProperties(read.landmark, "[[Map]]", "Tomatoes");
-		expect(props["landmark-label-position"]).toBe("right");
-		expect(props["landmark-label-shown"]).toBe("pointed");
-		expect(props["landmark-label-color"]).toBeUndefined();
-		expect("landmark-label-color" in props).toBe(true);
+		expect(props["anv-landmark-label-position"]).toBe("right");
+		expect(props["anv-landmark-label-shown"]).toBe("pointed");
+		expect(props["anv-landmark-label-color"]).toBeUndefined();
+		expect("anv-landmark-label-color" in props).toBe(true);
 	});
 });
 
@@ -154,8 +154,8 @@ landmarks:
 
 	it("lists notes with block landmarks, and leaves out those taken off", () => {
 		const s = scene();
-		const a = noteDraft((readNoteLandmark({ "landmark-at": [1, 1] }, note) as { landmark: NoteLandmark }).landmark);
-		const b = noteDraft((readNoteLandmark({ "landmark-at": [2, 2], "landmark-layer": "Beds" }, { path: "B.md", basename: "B" }) as { landmark: NoteLandmark }).landmark);
+		const a = noteDraft((readNoteLandmark({ "anv-landmark-at": [1, 1] }, note) as { landmark: NoteLandmark }).landmark);
+		const b = noteDraft((readNoteLandmark({ "anv-landmark-at": [2, 2], "anv-landmark-layer": "Beds" }, { path: "B.md", basename: "B" }) as { landmark: NoteLandmark }).landmark);
 		expect(landmarkGroups(s, [a, b])).toEqual([
 			{ layer: "", indexes: [], notes: [0] },
 			{ layer: "Beds", indexes: [0], notes: [1] },
@@ -168,5 +168,31 @@ landmarks:
 		expect(validSelection(s, { kind: "note", index: 1 }, [a, b])).toEqual({ kind: "scene" });
 		expect(validSelection(s, { kind: "note", index: 0 }, [a, b])).toEqual({ kind: "note", index: 0 });
 		expect(sameNotes([a], [noteDraft(a.landmark)])).toBe(true);
+	});
+});
+
+describe("the property names from before 1.5.0", () => {
+	const note = { path: "Places/Harbor.md", basename: "Harbor" };
+
+	it("are still read, the new ones winning where a note has both", () => {
+		const read = readNoteLandmark({ "landmark-on": "[[Saltmarsh]]", "landmark-at": [10, 20], "landmark-label": "Old", "anv-landmark-label": "New" }, note);
+		expect("landmark" in read && read.landmark.shape).toEqual({ kind: "point", at: { x: 10, y: 20 } });
+		expect("landmark" in read && read.landmark.label).toBe("New");
+		expect(hasOldProperties({ "landmark-on": "x" })).toBe(true);
+		expect(hasOldProperties({ "landmark-notes": "mine", "anv-landmark-on": "x" })).toBe(false);
+	});
+
+	it("are renamed in place, in order, leaving other properties alone", () => {
+		const fm: Record<string, unknown> = { tags: ["port"], "landmark-on": "[[Saltmarsh]]", "landmark-at": [1, 2], "landmark-notes": "mine", "anv-landmark-icon": "lucide:anchor", "landmark-icon": "lucide:ship" };
+		expect(renameOldProperties(fm)).toBe(true);
+		expect(Object.keys(fm)).toEqual(["tags", "anv-landmark-on", "anv-landmark-at", "landmark-notes", "anv-landmark-icon"]);
+		expect(fm["anv-landmark-icon"]).toBe("lucide:anchor");
+		expect(renameOldProperties(fm)).toBe(false);
+	});
+
+	it("are renamed in bases, wherever a base names them", () => {
+		const base = 'filters:\n  and:\n    - note["landmark-on"] != null\n    - landmark-label-color.isEmpty()\norder:\n  - note.landmark-at\n  - anv-landmark-icon\n  - my-landmark-on\n';
+		expect(renameOldInBase(base)).toBe('filters:\n  and:\n    - note["anv-landmark-on"] != null\n    - anv-landmark-label-color.isEmpty()\norder:\n  - note.anv-landmark-at\n  - anv-landmark-icon\n  - my-landmark-on\n');
+		expect(renameOldInBase("views: []\n")).toBeNull();
 	});
 });

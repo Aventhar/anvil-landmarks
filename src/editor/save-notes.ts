@@ -6,7 +6,7 @@
 
 import { App, TFile, normalizePath } from "obsidian";
 import { freePath } from "../anvil-folder";
-import { NOTE_PROPERTIES, noteNameFor, noteProperties, removePlace, writePlace } from "../scene/note-landmark";
+import { NOTE_PROPERTIES, noteNameFor, noteProperties, removePlace, renameOldProperties, writePlace } from "../scene/note-landmark";
 import { NoteDraft } from "./draft";
 
 export interface NotesSaved {
@@ -22,7 +22,7 @@ export function plannedNotePath(app: App, sceneFile: TFile, label: string, taken
 	return freePath(normalizePath(`${folder}${noteNameFor(label)}.md`), (p) => app.vault.getAbstractFileByPath(p) !== null || taken(p));
 }
 
-/** The link a note's landmark-on holds to the scene's note, as Obsidian would write it from there. */
+/** The link a note's anv-landmark-on holds to the scene's note, as Obsidian would write it from there. */
 function sceneLink(app: App, sceneFile: TFile, from: string, sceneId: string): string {
 	return `[[${app.metadataCache.fileToLinktext(sceneFile, from, true)}${sceneId ? `#${sceneId}` : ""}]]`;
 }
@@ -65,6 +65,8 @@ export async function writeNotes(app: App, sceneFile: TFile, drafts: NoteDraft[]
 			}
 			const place = landmark.place ?? -1;
 			await app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+				// Written with the new names only: a note never has both.
+				renameOldProperties(fm);
 				// On one of several scenes, it's taken off only this one.
 				if (draft.removed) {
 					removePlace(fm, place);
