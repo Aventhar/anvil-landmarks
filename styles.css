@@ -2615,6 +2615,13 @@ button.lm-recent-color:focus-visible {
 	container-type: inline-size;
 }
 
+/* Soft shadows come out of the PDF as hard gray boxes, so they're left out. */
+.print .anvil-landmarks .lm-scale-bar,
+.print .anvil-landmarks .lm-mark-pin,
+.print .anvil-landmarks .lm-mark-label {
+	box-shadow: none;
+}
+
 /*
  * Kept in one piece, on one page: split across two, the zoomed picture's pins land in
  * the wrong place and the browser shrinks the whole page to fit them. Placed by its
