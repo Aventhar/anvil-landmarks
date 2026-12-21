@@ -171,7 +171,6 @@ export class SceneView extends ItemView {
 				inTab: true,
 				camera,
 				edit: edit ? () => edit(file, index) : undefined,
-				sidebar: this.sidebar ? () => this.sidebar?.(file, index) : undefined,
 				notes,
 				start: focus ? { focus, zoom: null, study: null, closeUp: true } : undefined,
 				copyLink: this.copyLink ? (ref, landmark) => this.copyLink?.({ file, index }, ref, landmark) : undefined,

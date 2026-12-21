@@ -5,7 +5,7 @@
  */
 
 import { App, CachedMetadata, Component, TFile, debounce } from "obsidian";
-import { NOTE_PROPERTIES, NoteLandmark, currentProperties, readNoteLandmark } from "../scene/note-landmark";
+import { NOTE_PROPERTIES, NoteLandmark, currentProperties, nameInNote, readNoteLandmark } from "../scene/note-landmark";
 import { firstSceneIndex, sceneKey, sceneKeys, sceneLinkParts } from "../scene/scene-link";
 
 /** A note that names a scene but can't be placed on it, and why. */
@@ -33,8 +33,9 @@ export interface SceneTarget {
  */
 export function sceneTargetsOf(app: App, file: TFile, cache: CachedMetadata): SceneTarget[] {
 	const frontmatter = cache.frontmatter;
-	// The name the note uses: the new one, or the old one from before 1.5.0.
-	const name = frontmatter?.[NOTE_PROPERTIES.on] !== undefined ? NOTE_PROPERTIES.on : NOTE_PROPERTIES.on.replace(/^anv-/, "");
+	// The name the note uses: the one in use, or an old one.
+	const name = nameInNote(frontmatter, "on");
+	if (!name) return [];
 	const value = frontmatter?.[name] as unknown;
 	if (value === undefined || value === null || value === "") return [];
 	const entries = Array.isArray(value) ? value : [value];

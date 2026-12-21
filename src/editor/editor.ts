@@ -2470,7 +2470,7 @@ export class SceneEditor extends Component {
 
 		new Setting(el)
 			.setName("Take it off the scene")
-			.setDesc("Saving removes its landmark- properties. The note itself stays, with everything else in it.")
+			.setDesc("Saving removes its landmark properties. The note itself stays, with everything else in it.")
 			.addButton((b) =>
 				b
 					.setButtonText("Take it off")

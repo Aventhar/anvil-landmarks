@@ -15,7 +15,7 @@ import { EditorState } from "./src/editor/editor";
 import { EDITOR_VIEW_TYPE, EditorViewState, SceneEditorModal, SceneEditorView } from "./src/editor/hosts";
 import { SceneTarget, ask, askUnsaved, currentText, writeSceneToNote } from "./src/editor/save";
 import { openFloatingOverFullScreen } from "./src/editor/window-float";
-import { DATA_VERSION, EditorMode, LandmarksData, defaultData, migrateData } from "./src/settings";
+import { DATA_VERSION, EditorMode, LandmarksData, defaultData, migrateData, renameNoteProperty, setNotePrefix } from "./src/settings";
 import { AnvilToolsApi, TOOLS_API_VERSION, TOOLS_PLUGIN_ID } from "./src/kit/contracts/tools";
 import { ANVIL_SUBFOLDERS, anvilSubfolderOf, cleanAnvilFolder } from "./src/kit/folders";
 import { PaletteColor } from "./src/kit/palette";
@@ -54,7 +54,7 @@ import { iconOfPick, pickOf } from "./src/icon-pick";
 import { lucideId } from "./src/view/marks";
 import { BlockLandmark, Corner, LandmarkIcon, Point, ReviewStatus } from "./src/scene/types";
 import { processNote } from "./src/kit/notes";
-import { NOTE_PROPERTIES, NoteLandmark, currentProperties, hasOldProperties, renameOldProperties } from "./src/scene/note-landmark";
+import { NOTE_PROPERTIES, NoteLandmark, NotePropertyKey, currentProperties, hasOldProperties, renameOldProperties, setNoteProperties } from "./src/scene/note-landmark";
 import { offerRenameOldProperties } from "./src/old-properties";
 import { changeScene } from "./src/sidebar/changes";
 import { viewed } from "./src/scene/view-settings";
@@ -99,6 +99,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		setMouseButtons(this.data);
 		setLook(this.data.look);
 		setMeasuring(this.data);
+		setNoteProperties(this.data.noteProperties, this.data.formerNoteProperties, this.data.notePrefix);
 		// Editing is desktop first: on mobile, scenes are for viewing.
 		const canEdit = !Platform.isMobile;
 		const edit = canEdit ? (file: TFile, index: number) => void this.editScene({ file, index }) : undefined;
@@ -175,7 +176,6 @@ export default class AnvilLandmarksPlugin extends Plugin {
 						inTab: false,
 						openInTab: () => void this.blockTarget(source, el, ctx).then((t) => t && this.openInTab(t.file, t.index)),
 						edit: canEdit ? () => void this.blockTarget(source, el, ctx).then((t) => t && this.editScene(t)) : undefined,
-						sidebar: () => void this.blockTarget(source, el, ctx).then((t) => t && this.showSidebar(t)),
 						setStatus: (ref, landmark, status) => void this.blockTarget(source, el, ctx).then((t) => t && this.setLandmarkStatus(t, ref, landmark, status)),
 						copyLink: (ref, landmark) => void this.blockTarget(source, el, ctx).then((t) => t && this.copyLandmarkLink(t, ref, landmark)),
 						overlayMoved: (index, place) => {
@@ -342,6 +342,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		setMouseButtons(this.data);
 		setLook(this.data.look);
 		setMeasuring(this.data);
+		setNoteProperties(this.data.noteProperties, this.data.formerNoteProperties, this.data.notePrefix);
+		this.noteIndex?.rebuild();
 		if (this.settingsTab?.containerEl.isShown()) this.settingsTab.update();
 	}
 
@@ -394,11 +396,23 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		const notes = this.app.vault.getMarkdownFiles().filter((file) => hasOldProperties(this.app.metadataCache.getFileCache(file)?.frontmatter)).length;
 		if (!notes) return;
 		new Notice(
-			`Anvil-Landmarks now names its note properties anv-landmark-on, anv-landmark-at and so on. ${notes === 1 ? "1 note uses" : `${notes} notes use`} the old names, which still work. Run "Rename old landmark properties" to update them and your bases.`,
+			`Anvil-Landmarks has new names for its note properties: ${NOTE_PROPERTIES.on}, ${NOTE_PROPERTIES.at} and so on. ${notes === 1 ? "1 note uses" : `${notes} notes use`} the old names, which still work. Run "Rename old landmark properties" to update them and your bases.`,
 			20000
 		);
 		this.data.oldPropertiesTold = true;
 		await this.save();
+	}
+
+	/**
+	 * Renames a note property, or gives it back its default; or changes the prefix. Notes with the name it had
+	 * still work: the Rename old landmark properties command updates them.
+	 */
+	async renameNoteProperty(key: NotePropertyKey | "prefix", name: string): Promise<string | null> {
+		const problem = key === "prefix" ? setNotePrefix(this.data, name) : renameNoteProperty(this.data, key, name);
+		if (problem) return problem;
+		await this.save();
+		this.noteIndex.rebuild();
+		return null;
 	}
 
 	async save(): Promise<void> {
@@ -406,6 +420,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		setMouseButtons(this.data);
 		setLook(this.data.look);
 		setMeasuring(this.data);
+		setNoteProperties(this.data.noteProperties, this.data.formerNoteProperties, this.data.notePrefix);
 		await this.saveData(this.data);
 	}
 
@@ -664,7 +679,6 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			noteIndex: this.noteIndex,
 			openInTab: (file, index) => this.openInTab(file, index),
 			editScene: Platform.isMobile ? null : (target) => void this.editScene(target),
-			showSidebar: (target) => void this.showSidebar(target),
 			setStatus: (target, ref, landmark, status) => void this.setLandmarkStatus(target, ref, landmark, status),
 			copyLink: (target, ref, landmark) => void this.copyLandmarkLink(target, ref, landmark),
 		};

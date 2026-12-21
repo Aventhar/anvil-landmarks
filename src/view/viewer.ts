@@ -229,8 +229,6 @@ export interface ViewerOptions {
 	openInTab?: () => void;
 	/** Shown as a toolbar button when given: desktop only, where scenes are edited. */
 	edit?: () => void;
-	/** Shown as a toolbar button when given: opens the scene sidebar on this scene. */
-	sidebar?: () => void;
 	/** Resolves and reopens landmarks from their popup; left out, the popup only shows the status. */
 	setStatus?: SetStatus;
 	/** Copies a link to a landmark, from its popup; left out, the popup has no Copy link. */
@@ -643,7 +641,6 @@ export class SceneViewer extends Component {
 		if (this.options.addNote) {
 			this.addNoteButton = button("map-pin-plus", "Add a landmark note: then click where it goes", () => this.armAddNote(!this.addingNote));
 		}
-		if (this.options.sidebar) button("panel-right", "Scene sidebar: views, layers and landmarks", this.options.sidebar);
 		if (this.options.edit) button("pencil", "Edit scene", this.options.edit);
 		if (this.options.openInTab) button("external-link", "Open in its own tab", this.options.openInTab);
 		// In the order the person dragged them into, the same on every scene.

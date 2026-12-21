@@ -1,4 +1,4 @@
-import { App, Plugin, PluginSettingTab, Setting, SettingDefinitionItem, SettingGroupItem } from "obsidian";
+import { App, Notice, Plugin, PluginSettingTab, Setting, SettingDefinitionItem, SettingGroupItem } from "obsidian";
 import { PaletteStore } from "./kit/palette-store";
 import { drawPaletteRow } from "./kit/ui/color-picker";
 import { SampleInstaller, SamplesModal } from "./samples-modal";
@@ -16,6 +16,31 @@ import { BUILT_IN_PRESETS, GridPreset, describePreset } from "./grid-presets";
 import { GridPresetModal } from "./grid-modals";
 import { lookRows } from "./look-fields";
 import type { LandmarkIcon } from "./scene/types";
+import { NOTE_PROPERTY_KEYS, NotePropertyKey, notePropertyName } from "./scene/note-landmark";
+
+/** What each note property says, for its setting. */
+const PROPERTY_HELP: Record<NotePropertyKey, [string, string]> = {
+	on: ["On", "The scene a note's landmark is on, as a link: or a list of them, for a note on several scenes."],
+	at: ["At", "Where a pin goes, as two numbers in picture pixels."],
+	area: ["Area", "The corners of an area."],
+	path: ["Path", "The points along a path."],
+	icon: ["Icon", "The landmark's icon."],
+	layer: ["Layer", "The layer it's on."],
+	label: ["Label", "Its label, when not the note's name."],
+	zoom: ["Zoom", "The zooms it shows at."],
+	color: ["Color", "Its color."],
+	size: ["Size", "Its pin size."],
+	labelShown: ["Label shown", "When its label shows."],
+	labelPosition: ["Label position", "Where its label sits."],
+	labelColor: ["Label color", "Its label's color."],
+	labelBackground: ["Label background", "Its label's background."],
+	labelFont: ["Label font", "Its label's font."],
+	labelSize: ["Label size", "Its label's text size."],
+	status: ["Status", "Its review status."],
+	number: ["Number", "Its number, for a review."],
+	terrain: ["Terrain", "The terrain of an area or path, for travel times."],
+	width: ["Width", "A path's width."],
+};
 
 /** The decimal places as the dropdown names them: words, as numbers would be put first. */
 const DECIMAL_KEYS = ["auto", "none", "one", "two", "three"];
@@ -39,6 +64,8 @@ export type SettingsHost = Plugin &
 		exportsFolder(): string;
 		fontFamilies(): string[];
 		pickIcon(current: LandmarkIcon | null, done: (icon: LandmarkIcon) => void): void;
+		/** Renames a note property, or changes the prefix; says why it can't. */
+		renameNoteProperty(key: NotePropertyKey | "prefix", name: string): Promise<string | null>;
 		/** The suite's palette, shared with every Anvil plugin. */
 		palette: PaletteStore;
 	};
@@ -55,6 +82,48 @@ export class LandmarksSettingTab extends PluginSettingTab {
 		private plugin: SettingsHost
 	) {
 		super(app, plugin);
+	}
+
+	/**
+	 * The names of the properties a landmark note has. A name is taken when the field is
+	 * left, not while it's typed; notes that use the name it had still work.
+	 */
+	private propertyItems(): SettingGroupItem[] {
+		const { data } = this.plugin;
+		const field = (key: NotePropertyKey | "prefix", value: string, placeholder: string) => (setting: Setting) => {
+			setting.addText((text) => {
+				text.setPlaceholder(placeholder).setValue(value);
+				const take = (): void => {
+					if (text.getValue().trim() === value.trim()) return;
+					void this.plugin.renameNoteProperty(key, text.getValue()).then((problem) => {
+						if (problem) new Notice(problem);
+						this.update();
+					});
+				};
+				text.inputEl.addEventListener("blur", take);
+				text.inputEl.addEventListener("keydown", (event) => {
+					if (event.key === "Enter") text.inputEl.blur();
+				});
+			});
+		};
+		return [
+			{
+				name: "Prefix",
+				desc: "What every property's name starts with, as in every Anvil plugin: anv- unless you change it. Blank for none.",
+				render: field("prefix", data.notePrefix, "anv-"),
+			},
+			...NOTE_PROPERTY_KEYS.map(
+				(key): SettingGroupItem => ({
+					name: PROPERTY_HELP[key][0],
+					desc: PROPERTY_HELP[key][1],
+					render: field(key, data.noteProperties[key] ?? "", notePropertyName(key, data.notePrefix)),
+				})
+			),
+			{
+				name: "Notes with an old name",
+				desc: `Renaming a property doesn't leave notes behind: those that use a name it had still work. "Rename old landmark properties" gives them the names in use, and changes them in your bases too.`,
+			},
+		];
 	}
 
 	getControlValue(key: string): unknown {
@@ -355,6 +424,12 @@ export class LandmarksSettingTab extends PluginSettingTab {
 						},
 					},
 				],
+			},
+			{
+				type: "group",
+				heading: "Note properties",
+				cls: "lm-settings-card",
+				items: this.propertyItems(),
 			},
 			{
 				type: "group",

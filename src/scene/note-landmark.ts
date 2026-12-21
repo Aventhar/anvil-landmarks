@@ -52,39 +52,93 @@ function widthOf(value: unknown): number | null {
 	return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** The property names. Fixed, not settings, so every vault's notes work the same way. */
-export const NOTE_PROPERTIES = {
-	on: "anv-landmark-on",
-	at: "anv-landmark-at",
-	area: "anv-landmark-area",
-	path: "anv-landmark-path",
-	icon: "anv-landmark-icon",
-	layer: "anv-landmark-layer",
-	label: "anv-landmark-label",
-	zoom: "anv-landmark-zoom",
-	color: "anv-landmark-color",
-	size: "anv-landmark-size",
-	labelShown: "anv-landmark-label-shown",
-	labelPosition: "anv-landmark-label-position",
-	labelColor: "anv-landmark-label-color",
-	labelBackground: "anv-landmark-label-background",
-	labelFont: "anv-landmark-label-font",
-	labelSize: "anv-landmark-label-size",
-	status: "anv-landmark-status",
-	number: "anv-landmark-number",
-	terrain: "anv-landmark-terrain",
-	width: "anv-landmark-width",
+/** The prefix the suite starts every property it owns with. Each plugin's settings can change it. */
+export const SUITE_PREFIX = "anv-";
+
+/** Each property's name after the prefix. */
+export const NOTE_PROPERTY_ENDS = {
+	on: "landmark-on",
+	at: "landmark-at",
+	area: "landmark-area",
+	path: "landmark-path",
+	icon: "landmark-icon",
+	layer: "landmark-layer",
+	label: "landmark-label",
+	zoom: "landmark-zoom",
+	color: "landmark-color",
+	size: "landmark-size",
+	labelShown: "landmark-label-shown",
+	labelPosition: "landmark-label-position",
+	labelColor: "landmark-label-color",
+	labelBackground: "landmark-label-background",
+	labelFont: "landmark-label-font",
+	labelSize: "landmark-label-size",
+	status: "landmark-status",
+	number: "landmark-number",
+	terrain: "landmark-terrain",
+	width: "landmark-width",
 } as const;
 
-/** Every anv-landmark- property: what taking a note off its scene removes. */
+/** The property names a new vault starts with: the suite's prefix, then the name. Scene packages use these. */
+export const DEFAULT_NOTE_PROPERTIES = Object.fromEntries(Object.entries(NOTE_PROPERTY_ENDS).map(([key, end]) => [key, SUITE_PREFIX + end])) as Record<
+	keyof typeof NOTE_PROPERTY_ENDS,
+	string
+>;
+
+export type NotePropertyKey = keyof typeof NOTE_PROPERTY_ENDS;
+
+export const NOTE_PROPERTY_KEYS = Object.keys(NOTE_PROPERTY_ENDS) as NotePropertyKey[];
+
+/** A property's name: its own, when settings give it one, else the prefix and its name. */
+export function notePropertyName(key: NotePropertyKey, prefix: string, names: Partial<Record<NotePropertyKey, string>> = {}): string {
+	return names[key]?.trim() || prefix + NOTE_PROPERTY_ENDS[key];
+}
+
+/**
+ * The property names in use: the defaults, or what settings name them (setNoteProperties).
+ * Changed in place, so every module reading it follows.
+ */
+export const NOTE_PROPERTIES: Record<NotePropertyKey, string> = { ...DEFAULT_NOTE_PROPERTIES };
+
+/** Every landmark property in use: what taking a note off its scene removes. */
 export const ALL_NOTE_PROPERTIES: string[] = Object.values(NOTE_PROPERTIES);
 
 /**
- * Before 1.5.0 the properties had no anv- prefix: "landmark-at". Those names are still
- * read, and a note's are renamed whenever Anvil-Landmarks writes to it, or all at once
- * with the Rename old landmark properties command.
+ * Names a note may still use, each to the name now in use: those from before 1.5.0,
+ * without the anv- prefix ("landmark-at"), and any a property had before it was
+ * renamed in settings. They're read as the names in use, and a note's are renamed
+ * whenever Anvil-Landmarks writes to it, or all at once with the Rename old landmark
+ * properties command.
  */
-export const OLD_NOTE_PROPERTIES: Record<string, string> = Object.fromEntries(ALL_NOTE_PROPERTIES.map((name) => [name.replace(/^anv-/, ""), name]));
+export const OLD_NOTE_PROPERTIES: Record<string, string> = {};
+
+/** The old names where a base names them: in filters, formulas and columns. Longest first, so none stops short. */
+let oldInBase: RegExp | null = null;
+
+/**
+ * Sets the names in use, and the names properties had before they were renamed:
+ * each property's own name, or the prefix and its name.
+ */
+export function setNoteProperties(
+	names: Partial<Record<NotePropertyKey, string>> = {},
+	former: Partial<Record<NotePropertyKey, string[]>> = {},
+	prefix = SUITE_PREFIX
+): void {
+	for (const key of NOTE_PROPERTY_KEYS) NOTE_PROPERTIES[key] = notePropertyName(key, prefix, names);
+	ALL_NOTE_PROPERTIES.splice(0, ALL_NOTE_PROPERTIES.length, ...Object.values(NOTE_PROPERTIES));
+	for (const old of Object.keys(OLD_NOTE_PROPERTIES)) delete OLD_NOTE_PROPERTIES[old];
+	const inUse = new Set(ALL_NOTE_PROPERTIES);
+	for (const key of NOTE_PROPERTY_KEYS) {
+		const olds = [NOTE_PROPERTY_ENDS[key], DEFAULT_NOTE_PROPERTIES[key], ...(former[key] ?? [])];
+		// A name now in use by any property is that property's, not an old one.
+		for (const old of olds) if (old && !inUse.has(old)) OLD_NOTE_PROPERTIES[old] = NOTE_PROPERTIES[key];
+	}
+	const escape = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const olds = Object.keys(OLD_NOTE_PROPERTIES).sort((a, b) => b.length - a.length);
+	oldInBase = olds.length ? new RegExp(`(?<![\\w-])(${olds.map(escape).join("|")})(?![\\w-])`, "g") : null;
+}
+
+setNoteProperties();
 
 /** Whether a note's properties use any of the old names. */
 export function hasOldProperties(frontmatter: Record<string, unknown> | undefined): boolean {
@@ -98,22 +152,47 @@ export function currentProperties(frontmatter: Record<string, unknown>): Record<
 	for (const [key, value] of Object.entries(frontmatter)) {
 		const now = OLD_NOTE_PROPERTIES[key];
 		if (!now) current[key] = value;
-		else if (!(now in frontmatter)) current[now] = value;
+		else if (!(now in frontmatter) && !(now in current)) current[now] = value;
 	}
 	return current;
 }
 
-/** The old names where a base names them: in filters, formulas and columns. Longest first, so none stops short. */
-const OLD_IN_BASE = new RegExp(
-	`(?<![\\w-])(${Object.keys(OLD_NOTE_PROPERTIES)
-		.sort((a, b) => b.length - a.length)
-		.join("|")})(?![\\w-])`,
-	"g"
-);
+/** The name a note gives a property under: the one in use, or an old one; null when it has neither. */
+export function nameInNote(frontmatter: Record<string, unknown> | undefined, key: NotePropertyKey): string | null {
+	if (!frontmatter) return null;
+	const now = NOTE_PROPERTIES[key];
+	if (frontmatter[now] !== undefined) return now;
+	return Object.keys(frontmatter).find((name) => OLD_NOTE_PROPERTIES[name] === now) ?? null;
+}
 
-/** A base file's text with the old property names made the new ones, or null when it has none. */
+/** Every name a note may give a property under: the one in use, then its old ones. */
+export function namesOf(key: NotePropertyKey): string[] {
+	const now = NOTE_PROPERTIES[key];
+	return [now, ...Object.keys(OLD_NOTE_PROPERTIES).filter((old) => OLD_NOTE_PROPERTIES[old] === now)];
+}
+
+/**
+ * A note's text with its landmark properties under the default names, for a scene
+ * package: whoever opens it reads those, whatever they've renamed theirs to.
+ */
+export function withDefaultNames(text: string): string {
+	const top = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+	if (!top) return text;
+	const toDefault = new Map<string, string>();
+	for (const key of NOTE_PROPERTY_KEYS) for (const name of namesOf(key)) toDefault.set(name, DEFAULT_NOTE_PROPERTIES[key]);
+	const lines = top[1].split(/\r?\n/).map((line) => {
+		const named = /^(["']?)([^"':\s][^"':]*?)\1(\s*:)/.exec(line);
+		const to = named ? toDefault.get(named[2]) : undefined;
+		return named && to ? `${to}${named[3]}${line.slice(named[0].length)}` : line;
+	});
+	const start = top[0].indexOf(top[1]);
+	return text.slice(0, start) + lines.join("\n") + text.slice(start + top[1].length);
+}
+
+/** A base file's text with the old property names made the ones in use, or null when it has none. */
 export function renameOldInBase(text: string): string | null {
-	const renamed = text.replace(OLD_IN_BASE, "anv-$1");
+	if (!oldInBase) return null;
+	const renamed = text.replace(oldInBase, (old: string) => OLD_NOTE_PROPERTIES[old] ?? old);
 	return renamed === text ? null : renamed;
 }
 
@@ -284,17 +363,29 @@ function colorProperty(value: unknown): string {
 	return isColor(color) ? color : "";
 }
 
-/** A note landmark's own label settings, from its anv-landmark-label- properties: none when it has none. */
+/** Each label setting's key in the look (LABEL_LOOK_KEYS), as the note property that holds it. */
+const LABEL_PROPERTY_OF: Record<string, NotePropertyKey> = {
+	"label-shown": "labelShown",
+	"label-position": "labelPosition",
+	"label-color": "labelColor",
+	"label-background": "labelBackground",
+	"label-font": "labelFont",
+	"label-size": "labelSize",
+};
+
+/** A note landmark's own label settings, from its label properties: none when it has none. */
 function labelLookOf(frontmatter: Record<string, unknown>): { labelLook?: LabelLook } {
-	const look = readLabelLook(frontmatter, "anv-landmark-", () => undefined);
+	const record: Record<string, unknown> = {};
+	for (const [key, property] of Object.entries(LABEL_PROPERTY_OF)) record[key] = frontmatter[NOTE_PROPERTIES[property]];
+	const look = readLabelLook(record, "", () => undefined);
 	return look ? { labelLook: look } : {};
 }
 
 /** The anv-landmark-label- properties for a landmark's label settings, undefined for each it doesn't set. */
 function labelProperties(look: LabelLook | null | undefined): Record<string, unknown> {
 	const props: Record<string, unknown> = {};
-	for (const key of Object.keys(LABEL_LOOK_KEYS)) props[`anv-landmark-${key}`] = undefined;
-	for (const [key, value] of labelLookEntries(look)) props[`anv-landmark-${key}`] = value;
+	for (const key of Object.keys(LABEL_LOOK_KEYS)) props[NOTE_PROPERTIES[LABEL_PROPERTY_OF[key]]] = undefined;
+	for (const [key, value] of labelLookEntries(look)) props[NOTE_PROPERTIES[LABEL_PROPERTY_OF[key]]] = value;
 	return props;
 }
 

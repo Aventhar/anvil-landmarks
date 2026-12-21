@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.12.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.13.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The Anvil sidebar's panel: a heading with the note followed, then each plugin's
  * section under a heading that folds, in the order the person drags them into. See ../sidebar.ts for who hosts it and how
@@ -16,6 +16,7 @@ import {
 	movedSections,
 	offerSidebarHost,
 	onSidebarSections,
+	sidebarHost,
 	sidebarSections,
 } from "../sidebar";
 
@@ -30,6 +31,10 @@ interface Mounted {
 	view: SidebarSectionView | null;
 	/** The note last drawn for, so a section is updated only when it changes. */
 	drawn: SidebarNote | null;
+	/** Its body, shown while it has something for the note. */
+	body: HTMLElement;
+	/** In its place while it hasn't: a line saying so, under the heading kept in sight. */
+	idle: HTMLElement;
 }
 
 export class AnvilSidebarView extends ItemView {
@@ -149,7 +154,7 @@ export class AnvilSidebarView extends ItemView {
 
 	/** Moves a section one place up or down among those shown. */
 	private step(id: string, by: -1 | 1): void {
-		const shown = this.shownOrder().filter((s) => this.mounted.get(s)?.box.isShown());
+		const shown = this.shownOrder();
 		const at = shown.indexOf(id);
 		const target = shown[at + by];
 		if (at < 0 || !target) return;
@@ -230,7 +235,8 @@ export class AnvilSidebarView extends ItemView {
 		setIcon(heading.createSpan({ cls: "anvil-sidebar-chevron" }), "chevron-down");
 		heading.createSpan({ text: section.title });
 		const body = box.createDiv({ cls: "anvil-sidebar-body" });
-		const mounted: Mounted = { section, box, view: null, drawn: null };
+		const idle = box.createDiv({ cls: "anvil-sidebar-idle" });
+		const mounted: Mounted = { section, box, view: null, drawn: null, body, idle };
 		heading.addEventListener("click", () => this.setFolded(mounted, !box.hasClass("is-folded")));
 		this.makeMovable(mounted, heading);
 		this.mounted.set(section.id, mounted);
@@ -253,9 +259,12 @@ export class AnvilSidebarView extends ItemView {
 		};
 	}
 
-	/** Asks each section whether it shows for the note, and updates those whose note changed. */
+	/**
+	 * Asks each section whether it has something for the note, and updates those whose
+	 * note changed. Every installed plugin's heading stays in sight: a section with
+	 * nothing for the note says so under it.
+	 */
 	private refresh(): void {
-		let shown = 0;
 		for (const mounted of this.mounted.values()) {
 			const { view } = mounted;
 			let shows = false;
@@ -268,17 +277,13 @@ export class AnvilSidebarView extends ItemView {
 			} catch (err) {
 				console.error(`Anvil: the ${mounted.section.title} section failed`, err);
 			}
-			mounted.box.toggle(shows);
-			if (shows) shown++;
+			mounted.body.toggle(shows);
+			mounted.idle.toggle(!shows);
+			mounted.box.toggleClass("is-idle", !shows);
+			if (!shows) mounted.idle.setText(this.followed.file ? `Nothing from ${mounted.section.title} for this note.` : "Open a note to see what it has for it.");
 		}
-		this.emptyEl.toggle(shown === 0);
-		this.emptyEl.setText(
-			this.mounted.size === 0
-				? "No Anvil plugin has anything to show here."
-				: this.followed.file
-					? "Nothing from the Anvil plugins for this note."
-					: "Open a note to see what the Anvil plugins have for it."
-		);
+		this.emptyEl.toggle(this.mounted.size === 0);
+		this.emptyEl.setText("No Anvil plugin has anything to show here.");
 	}
 
 	private setFolded(mounted: Mounted, folded: boolean, remember = true): void {
@@ -324,6 +329,18 @@ function readFolds(app: App): Record<string, boolean> {
 }
 
 /**
+ * Makes sure the Anvil sidebar has its tab in the right sidebar, among the others,
+ * without bringing it forward: one, and never two.
+ */
+export async function keepAnvilSidebarTab(app: App): Promise<void> {
+	const { workspace } = app;
+	const panels = workspace.getLeavesOfType(ANVIL_SIDEBAR_VIEW_TYPE);
+	for (const extra of panels.slice(1)) extra.detach();
+	if (panels.length) return;
+	await workspace.getRightLeaf(false)?.setViewState({ type: ANVIL_SIDEBAR_VIEW_TYPE, active: false });
+}
+
+/**
  * Opens the Anvil sidebar in the right sidebar, or brings it forward; with a section
  * unfolded and in sight, when one is named.
  */
@@ -351,18 +368,32 @@ export function setUpAnvilSidebar(plugin: Plugin): void {
 			plugin.registerView(ANVIL_SIDEBAR_VIEW_TYPE, (leaf) => new AnvilSidebarView(leaf));
 			plugin.addRibbonIcon("anvil", "Show Anvil sidebar", () => void showAnvilSidebar(app));
 			plugin.addCommand({ id: "show-anvil-sidebar", name: "Show Anvil sidebar", callback: () => void showAnvilSidebar(app) });
-			if (!reopen) return;
-			// The last host left with the panel open. Obsidian brings back a closed view's
-			// tab when its kind is registered again, a moment later: open one only if it
-			// hasn't, and never keep two.
+			// Its tab is always among the right sidebar's while an Anvil plugin is installed:
+			// closing it puts it back. Obsidian brings back a view's tab when its kind is
+			// registered again, a moment later: make one only if it hasn't, and never keep two. When the last host left
+			// with the panel in front, it comes forward again.
+			const id = plugin.manifest.id;
 			app.workspace.onLayoutReady(() => {
 				window.setTimeout(() => {
-					const panels = app.workspace.getLeavesOfType(ANVIL_SIDEBAR_VIEW_TYPE);
-					for (const extra of panels.slice(1)) extra.detach();
-					if (panels.length === 0) void showAnvilSidebar(app);
+					if (sidebarHost(app) !== id) return;
+					void keepAnvilSidebarTab(app).then(() => {
+						if (reopen) void showAnvilSidebar(app);
+					});
+					// Closed, or lost some other way: put back, a moment later, by whoever
+					// hosts by then. A plugin that has left hosts no more and does nothing.
+					let pending = 0;
+					plugin.registerEvent(
+						app.workspace.on("layout-change", () => {
+							window.clearTimeout(pending);
+							pending = window.setTimeout(() => {
+								if (sidebarHost(app) === id) void keepAnvilSidebarTab(app);
+							}, 300);
+						})
+					);
 				}, 500);
 			});
 		},
-		isOpen: () => app.workspace.getLeavesOfType(ANVIL_SIDEBAR_VIEW_TYPE).length > 0,
+		// In front, not merely there: its tab always is.
+		isOpen: () => app.workspace.getLeavesOfType(ANVIL_SIDEBAR_VIEW_TYPE).some((leaf) => leaf.view.containerEl.isShown()),
 	});
 }

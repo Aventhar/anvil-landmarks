@@ -190,6 +190,9 @@ describe("settings", () => {
 			builtInUnits: {},
 			recentColors: [],
 			oldPropertiesTold: false,
+			notePrefix: "anv-",
+			noteProperties: {},
+			formerNoteProperties: {},
 		});
 		expect(migrateData({ travel: [] }).travel).toEqual([]);
 		expect(migrateData({ recentColors: ["#a83232", 4, "", "teal"] }).recentColors).toEqual(["#a83232", "teal"]);

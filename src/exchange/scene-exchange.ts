@@ -8,7 +8,7 @@ import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, normalizePath } 
 import { freePath } from "../anvil-folder";
 import { Definitions, applyImport, planImport } from "../measure/exchange";
 import { findSceneFences } from "../scene/fences";
-import { NOTE_PROPERTIES, keepOnlyPlace, renameOldProperties } from "../scene/note-landmark";
+import { NOTE_PROPERTIES, keepOnlyPlace, renameOldProperties, withDefaultNames } from "../scene/note-landmark";
 import { readSceneBlock } from "../scene/read";
 import { replaceFence, writeScene } from "../scene/write";
 import { findPicture } from "../view/picture";
@@ -89,7 +89,8 @@ export async function exportScene(host: SceneExchangeHost, file: TFile, index: n
 	const notes: PackedNote[] = [];
 	if (choices.notes) {
 		for (const { file: note, place } of landmarkNotes(host, file, index, block.id)) {
-			const noteText = await app.vault.read(note);
+			// Under the default names: whoever opens it reads those, whatever they've renamed theirs to.
+			const noteText = withDefaultNames(await app.vault.read(note));
 			notes.push(place >= 0 ? { name: note.name, text: noteText, place } : { name: note.name, text: noteText });
 			for (const ref of noteIconRefs(noteText)) if (!refs.some((r) => r.ref === ref)) refs.push({ role: "icon", ref, from: note.path });
 		}
@@ -187,7 +188,7 @@ export async function importScene(host: SceneExchangeHost, file: TFile, folder: 
 		const made = await app.vault.create(path, repointNote(note.text, map));
 		// On the new scene, never on a note of the same name already here; by its id, if it has one.
 		await app.fileManager.processFrontMatter(made, (fm: Record<string, unknown>) => {
-			// A package from before 1.5.0 has the old names: the new ones, first.
+			// A package has the default names, or before 1.5.0 the old ones: the ones in use, first.
 			renameOldProperties(fm);
 			if (note.place !== undefined) keepOnlyPlace(fm, note.place);
 			fm[NOTE_PROPERTIES.on] = `[[${app.metadataCache.fileToLinktext(sceneNote, made.path, true)}${importedId ? `#${importedId}` : ""}]]`;

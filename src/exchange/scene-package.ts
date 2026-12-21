@@ -17,6 +17,7 @@ import { TerrainDef, findTerrain } from "../measure/terrain";
 import { UnitDef } from "../measure/units";
 import { readTerrain } from "../settings";
 import { Layer, Scene } from "../scene/types";
+import { namesOf } from "../scene/note-landmark";
 
 /** What the file says it is, so another file isn't mistaken for one. */
 export const SCENE_KIND = "anvil-landmarks-scene";
@@ -126,10 +127,15 @@ export function sceneRefs(scene: Scene): Array<{ role: FileRole; ref: string }> 
 	return refs;
 }
 
-/** `image:<path>` icons in a note's anv-landmark-icon property (or the old landmark-icon), as written. */
+/** The icon property's names, the one in use and the old ones, for a pattern. */
+function iconNames(): string {
+	return namesOf("icon").map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+}
+
+/** `image:<path>` icons in a note's icon property (under the name in use or an old one), as written. */
 export function noteIconRefs(text: string): string[] {
 	const refs: string[] = [];
-	for (const match of text.matchAll(/^(?:anv-)?landmark-icon:\s*["']?image:([^"'\n]+?)["']?\s*$/gm)) refs.push(match[1].trim());
+	for (const match of text.matchAll(new RegExp(`^(?:${iconNames()}):\\s*["']?image:([^"'\\n]+?)["']?\\s*$`, "gm"))) refs.push(match[1].trim());
 	return refs;
 }
 
@@ -332,7 +338,7 @@ export function repointScene(scene: Scene, map: Map<string, string>): Scene {
 
 /** A landmark note's text with its icon pictures pointed at where they landed. */
 export function repointNote(text: string, map: Map<string, string>): string {
-	return text.replace(/^((?:anv-)?landmark-icon:\s*["']?image:)([^"'\n]+?)(["']?\s*)$/gm, (all, head: string, ref: string, tail: string) =>
+	return text.replace(new RegExp(`^((?:${iconNames()}):\\s*["']?image:)([^"'\\n]+?)(["']?\\s*)$`, "gm"), (all, head: string, ref: string, tail: string) =>
 		map.has(ref.trim()) ? `${head}${map.get(ref.trim())}${tail}` : all
 	);
 }

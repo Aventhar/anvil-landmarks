@@ -18,7 +18,7 @@ import { SceneViewer } from "../view/viewer";
 import { SceneTarget } from "../editor/save";
 import { WindowHost, sceneIn } from "../window";
 import { BaseRow, baseNotes, chooseScene, labelText, newNoteProperties, notShown } from "./base-plan";
-import { renameOldProperties, writePlace } from "../scene/note-landmark";
+import { NOTE_PROPERTIES, renameOldProperties, writePlace } from "../scene/note-landmark";
 import { LandmarkShape } from "../scene/types";
 
 export const BASES_VIEW_ID = "anvil-landmarks-scene";
@@ -121,7 +121,7 @@ export class SceneBaseView extends BasesView {
 			this.holderEl.createDiv({
 				cls: "lm-viewer-notice",
 				text: !path
-					? "None of these results is a landmark on a scene. Pick a scene in this view's options, or filter for notes with anv-landmark-on."
+					? `None of these results is a landmark on a scene. Pick a scene in this view's options, or filter for notes with ${NOTE_PROPERTIES.on}.`
 					: `${file?.basename ?? path} has no scene. Pick a note with a scene in this view's options.`,
 			});
 			return;
@@ -142,7 +142,6 @@ export class SceneBaseView extends BasesView {
 				notes,
 				openInTab: () => void this.host.openInTab(file, found.index),
 				edit: this.host.editScene ? () => this.host.editScene?.(target) : undefined,
-				sidebar: () => this.host.showSidebar(target),
 				moveNote: (note, shape, place) => void this.moveNote(note, shape, place),
 				addNote: (at) => {
 					void this.createFileForView(undefined, (frontmatter: Record<string, unknown>) => {

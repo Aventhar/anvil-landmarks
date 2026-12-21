@@ -1,12 +1,12 @@
 /**
- * Renaming the old note properties, from before 1.5.0 ("landmark-at"), to the suite's
- * anv- names ("anv-landmark-at"), in every note and base at once. Old names are read
- * either way; renaming keeps bases that filter on them working as notes get the new
+ * Renaming old note property names, from before 1.5.0 ("landmark-at") or from before
+ * they were renamed in settings, to the names in use, in every note and base at once.
+ * Old names are read either way; renaming keeps bases that filter on them working as notes get the new
  * names, which happens to a note whenever Anvil-Landmarks writes to it.
  */
 
 import { App, ButtonComponent, Modal, Notice, TFile } from "obsidian";
-import { hasOldProperties, renameOldInBase, renameOldProperties } from "./scene/note-landmark";
+import { NOTE_PROPERTIES, hasOldProperties, renameOldInBase, renameOldProperties } from "./scene/note-landmark";
 
 export interface OldProperties {
 	notes: TFile[];
@@ -38,10 +38,10 @@ export class RenameOldPropertiesModal extends Modal {
 		this.setTitle("Rename old landmark properties");
 		const count = (n: number, one: string, many: string): string => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 		this.contentEl.createEl("p", {
-			text: "Anvil-Landmarks now names its note properties anv-landmark-on, anv-landmark-at and so on, so they never mix with your own. The old names still work.",
+			text: `Anvil-Landmarks names its note properties ${NOTE_PROPERTIES.on}, ${NOTE_PROPERTIES.at} and so on, as its settings say. Notes with old names, from before 1.5.0 or from before you renamed them, still work.`,
 		});
 		const list = this.contentEl.createEl("ul");
-		if (notes.length) list.createEl("li", { text: `${count(notes.length, "note", "notes")} with landmark- properties ${notes.length === 1 ? "gets" : "get"} the new names.` });
+		if (notes.length) list.createEl("li", { text: `${count(notes.length, "note", "notes")} with old property names ${notes.length === 1 ? "gets" : "get"} the names in use.` });
 		if (bases.length) {
 			const one = bases.length === 1;
 			list.createEl("li", { text: `${count(bases.length, "base", "bases")} that ${one ? "names" : "name"} them ${one ? "gets" : "get"} the new names too, so ${one ? "its" : "their"} filters keep working.` });
@@ -101,7 +101,7 @@ async function renameEverywhere(app: App, found: OldProperties): Promise<void> {
 export async function offerRenameOldProperties(app: App): Promise<void> {
 	const found = await findOldProperties(app);
 	if (!found.notes.length && !found.bases.length) {
-		new Notice("Every note already uses the anv-landmark- property names.");
+		new Notice("Every note already uses the property names in use.");
 		return;
 	}
 	new RenameOldPropertiesModal(app, found).open();

@@ -296,6 +296,17 @@ button.anvil-color-swatch:focus-visible {
 	color: var(--anvil-faint);
 }
 
+/* A section with nothing for the note: its heading stays, and a line says so. */
+.anvil-sidebar-idle {
+	padding: var(--anvil-space-1) 0 0 var(--anvil-space-5);
+	font-size: var(--anvil-text-small);
+	color: var(--anvil-faint);
+}
+
+.anvil-sidebar-section.is-folded .anvil-sidebar-idle {
+	display: none;
+}
+
 .anvil-sidebar-section {
 	border-top: 1px solid var(--anvil-border);
 	padding-top: var(--anvil-space-3);

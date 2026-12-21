@@ -279,9 +279,9 @@ The scene sidebar puts a scene's views, layers, tours and landmarks beside it, i
 Obsidian's right sidebar. It's the **Landmarks** section of the Anvil sidebar, the panel all
 the Anvil plugins share, and it follows the note you're reading.
 
-1. On the scene's toolbar, select **Scene sidebar** (the panel button). Or run
-   **Anvil-Landmarks: Show scene sidebar**, or select the anvil button in the left
-   ribbon.
+1. Select the anvil tab at the top of the right sidebar: it's there whenever an Anvil
+   plugin is installed. Or run **Anvil-Landmarks: Show scene sidebar**, or select the
+   anvil button in the left ribbon.
 2. If the note has more than one scene, choose one from **Scene** at the top.
 
 With Anvil-Layouts or Anvil-Tools installed, their sections sit below Scene: see
@@ -727,6 +727,13 @@ so it never mixes with your own. Until 1.5.0 these were named without it:
 new ones whenever Anvil-Landmarks writes to it. To rename them all at once, run
 **Anvil-Landmarks: Rename old landmark properties**. It also updates bases that filter
 on the old names, so they keep finding your notes.
+
+**Your own names.** Every property's name can be changed in **Settings →
+Anvil-Landmarks → Note properties**: the **Prefix** they all start with (`anv-` to
+start, or blank for none), or any one property's whole name. Notes that use a name a
+property had still work, and **Rename old landmark properties** gives them the new
+one. Scene exports always use the `anv-landmark-` names, so whoever imports them reads
+them under their own.
 
 Tips:
 
@@ -1204,6 +1211,16 @@ these for itself in the editor.
 - Your own grid presets, each with buttons to edit or delete it.
 - **Add a grid preset**: **Add…** keeps a grid's cells, size and style under a name.
   You can also save a scene's grid as a preset from the editor.
+
+### Note properties
+
+- **Prefix**: what every landmark note property starts with. Default: `anv-`. Blank
+  for none.
+- **On**, **At**, **Area**, **Path** and the rest: each property's own name. Left
+  empty, it's the prefix and its name, such as `anv-landmark-on`. Changed, the name it
+  had still works in your notes, until **Rename old landmark properties** updates
+  them. A name another property has, or one with spaces, quotes or `: # [ ] { } ,`,
+  isn't taken.
 
 ### Import and export
 

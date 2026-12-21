@@ -28,8 +28,6 @@ export interface WindowHost {
 	openInTab(file: TFile, index: number): Promise<void>;
 	/** Null on mobile, where scenes aren't edited. */
 	editScene: ((target: SceneTarget) => void) | null;
-	/** Opens the scene sidebar on a scene. */
-	showSidebar(target: SceneTarget): void;
 	/** Resolves and reopens landmarks from their popup. */
 	setStatus?: (target: SceneTarget, ref: LandmarkRef, landmark: BlockLandmark, status: ReviewStatus) => void;
 	/** Copies a link to a landmark, from its popup. */
@@ -133,7 +131,6 @@ export function drawWindow(
 				start: { focus, zoom: spec.zoom ?? null, study: spec.study ?? null, tour: tour || null, compare },
 				openInTab: () => void host.openInTab(file, found.index),
 				edit: host.editScene ? () => host.editScene?.(target) : undefined,
-				sidebar: () => host.showSidebar(target),
 				setStatus: host.setStatus ? (ref, landmark, status) => host.setStatus?.(target, ref, landmark, status) : undefined,
 				copyLink: host.copyLink ? (ref, landmark) => host.copyLink?.(target, ref, landmark) : undefined,
 			})

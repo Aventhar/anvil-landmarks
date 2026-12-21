@@ -191,7 +191,7 @@ editor and drawing are desktop only.
   its picture or grid can't be changed or deleted, and its landmarks can't be
   moved, reshaped or taken off. Lock an overlay and it can't be dragged. Locked
   things can still be shown and hidden.
-- **The scene sidebar** (the toolbar's sidebar button, or the command **Show scene
+- **The scene sidebar** (the Anvil tab in the right sidebar, or the command **Show scene
   sidebar**): the scene in the note you're reading, beside it. Switch views, show and hide layers and overlays, change
   a grid, fog's color and soft edges, and an overlay's size and turn, set a **default view** to go back to, start measuring or a tour, and find a landmark
   by name: the scene glides to it, or stays put if it's already well in view. Changes go straight into the note, and the last few can be

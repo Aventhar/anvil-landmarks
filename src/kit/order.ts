@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.12.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.13.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Orders the person chose by dragging: the Anvil sidebar's sections, a toolbar's
  * buttons. Plain code, no Obsidian.

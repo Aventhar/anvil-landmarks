@@ -5,6 +5,7 @@
  * Plain code, no Obsidian.
  */
 
+import { NOTE_PROPERTY_KEYS, NotePropertyKey, SUITE_PREFIX, notePropertyName } from "./scene/note-landmark";
 import { RECENT_COLORS } from "./drawing/model";
 import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { DECIMALS, Decimals } from "./measure/measure";
@@ -75,10 +76,16 @@ export interface LandmarksData {
 	recentColors: string[];
 	/** Whether the person has been told, once, that notes still use the old property names. */
 	oldPropertiesTold: boolean;
+	/** What every note property's name starts with, unless it has a name of its own. */
+	notePrefix: string;
+	/** Names of their own the person gave properties; the rest are the prefix and their name. */
+	noteProperties: Partial<Record<NotePropertyKey, string>>;
+	/** Names each property had before it was renamed: still read, so no note is left behind. */
+	formerNoteProperties: Partial<Record<NotePropertyKey, string[]>>;
 }
 
 export function defaultData(): LandmarksData {
-	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), terrains: defaultTerrains(), gridPresets: [], look: blankLook(), builtInUnits: {}, recentColors: [], oldPropertiesTold: false };
+	return { dataVersion: DATA_VERSION, editorMode: "modal", toolbar: "over", wheel: "modifier", middleButton: "pan", rightButton: "none", useToolsFolder: true, folder: DEFAULT_ANVIL_FOLDER, units: [], decimals: "auto", timeUnits: [], travel: defaultTravelModes(), terrains: defaultTerrains(), gridPresets: [], look: blankLook(), builtInUnits: {}, recentColors: [], oldPropertiesTold: false, notePrefix: SUITE_PREFIX, noteProperties: {}, formerNoteProperties: {} };
 }
 
 /** Saved settings as this version reads them: anything missing or unknown gets its default. */
@@ -94,6 +101,9 @@ export function migrateData(saved: unknown): LandmarksData {
 	if (typeof record.useToolsFolder === "boolean") data.useToolsFolder = record.useToolsFolder;
 	if (typeof record.oldPropertiesTold === "boolean") data.oldPropertiesTold = record.oldPropertiesTold;
 	data.folder = cleanAnvilFolder(record.folder);
+	if (typeof record.notePrefix === "string" && !prefixProblem(record.notePrefix)) data.notePrefix = record.notePrefix;
+	data.noteProperties = readNoteProperties(record.noteProperties);
+	data.formerNoteProperties = readFormerNoteProperties(record.formerNoteProperties);
 	if (DECIMALS.includes(record.decimals as Decimals)) data.decimals = record.decimals as Decimals;
 	if (Array.isArray(record.units)) data.units = record.units.map(readUnitDef).filter((u): u is UnitDef => u !== null);
 	if (Array.isArray(record.timeUnits)) data.timeUnits = record.timeUnits.map(readUnitDef).filter((u): u is UnitDef => u !== null);
@@ -115,6 +125,83 @@ export function migrateData(saved: unknown): LandmarksData {
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
+/** Saved property names: only known properties, only names that aren't blank. */
+export function readNoteProperties(saved: unknown): Partial<Record<NotePropertyKey, string>> {
+	const names: Partial<Record<NotePropertyKey, string>> = {};
+	if (typeof saved !== "object" || saved === null) return names;
+	for (const key of NOTE_PROPERTY_KEYS) {
+		const name = text((saved as Record<string, unknown>)[key]);
+		if (name) names[key] = name;
+	}
+	return names;
+}
+
+/** Saved former names: only known properties, each a list of names. */
+export function readFormerNoteProperties(saved: unknown): Partial<Record<NotePropertyKey, string[]>> {
+	const former: Partial<Record<NotePropertyKey, string[]>> = {};
+	if (typeof saved !== "object" || saved === null) return former;
+	for (const key of NOTE_PROPERTY_KEYS) {
+		const list = (saved as Record<string, unknown>)[key];
+		const names = Array.isArray(list) ? [...new Set(list.map(text).filter(Boolean))] : [];
+		if (names.length) former[key] = names;
+	}
+	return former;
+}
+
+/** Why text can't be in a property name, or null when it can. */
+function nameProblem(name: string): string | null {
+	return /[:#[\]{},"'\s]/.test(name) || name.startsWith("-") ? `"${name}" can't be in a property name: no spaces, quotes, or : # [ ] { } ,` : null;
+}
+
+/** Why text can't start every property's name, or null when it can. Blank is allowed: names with no prefix. */
+export function prefixProblem(prefix: string): string | null {
+	return prefix ? nameProblem(prefix) : null;
+}
+
+/** Keeps a name a property had, so notes that use it still work. */
+function keepFormer(data: LandmarksData, key: NotePropertyKey, was: string, now: string): void {
+	const former = (data.formerNoteProperties[key] ?? []).filter((n) => n !== now);
+	if (was !== now && !former.includes(was)) former.push(was);
+	if (former.length) data.formerNoteProperties[key] = former;
+	else delete data.formerNoteProperties[key];
+}
+
+/**
+ * Gives one note property a name of its own, or with a blank name the prefix and its
+ * name again. Returns why it can't be, or null when done.
+ */
+export function renameNoteProperty(data: LandmarksData, key: NotePropertyKey, given: string): string | null {
+	const byPrefix = notePropertyName(key, data.notePrefix);
+	const name = given.trim() || byPrefix;
+	const was = notePropertyName(key, data.notePrefix, data.noteProperties);
+	if (name === was) return null;
+	const problem = nameProblem(name);
+	if (problem) return problem;
+	for (const other of NOTE_PROPERTY_KEYS) {
+		if (other !== key && notePropertyName(other, data.notePrefix, data.noteProperties) === name) return `${name} already names another landmark property.`;
+	}
+	keepFormer(data, key, was, name);
+	if (name === byPrefix) delete data.noteProperties[key];
+	else data.noteProperties[key] = name;
+	return null;
+}
+
+/** Changes the prefix of every property without a name of its own. Returns why it can't be, or null when done. */
+export function setNotePrefix(data: LandmarksData, given: string): string | null {
+	const prefix = given.trim();
+	if (prefix === data.notePrefix) return null;
+	const problem = prefixProblem(prefix);
+	if (problem) return problem;
+	const after = NOTE_PROPERTY_KEYS.map((key) => notePropertyName(key, prefix, data.noteProperties));
+	if (new Set(after).size < after.length) return `With "${prefix}", two landmark properties would have the same name.`;
+	for (const key of NOTE_PROPERTY_KEYS) {
+		if (data.noteProperties[key]) continue;
+		keepFormer(data, key, notePropertyName(key, data.notePrefix), notePropertyName(key, prefix));
+	}
+	data.notePrefix = prefix;
+	return null;
+}
 
 /** A saved unit, or null for one without a name. What it equals is dropped if it isn't readable. */
 export function readUnitDef(saved: unknown): UnitDef | null {
