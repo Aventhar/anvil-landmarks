@@ -23,5 +23,9 @@
 Content Images (User Provided maps and art) will likely be stored elsewhere in the vault however/wherever the user wants to organize them.
 23. I would like to be able to drag the dynamic scale bar around the scene and have the ability to strech it (with the line adapting to the stretch)
 24. I would like some padding between the scene toolbar and the scene view box.
+-----------------------------------------------------------------------------------
+
 25. 
+
+-----------------------------------------------------------------------------------
 100. Keep this in mind for the end-game - How can what we've put into -Lanndmarks be useful in, and adapted to -Layouts and -Tools (and vice-versa).
