@@ -2380,7 +2380,19 @@ button.lm-recent-color:focus-visible {
 	border-radius: 50%;
 	background-color: var(--interactive-accent);
 	cursor: ew-resize;
+	visibility: hidden;
 	opacity: 0;
+	/* It lingers a moment after the pointer leaves, so it can be reached; once gone, it no longer catches drags meant for the map. */
+	transition:
+		opacity 0.15s ease 0.6s,
+		visibility 0s linear 0.75s;
+}
+
+/* A larger, invisible target around the small dot. */
+.anvil-landmarks .lm-overlay-stretch::before {
+	content: "";
+	position: absolute;
+	inset: -12px;
 }
 
 .anvil-landmarks .lm-overlay.is-left > .lm-overlay-stretch {
@@ -2405,7 +2417,9 @@ button.lm-recent-color:focus-visible {
 .anvil-landmarks .lm-overlay:hover > .lm-overlay-stretch,
 .anvil-landmarks .lm-overlay.is-selected > .lm-overlay-stretch,
 .anvil-landmarks .lm-overlay.is-stretching > .lm-overlay-stretch {
+	visibility: visible;
 	opacity: 1;
+	transition-delay: 0s;
 }
 
 .anvil-landmarks .lm-overlay.is-dragging {

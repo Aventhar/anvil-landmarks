@@ -1206,8 +1206,12 @@ export class SceneViewer extends Component {
 			el.toggleClass("is-selected", editing !== undefined && selectedOverlay === index);
 			el.toggleClass("is-locked", editing !== undefined && overlay.locked);
 			el.toggleClass("is-movable", movable && !overlay.locked);
-			if (editing) el.setAttribute("aria-label", overlay.locked ? `${overlay.name}: locked` : `${overlay.name}: drag to move it`);
-			else if (movable && !overlay.locked) el.setAttribute("aria-label", `${overlay.name}: drag to move it`);
+			const label = editing && overlay.locked ? `${overlay.name}: locked` : `${overlay.name}: drag to move it`;
+			if (editing || (movable && !overlay.locked)) {
+				el.setAttribute("aria-label", label);
+				// Above it, away from the stretch handle on its lower edge.
+				el.setAttribute("data-tooltip-position", "top");
+			}
 			if (overlay.content.kind === "image") {
 				const file = findPicture(app, overlay.content.file, sourcePath);
 				if (!file) {
