@@ -138,13 +138,15 @@ editor and drawing are desktop only.
   open them, and what they add is kept.
 - **Layers**: pictures and drawings laid over the picture, and **grids**, square,
   hex (flat or pointy), triangle or dots, as many as a scene needs, each turned to any
-  angle to match one printed at a slant (`square 5 ft angle 12`). A grid's size is in pixels or in a
+  angle to match one printed at a slant (`square 5 ft angle 12`). Hexes and triangles
+  can be drawn as a dot at each corner, not lines (`hex 6 mi flat dots`, `triangle 5 mm
+  dots` for isometric dot paper); squares as dots are dot paper (`dots 5 mm`). A grid's size is in pixels or in a
   length that follows the scale (`5 ft`, `6 mi`), with its color, line width,
   heavier lines (or bigger dots) every few cells, and coordinates (A1, or 0101 for hexes). In the
   editor, drag two handles to line a grid up with one printed in the picture, and
   turn on the magnet to snap points to it. A grid can set how distance is measured on
   it (straight, in steps with diagonals counting one, alternating diagonals one and
-  two, or hex by hex), and measurements then count its cells. Grids come from presets: seven built in, and
+  two, or hex by hex), and measurements then count its cells. Grids come from presets: eight built in, and
   your own in Settings, shared with Export and Import.
 - **Pictures on top, and overlays**: any picture layer can be on top (`on-top: true`),
   drawn over the areas and paths but under the pins, and stretched over the whole
@@ -154,20 +156,45 @@ editor and drawing are desktop only.
   a legend) and a scale bar that picks a round length for the zoom. Drag them into
   place in the editor, or on the map itself in a note or the scene's tab, unless
   they're locked; each keeps its place from a corner. Drag a picture's handle to
-  resize it, or the scale bar's to stretch how long it can grow.
+  resize it, or the scale bar's to stretch how long it can grow. A picture can be
+  turned (`turned: -20`, degrees clockwise about its middle): drag the round handle on
+  its top edge around it (Shift for steps of 15°), or set **Turned** with its slider or
+  an exact angle, in the editor or the scene sidebar.
 - **Views**: named sets of layers to show (`Player: [Roads]`), switched from the
   scene sidebar. A view can choose its overlays too, written the long way:
   `GM: { layers: [Roads, GM notes], overlays: [Compass] }`. No typing needed: show
   what you want and **Save as a view** in the sidebar, or edit views in the scene
-  editor, picking the layers and overlays each one shows.
+  editor, picking the layers and overlays each one shows. A view can also give its
+  layers and overlays settings of its own, over the scene's: any setting of a layer
+  (opacity, zoom range, a grid's cells, alignment, look and measuring, fog's color and
+  soft edges) or an overlay (place, size, turn). While a view is shown, settings
+  changed in the sidebar, on the map or in the editor are its own, unless **Change
+  every view** (sidebar) or **Settings for: Every view** (editor) is chosen. A view
+  keeps only what differs, so the rest follows the scene's:
+
+  ```yaml
+  views:
+    Players: [Roads, Fog]
+    GM:
+      layers: [Roads, Fog]
+      layer-settings:
+        Fog: { opacity: 30%, soft: 24 }
+        Grid: { grid: hex 6 mi flat dots, color: red, major: none }
+      overlay-settings:
+        Compass: { at: top left 20, 30, width: 120, turned: -20 }
+  shown-view: GM      # the view shown last, when views have settings of their own
+  ```
+
+  `none`, `all` or `default` sets something back to nothing or its default in that
+  view: `major: none`, `zoom: all`, `width: default`, `color: default`.
 - **Locks**: lock a layer, from the editor or the sidebar, and it stays in place:
   its picture or grid can't be changed or deleted, and its landmarks can't be
   moved, reshaped or taken off. Lock an overlay and it can't be dragged. Locked
   things can still be shown and hidden.
 - **The scene sidebar** (the toolbar's sidebar button, or the command **Show scene
   sidebar**): the scene in the note you're reading, beside it. Switch views, show and hide layers and overlays, change
-  a grid, set a **default view** to go back to, start measuring or a tour, and find a landmark
-  by name to center the scene on it. Changes go straight into the note, and the last few can be
+  a grid, fog's color and soft edges, and an overlay's size and turn, set a **default view** to go back to, start measuring or a tour, and find a landmark
+  by name: the scene glides to it, or stays put if it's already well in view. Changes go straight into the note, and the last few can be
   undone from the sidebar.
 
 ### Notes, windows and bases
@@ -280,7 +307,8 @@ editor and drawing are desktop only.
   back, with Undo and **Cover everything**. While the panel is open the fog shows
   faintly, so you see what's under it. In a note, the button opens the scene's tab to
   clear it there. Fog is a layer like any other, so views choose who sees it: a
-  Players view shows it, a GM view hides it. Areas cleared are written in the block,
+  Players view shows it, a GM view hides it, or shows it faintly with an opacity of
+  its own. Areas cleared are written in the block,
   and brushing in an SVG file in the Anvil folder's Drawings:
 
   ```yaml

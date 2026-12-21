@@ -14,6 +14,7 @@ import { viewSizeText } from "./values";
 import { currentColor } from "../palette-colors";
 import { overlayPlaceText } from "../overlays";
 import { SceneFence } from "./fences";
+import { LayerSettings, OverlaySettings } from "./view-settings";
 import { BlockLandmark, Calibration, DEFAULT_GRID_STYLE, Grid, LandmarkIcon, Layer, Overlay, Point, Scale, Scene, Size, Tour, ZoomRange } from "./types";
 
 const RESERVED = /^(true|false|yes|no|on|off|null|~|y|n)$/i;
@@ -65,13 +66,39 @@ export function zoomRangeText(r: ZoomRange): string {
 	return r.max !== null ? `up to ${pct(r.max)}` : "";
 }
 
-/** "hex 1 mi flat offset 10,5": a hex grid always says which way it points. */
+/** "hex 1 mi flat dots offset 10,5": a hex grid always says which way it points. */
 export function gridText(g: Grid): string {
 	const unit = g.unit ? ` ${g.unit}` : "";
 	const turn = g.kind === "hex" ? ` ${g.orientation}` : "";
+	const dots = g.dots && (g.kind === "hex" || g.kind === "triangle") ? " dots" : "";
 	const offset = g.offset.x || g.offset.y ? ` offset ${num(g.offset.x)},${num(g.offset.y)}` : "";
 	const angle = g.angle ? ` angle ${num(g.angle)}` : "";
-	return `${g.kind} ${num(g.size)}${unit}${turn}${offset}${angle}`;
+	return `${g.kind} ${num(g.size)}${unit}${turn}${dots}${offset}${angle}`;
+}
+
+/** A view's own settings for a layer, a line each, as the layer itself writes them. */
+function layerSettingLines(s: LayerSettings): string[] {
+	const lines: string[] = [];
+	if (s.opacity !== undefined) lines.push(`opacity: ${num(s.opacity)}`);
+	if (s.zoom !== undefined) lines.push(`zoom: ${s.zoom ? zoomRangeText(s.zoom) : "all"}`);
+	if (s.grid) lines.push(`grid: ${yamlString(gridText(s.grid))}`);
+	const color = s.style?.color ?? s.color;
+	if (color !== undefined) lines.push(`color: ${color ? yamlString(currentColor(color)) : "default"}`);
+	if (s.style?.weight !== undefined) lines.push(`weight: ${num(s.style.weight)}`);
+	if (s.style?.major !== undefined) lines.push(`major: ${s.style.major ? num(s.style.major) : "none"}`);
+	if (s.style?.labels !== undefined) lines.push(`labels: ${s.style.labels}`);
+	if (s.style?.rule !== undefined) lines.push(`rule: ${s.style.rule}`);
+	if (s.soft !== undefined) lines.push(`soft: ${num(s.soft)}`);
+	return lines;
+}
+
+/** A view's own settings for an overlay. */
+function overlaySettingLines(s: OverlaySettings): string[] {
+	const lines: string[] = [];
+	if (s.corner && s.offset) lines.push(`at: ${overlayPlaceText({ corner: s.corner, offset: s.offset })}`);
+	if (s.width !== undefined) lines.push(`width: ${s.width ? num(s.width) : "default"}`);
+	if (s.turned !== undefined) lines.push(`turned: ${num(s.turned)}`);
+	return lines;
 }
 
 export function iconText(icon: LandmarkIcon): string {
@@ -145,6 +172,7 @@ function overlayLines(overlay: Overlay): string[] {
 	lines.push(overlay.content.kind === "image" ? `    image: ${yamlString(overlay.content.file)}` : "    scale-bar: true");
 	lines.push(`    at: ${overlayPlaceText(overlay)}`);
 	if (overlay.width) lines.push(`    width: ${num(overlay.width)}`);
+	if (overlay.turned && overlay.content.kind === "image") lines.push(`    turned: ${num(overlay.turned)}`);
 	if (overlay.hidden) lines.push("    hidden: true");
 	if (overlay.locked) lines.push("    locked: true");
 	return lines;
@@ -186,13 +214,27 @@ export function writeScene(scene: Scene): string {
 		lines.push("views:");
 		for (const [name, layers] of views) {
 			const overlays = scene.viewOverlays[name];
-			if (overlays) {
-				lines.push(`  ${yamlString(name)}:`, `    layers: ${list(layers)}`, `    overlays: ${list(overlays)}`);
-			} else {
+			const own = scene.viewSettings?.[name];
+			const ownLayers = Object.entries(own?.layers ?? {}).filter(([, settings]) => Object.keys(settings).length);
+			const ownOverlays = Object.entries(own?.overlays ?? {}).filter(([, settings]) => Object.keys(settings).length);
+			if (!overlays && !ownLayers.length && !ownOverlays.length) {
 				lines.push(`  ${yamlString(name)}: ${list(layers)}`);
+				continue;
+			}
+			lines.push(`  ${yamlString(name)}:`, `    layers: ${list(layers)}`);
+			if (overlays) lines.push(`    overlays: ${list(overlays)}`);
+			if (ownLayers.length) {
+				lines.push("    layer-settings:");
+				for (const [layer, settings] of ownLayers) lines.push(`      ${yamlString(layer)}:`, ...layerSettingLines(settings).map((l) => `        ${l}`));
+			}
+			if (ownOverlays.length) {
+				lines.push("    overlay-settings:");
+				for (const [overlay, settings] of ownOverlays) lines.push(`      ${yamlString(overlay)}:`, ...overlaySettingLines(settings).map((l) => `        ${l}`));
 			}
 		}
 	}
+	// Which view was shown matters only when views have settings of their own.
+	if (scene.shownView && scene.shownView in scene.views && Object.keys(scene.viewSettings ?? {}).length) lines.push(`shown-view: ${yamlString(scene.shownView)}`);
 	if (scene.compare) lines.push(`compare: ${yamlString(compareText(scene.compare))}`);
 	if (scene.tours.length) {
 		lines.push("tours:");

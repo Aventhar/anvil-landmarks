@@ -32,7 +32,9 @@ export interface Calibration {
 	unit: string;
 }
 
-/** Squares, hexes, or dots where squares' corners would be, as on dot paper. */
+import type { ViewSettings } from "./view-settings";
+
+/** Squares, hexes, triangles, or dots where squares' corners would be, as on dot paper. */
 export type GridKind = "square" | "hex" | "dots" | "triangle";
 
 /**
@@ -60,6 +62,11 @@ export interface Grid {
 	offset: Point;
 	/** Degrees turned clockwise about the offset, to match a grid printed at an angle; 0 for none. */
 	angle: number;
+	/**
+	 * Hexes and triangles drawn as dots at their corners, not lines ("hex 1 mi flat dots").
+	 * Squares drawn as dots are their own kind, "dots", as dot paper.
+	 */
+	dots?: boolean;
 }
 
 /** How a grid layer is drawn. Its opacity is the layer's. */
@@ -236,6 +243,22 @@ export interface Scene {
 	 * long form, with `layers:` and `overlays:`). A view not here leaves overlays alone.
 	 */
 	viewOverlays: Record<string, string[]>;
+	/**
+	 * View name → the settings it gives its layers and overlays over the scene's: fog
+	 * faint for the game master, solid for the players. See view-settings.ts.
+	 */
+	viewSettings?: Record<string, ViewSettings>;
+	/**
+	 * The view last shown (`shown-view: GM`), or left out for none. It says which view's
+	 * settings apply while what's shown is still that view's, as two views can show the
+	 * same layers with different settings.
+	 */
+	shownView?: string;
+	/**
+	 * In the scene editor only, never written: the view whose own settings are being
+	 * edited, and the scene as it was without them. See view-settings.ts.
+	 */
+	editing?: { view: string; base: Scene };
 	/** How its landmarks look, over the vault's look; null for the vault's. */
 	look: Look | null;
 	/** Small pictures and the scale bar, fixed to the view rather than the picture. */
@@ -277,6 +300,8 @@ export interface Overlay {
 	offset: Point;
 	/** On screen, in pixels: a picture's width, or the scale bar's longest; null for the default. */
 	width: number | null;
+	/** A picture's turn about its middle, in degrees clockwise: a compass rose to match a map. 0 or left out for none. */
+	turned?: number;
 	hidden: boolean;
 	/** Kept in place: it can't be dragged, moved or deleted until it's unlocked. */
 	locked: boolean;

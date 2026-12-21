@@ -23,6 +23,7 @@ import {
 	TourStop,
 	ViewSize,
 } from "./types";
+import { LayerSettings, OverlaySettings, ViewSettings, trimViewSettings } from "./view-settings";
 import {
 	Read,
 	positive,
@@ -40,6 +41,7 @@ import {
 	readViewSize,
 	readAlign,
 	isColor,
+	normalAngle,
 } from "./values";
 import { LABEL_LOOK_KEYS, readLabelLook, readLook } from "../look";
 import { readCompareText } from "../compare/compare";
@@ -64,6 +66,7 @@ const SCENE_KEYS = new Set([
 	"default",
 	"landmarks",
 	"views",
+	"shown-view",
 	"look",
 	"overlays",
 	"tours",
@@ -117,6 +120,9 @@ const LAYER_KEYS = new Set([
 const STUDY_MODES: StudyMode[] = ["reveal", "where", "what"];
 
 type Record_ = Record<string, unknown>;
+
+/** A value YAML gave as text, a number or true/false, as text; "" for anything else. */
+const scalar = (value: unknown): string => (typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : "");
 
 const isRecord = (value: unknown): value is Record_ =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
@@ -308,6 +314,9 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 	const views = readViews(record.views, check);
 	scene.views = views.layers;
 	scene.viewOverlays = views.overlays;
+	if (Object.keys(views.settings).length) scene.viewSettings = views.settings;
+	const shown = text(record["shown-view"]);
+	if (shown) scene.shownView = shown;
 	if (grid) {
 		let name = "Grid";
 		for (let n = 2; scene.layers.some((l) => l.name === name); n++) name = `Grid ${n}`;
@@ -517,30 +526,141 @@ function readLandmarks(value: unknown, check: Checker): BlockLandmark[] {
 	return landmarks;
 }
 
-const VIEW_KEYS = new Set(["layers", "overlays"]);
+const VIEW_KEYS = new Set(["layers", "overlays", "layer-settings", "overlay-settings"]);
+const LAYER_SETTING_KEYS = new Set(["opacity", "zoom", "grid", "color", "weight", "major", "labels", "rule", "soft"]);
+const OVERLAY_SETTING_KEYS = new Set(["at", "width", "turned"]);
+/** Words that set something back to none, or to its default, in a view's own settings. */
+const NONE = new Set(["none", "all", "every", "default", "off"]);
+
+/** A view's own settings for one layer, as written: what each is checked against comes later, by the layer's kind. */
+function readLayerSettings(item: Record_, where: string, check: Checker): LayerSettings {
+	check.unknownKeys(item, LAYER_SETTING_KEYS, where);
+	const s: LayerSettings = {};
+	const style: Partial<GridStyle> = {};
+	if (item.opacity !== undefined && item.opacity !== null) {
+		const raw = scalar(item.opacity).trim();
+		const n = raw.endsWith("%") ? Number(raw.slice(0, -1)) / 100 : Number(raw);
+		if (Number.isFinite(n) && n >= 0 && n <= 1) s.opacity = n;
+		else check.warn(`${where}, opacity`, "should be from 0 (invisible) to 1 (solid), or 0% to 100%. It's ignored for now.");
+	}
+	if (item.zoom !== undefined && item.zoom !== null) {
+		if (NONE.has(scalar(item.zoom).trim().toLowerCase())) s.zoom = null;
+		else {
+			const read = readZoomRange(item.zoom);
+			if ("problem" in read) check.warn(`${where}, zoom`, `${read.problem} It's ignored for now.`);
+			else s.zoom = read.value;
+		}
+	}
+	if (item.grid !== undefined && item.grid !== null) {
+		const read = readGrid(item.grid);
+		if ("problem" in read) check.warn(`${where}, grid`, `${read.problem} It's ignored for now.`);
+		else s.grid = read.value;
+	}
+	if (item.color !== undefined && item.color !== null) {
+		const color = text(item.color);
+		if (!color || NONE.has(color.toLowerCase())) s.color = "";
+		else if (isColor(color)) s.color = color;
+		else check.warn(`${where}, color`, "should be a color, such as #3a5a8a or black. It's ignored for now.");
+	}
+	if (item.weight !== undefined && item.weight !== null) {
+		const n = Number(item.weight);
+		if (Number.isFinite(n) && n > 0 && n <= 20) style.weight = n;
+		else check.warn(`${where}, weight`, "should be a line width in pixels, from 0.5 to 20. It's ignored for now.");
+	}
+	if (item.major !== undefined && item.major !== null) {
+		const n = Number(item.major);
+		if (NONE.has(scalar(item.major).trim().toLowerCase()) || n === 0) style.major = null;
+		else if (Number.isInteger(n) && n >= 2) style.major = n;
+		else check.warn(`${where}, major`, "should be how many cells between heavier lines, 2 or more, or none. It's ignored for now.");
+	}
+	if (item.labels !== undefined && item.labels !== null) {
+		const on = yesNo(item.labels);
+		if (on === null) check.warn(`${where}, labels`, "should be true or false. It's ignored for now.");
+		else style.labels = on;
+	}
+	const rule = text(item.rule);
+	if (rule) {
+		const read = readGridRule(rule);
+		if (read) style.rule = read;
+		else check.warn(`${where}, rule`, "should be straight, steps or alternate. It's ignored for now.");
+	}
+	if (Object.keys(style).length) s.style = style;
+	if (item.soft !== undefined && item.soft !== null) s.soft = softOf(item.soft, `${where}, soft`, check);
+	return s;
+}
+
+/** A view's own settings for one overlay. */
+function readOverlaySettings(item: Record_, where: string, check: Checker): OverlaySettings {
+	check.unknownKeys(item, OVERLAY_SETTING_KEYS, where);
+	const s: OverlaySettings = {};
+	const place = check.optional(item, "at", readOverlayPlace, `${where}, at`);
+	if (place) {
+		s.corner = place.corner;
+		s.offset = place.offset;
+	}
+	if (item.width !== undefined && item.width !== null) {
+		const n = Number(item.width);
+		if (NONE.has(scalar(item.width).trim().toLowerCase())) s.width = null;
+		else if (Number.isFinite(n) && n >= 8) s.width = Math.round(n);
+		else check.warn(`${where}, width`, "should be a width in pixels on screen, 8 or more, or default. It's ignored for now.");
+	}
+	if (item.turned !== undefined && item.turned !== null) {
+		const n = Number(scalar(item.turned).trim().replace(/\s*(?:°|deg(?:rees)?)$/i, ""));
+		if (Number.isFinite(n)) s.turned = normalAngle(n);
+		else check.warn(`${where}, turned`, "should be degrees clockwise, such as 15 or -30. It's ignored for now.");
+	}
+	return s;
+}
+
+/** A view's own settings, each layer's or overlay's by name, from `layer-settings:` or `overlay-settings:`. */
+function readOwnSettings<T>(value: unknown, where: string, check: Checker, read: (item: Record_, where: string, check: Checker) => T): Record<string, T> {
+	const out: Record<string, T> = {};
+	if (value === undefined || value === null) return out;
+	if (!isRecord(value)) {
+		check.warn(where, "should be names, each with the settings this view gives it. They're ignored for now.");
+		return out;
+	}
+	for (const [name, item] of Object.entries(value)) {
+		if (!isRecord(item)) {
+			check.warn(`${where}, ${name}`, "should be settings, such as opacity: 0.3. It's ignored for now.");
+			continue;
+		}
+		out[name] = read(item, `${where}, ${name}`, check);
+	}
+	return out;
+}
 
 /**
  * Views, each the layers it shows (`Player: [Routes]`), or in the long form the layers
  * and the overlays it shows (`GM: { layers: [Routes, Notes], overlays: [Compass] }`).
  */
-function readViews(value: unknown, check: Checker): { layers: Record<string, string[]>; overlays: Record<string, string[]> } {
+function readViews(
+	value: unknown,
+	check: Checker
+): { layers: Record<string, string[]>; overlays: Record<string, string[]>; settings: Record<string, ViewSettings> } {
 	const layers: Record<string, string[]> = {};
 	const overlays: Record<string, string[]> = {};
-	if (value === undefined || value === null) return { layers, overlays };
+	const settings: Record<string, ViewSettings> = {};
+	if (value === undefined || value === null) return { layers, overlays, settings };
 	if (!isRecord(value)) {
 		check.warn("views", "should be view names, each with the layers it shows, such as Player: [Routes]. They're ignored for now.");
-		return { layers, overlays };
+		return { layers, overlays, settings };
 	}
 	for (const [name, item] of Object.entries(value)) {
 		if (isRecord(item)) {
 			check.unknownKeys(item, VIEW_KEYS, `views, ${name}`);
 			layers[name] = names(item.layers);
 			if (item.overlays !== undefined) overlays[name] = names(item.overlays);
+			const own: ViewSettings = {
+				layers: readOwnSettings(item["layer-settings"], `views, ${name}, layer-settings`, check, readLayerSettings),
+				overlays: readOwnSettings(item["overlay-settings"], `views, ${name}, overlay-settings`, check, readOverlaySettings),
+			};
+			if (Object.keys(own.layers).length || Object.keys(own.overlays).length) settings[name] = own;
 		} else {
 			layers[name] = names(item);
 		}
 	}
-	return { layers, overlays };
+	return { layers, overlays, settings };
 }
 
 /**
@@ -599,6 +719,47 @@ function crossCheck(scene: Scene, check: Checker): void {
 		// With a frame added, in the scene's order, as the editor keeps a view's layers.
 		scene.views[view] = frames.length ? scene.layers.map((l) => l.name).filter((name) => known.includes(name)) : known;
 	}
+	// A view's own settings, for layers and overlays the scene has, of the kinds they are.
+	for (const [view, own] of Object.entries(scene.viewSettings ?? {})) {
+		for (const [name, settings] of Object.entries(own.layers)) {
+			const layer = scene.layers.find((l) => l.name === name);
+			if (!layer) {
+				check.warn(`views, ${view}, layer-settings, ${name}`, "names a layer the scene doesn't have. It's ignored.");
+				delete own.layers[name];
+				continue;
+			}
+			const kind = layer.content.kind;
+			// A color is a grid's lines' or fog's.
+			if (kind === "grid" && settings.color !== undefined) {
+				settings.style = { ...settings.style, color: settings.color };
+				delete settings.color;
+			}
+			const wrong = [
+				kind !== "grid" && (settings.grid || settings.style) ? "a grid's settings" : "",
+				kind !== "fog" && kind !== "grid" && settings.color !== undefined ? "a color" : "",
+				kind !== "fog" && settings.soft !== undefined ? "soft edges" : "",
+			].filter(Boolean);
+			if (wrong.length) check.warn(`views, ${view}, layer-settings, ${name}`, `gives ${wrong.join(" and ")}, which a layer like this doesn't have. They're ignored.`);
+			if (kind !== "grid") {
+				delete settings.grid;
+				delete settings.style;
+			}
+			if (kind !== "fog" && kind !== "grid") delete settings.color;
+			if (kind !== "fog") delete settings.soft;
+			if (!Object.keys(settings).length) delete own.layers[name];
+		}
+		for (const name of Object.keys(own.overlays)) {
+			const overlay = scene.overlays.find((o) => o.name === name);
+			if (!overlay) {
+				check.warn(`views, ${view}, overlay-settings, ${name}`, "names an overlay the scene doesn't have. It's ignored.");
+				delete own.overlays[name];
+			} else if (overlay.content.kind !== "image") delete own.overlays[name].turned;
+		}
+		if (!(view in scene.views) || (!Object.keys(own.layers).length && !Object.keys(own.overlays).length)) delete scene.viewSettings?.[view];
+	}
+	if (scene.viewSettings && !Object.keys(scene.viewSettings).length) delete scene.viewSettings;
+	trimViewSettings(scene);
+	if (scene.shownView !== undefined && !(scene.shownView in scene.views)) delete scene.shownView;
 	const overlayNames = new Set(scene.overlays.map((o) => o.name));
 	for (const [view, chosen] of Object.entries(scene.viewOverlays)) {
 		const missing = chosen.filter((name) => !overlayNames.has(name));
@@ -626,7 +787,7 @@ function colorOf(value: unknown, where: string, check: Checker): string {
 	return "";
 }
 
-const OVERLAY_KEYS = new Set(["name", "image", "scale-bar", "at", "width", "hidden", "locked"]);
+const OVERLAY_KEYS = new Set(["name", "image", "scale-bar", "at", "width", "turned", "hidden", "locked"]);
 
 function readOverlays(value: unknown, check: Checker): Overlay[] {
 	const overlays: Overlay[] = [];
@@ -670,7 +831,14 @@ function readOverlays(value: unknown, check: Checker): Overlay[] {
 			if (on === null) check.warn(`${where}, locked`, "should be true or false. It's ignored for now.");
 			locked = on ?? false;
 		}
-		overlays.push({ name, content, corner, offset, width: check.number(item, "width", `${where}, width`), hidden, locked });
+		const overlay: Overlay = { name, content, corner, offset, width: check.number(item, "width", `${where}, width`), hidden, locked };
+		if (item.turned !== undefined && item.turned !== null) {
+			const degrees = Number(scalar(item.turned).trim().replace(/\s*(?:°|deg(?:rees)?)$/i, ""));
+			if (!image) check.warn(`${where}, turned`, "turns a picture: the scale bar stays straight. It's ignored.");
+			else if (!Number.isFinite(degrees)) check.warn(`${where}, turned`, "should be degrees clockwise, such as 15 or -30. It's ignored for now.");
+			else if (normalAngle(degrees)) overlay.turned = normalAngle(degrees);
+		}
+		overlays.push(overlay);
 	});
 	return overlays;
 }

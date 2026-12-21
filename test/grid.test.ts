@@ -268,3 +268,45 @@ describe("turned grids", () => {
 		expect(toGridFrame(g, { x: 50, y: 60 }).x).toBeCloseTo(60);
 	});
 });
+
+describe("hexes and triangles as dots", () => {
+	it("read and write dots after the size, either side of which way hexes point", () => {
+		expect(readGrid("hex 1 mi flat dots")).toEqual({ value: grid({ kind: "hex", size: 1, unit: "mi", dots: true }) });
+		expect(readGrid("hex 70 dots pointy")).toEqual({ value: grid({ kind: "hex", size: 70, orientation: "pointy", dots: true }) });
+		expect(readGrid("triangle 5 mm dots offset 3,4")).toEqual({ value: grid({ kind: "triangle", size: 5, unit: "mm", dots: true, offset: { x: 3, y: 4 } }) });
+		expect(gridText(grid({ kind: "hex", size: 1, unit: "mi", dots: true, angle: 10 }))).toBe("hex 1 mi flat dots angle 10");
+		expect(gridText(grid({ kind: "triangle", size: 5, unit: "mm", dots: true }))).toBe("triangle 5 mm dots");
+	});
+
+	it("make squares as dots dot paper", () => {
+		expect(readGrid("square 5 mm dots")).toEqual({ value: grid({ kind: "dots", size: 5, unit: "mm" }) });
+		expect(gridText(grid({ kind: "dots", size: 5, dots: true }))).toBe("dots 5");
+	});
+
+	it("draw a dot at each triangle's corner, and bigger ones where heavier lines would cross", () => {
+		const d = drawGrid(grid({ kind: "triangle", dots: true }), 10, { width: 20, height: 10 }, { major: 2, labels: false });
+		if ("problem" in d) throw new Error(d.problem);
+		const dots = [...d.lines.matchAll(/M([\d.]+) ([\d.]+)h0/g), ...d.major.matchAll(/M([\d.]+) ([\d.]+)h0/g)].map((m) => `${m[1]},${m[2]}`);
+		// Row 0 at 0, 10, 20; row 1, a triangle's height down, half a side across.
+		expect(dots.sort()).toEqual(["0,0", "10,0", "15,8.66", "20,0", "5,8.66"].sort());
+		expect(d.major).toContain("M0 0h0");
+		expect(d.major).toContain("M20 0h0");
+		expect(d.lines).not.toContain("L");
+	});
+
+	it("draw each hex corner once, though three hexes share it", () => {
+		const d = drawGrid(grid({ kind: "hex", dots: true }), 10, { width: 60, height: 60 }, { major: null, labels: false });
+		if ("problem" in d) throw new Error(d.problem);
+		const dots = d.lines.match(/M[\d.]+ [\d.]+h0/g) ?? [];
+		expect(dots.length).toBeGreaterThan(10);
+		expect(new Set(dots).size).toBe(dots.length);
+		expect(d.lines).not.toContain("L");
+	});
+
+	it("come in a built-in preset, isometric dot paper", () => {
+		const p = BUILT_IN_PRESETS.find((b) => b.grid === "triangle 5 mm dots");
+		expect(p?.name).toBe("Isometric dot paper, 5 mm");
+		const layer = presetLayer(p!, "Grid");
+		expect(layer.content).toMatchObject({ kind: "grid", grid: { kind: "triangle", dots: true } });
+	});
+});

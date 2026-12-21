@@ -56,6 +56,7 @@ import { BlockLandmark, Corner, LandmarkIcon, Point, ReviewStatus } from "./src/
 import { processNote } from "./src/kit/notes";
 import { NOTE_PROPERTIES, NoteLandmark } from "./src/scene/note-landmark";
 import { changeScene } from "./src/sidebar/changes";
+import { viewed } from "./src/scene/view-settings";
 import { LandmarkRef } from "./src/view/landmarks";
 import { readIcon } from "./src/scene/values";
 import { iconText } from "./src/scene/write";
@@ -160,7 +161,10 @@ export default class AnvilLandmarksPlugin extends Plugin {
 
 		this.registerMarkdownCodeBlockProcessor(SCENE_BLOCK_LANGUAGE, (source, el, ctx) => {
 			el.addClass("anvil-landmarks");
-			const { block, problems } = readSceneBlock(source);
+			const read = readSceneBlock(source);
+			const { problems } = read;
+			// Shown with the shown view's own settings, if it has any.
+			const block = read.block?.kind === "scene" ? viewed(read.block) : read.block;
 			if (block?.kind === "scene") {
 				const child = new MarkdownRenderChild(el);
 				const viewer = new SceneViewer(el, {
@@ -180,6 +184,10 @@ export default class AnvilLandmarksPlugin extends Plugin {
 						overlayStretched: (index, width) => {
 							const name = block.overlays[index]?.name;
 							if (name) void this.blockTarget(source, el, ctx).then((t) => t && this.changeOverlay(t, name, { width }));
+						},
+						overlayTurned: (index, turned) => {
+							const name = block.overlays[index]?.name;
+							if (name) void this.blockTarget(source, el, ctx).then((t) => t && this.changeOverlay(t, name, { turned }));
 						},
 						clearFogInTab: () =>
 							void this.blockTarget(source, el, ctx).then((t) => {
@@ -674,7 +682,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	 * An overlay moved or resized on a live map, written into its scene block: found by
 	 * name, and left alone if it's locked or gone.
 	 */
-	async changeOverlay(target: SceneTarget, name: string, change: { corner?: Corner; offset?: Point; width?: number }): Promise<void> {
+	async changeOverlay(target: SceneTarget, name: string, change: { corner?: Corner; offset?: Point; width?: number; turned?: number }): Promise<void> {
 		let problem = "";
 		await processNote(this.app, target.file, (text) => {
 			const result = changeScene(text, target.index, (scene) => {

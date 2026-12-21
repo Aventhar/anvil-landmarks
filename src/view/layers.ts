@@ -106,7 +106,7 @@ export function drawLayers(
 		}
 		const doc = el.ownerDocument;
 		const svg = doc.createElementNS(SVG, "svg");
-		svg.setAttribute("class", `lm-layer lm-grid is-${content.grid.kind}`);
+		svg.setAttribute("class", `lm-layer lm-grid is-${content.grid.kind}${content.grid.dots ? " is-dots" : ""}`);
 		svg.setAttribute("aria-hidden", "true");
 		svg.setAttribute("data-layer", layer.name);
 		const { style } = content;

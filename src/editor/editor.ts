@@ -10,6 +10,8 @@
  * Changes wait for Save. See DESIGN.md, The scene editor.
  */
 
+import { differsInView, editView, renameInBase, sameAsEveryView, useForEveryView } from "../scene/view-settings";
+import { angleField } from "../angle-field";
 import { App, ButtonComponent, Component, Menu, Notice, Platform, Setting, TFile, TextComponent, setIcon } from "obsidian";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
@@ -81,7 +83,6 @@ import { lockedFields } from "../locked-fields";
 import { freeTourName, moveStop, newStop, renameTour, stopName, stopTarget } from "../tour/tour";
 import { findFocus } from "../window-plan";
 import { deleteView, freeViewName, renameView, saveView, setViewChoosesOverlays, setViewLayer, setViewOverlay, shownView } from "../scene/views";
-import { showView } from "../sidebar/changes";
 import { addColorSwatch, colorName } from "../color-field";
 import { SceneTarget, ask, askUnsaved, currentText, findTargetFence, writeSceneToNote } from "./save";
 
@@ -331,7 +332,8 @@ export class SceneEditor extends Component {
 			target,
 			readSource: fence.source,
 			saved: block,
-			draft: copyScene(block),
+			// On the view shown, if any: settings changed are its own until another is chosen.
+			draft: editView(copyScene(block), shownView(block)),
 			problems,
 			selection: { kind: "scene" },
 			savedNotes: notes,
@@ -916,6 +918,17 @@ export class SceneEditor extends Component {
 		const overlay = state?.draft.overlays[index];
 		if (!state || !overlay || overlay.locked) return;
 		overlay.width = width;
+		this.changed(true, false);
+		this.select({ kind: "overlay", index });
+	}
+
+	/** A picture overlay turned on the canvas by its handle, in degrees clockwise. */
+	private overlayTurned(index: number, turned: number): void {
+		const state = this.state;
+		const overlay = state?.draft.overlays[index];
+		if (!state || !overlay || overlay.locked || overlay.content.kind !== "image") return;
+		if (turned) overlay.turned = turned;
+		else delete overlay.turned;
 		this.changed(true, false);
 		this.select({ kind: "overlay", index });
 	}
@@ -1547,10 +1560,14 @@ export class SceneEditor extends Component {
 						t.setValue(overlay.name);
 						return;
 					}
+					const old = overlay.name;
 					renameOverlay(draft, index, name);
+					renameInBase(draft, "overlay", old, name);
 					this.changed(true);
 				});
 			});
+		this.viewTargetField(el);
+		this.ownSettingsRow(el, "overlay", overlay.name);
 		if (overlay.locked) el.createDiv({ cls: "lm-editor-hint", text: "Locked: it stays where it is. Unlock it below to move or change it." });
 		const fixed = lockedFields(el, overlay.locked);
 		const content = overlay.content;
@@ -1633,6 +1650,17 @@ export class SceneEditor extends Component {
 						this.changed(false, false);
 					});
 			});
+		if (!bar) {
+			angleField(fixed, {
+				desc: "Degrees clockwise, about its middle: a compass rose to match a map that isn't drawn north up. Or drag the round handle on its top edge.",
+				value: overlay.turned ?? 0,
+				set: (degrees) => {
+					if (degrees) overlay.turned = degrees;
+					else delete overlay.turned;
+					this.changed(false, false);
+				},
+			});
+		}
 		new Setting(el)
 			.setName("Hidden")
 			.setDesc("Kept in the scene, but not shown. The scene sidebar shows and hides it too.")
@@ -1656,11 +1684,68 @@ export class SceneEditor extends Component {
 
 	/** Shows a view on the canvas: its layers, and its overlays if it chooses them. */
 	private showViewNow(name: string): void {
+		this.editViewNow(name);
+	}
+
+	/**
+	 * Edits a view: shows it on the canvas, and settings changed from now on are its own.
+	 * An empty name edits the scene's own settings, for every view.
+	 */
+	private editViewNow(name: string): void {
 		const state = this.state;
-		if (!state || !showView(state.draft, name)) return;
+		if (!state || (name && !(name in state.draft.views))) return;
+		state.draft = editView(state.draft, name);
 		this.changed(true);
 		this.renderAll();
+		this.viewer?.refreshLayers();
 	}
+
+	/** Whose settings a layer's or overlay's changes are: the view being edited, or every view. */
+	private viewTargetField(el: HTMLElement): void {
+		const draft = this.state?.draft;
+		if (!draft || !Object.keys(draft.views).length) return;
+		const view = draft.editing?.view ?? "";
+		new Setting(el)
+			.setName("Settings for")
+			.setDesc(
+				view
+					? `Settings changed here are ${view}'s own, and show only in ${view}. Showing, hiding and locking are for every view.`
+					: "Settings changed here are the scene's own, for every view, except where a view sets its own."
+			)
+			.addDropdown((d) => {
+				d.addOption("", "Every view");
+				for (const name of Object.keys(draft.views)) d.addOption(name, name);
+				d.setValue(view).onChange((value) => this.editViewNow(value));
+			});
+	}
+
+	/** In a layer's or overlay's settings, while editing a view that gives it settings of its own. */
+	private ownSettingsRow(el: HTMLElement, kind: "layer" | "overlay", name: string): void {
+		const draft = this.state?.draft;
+		const view = draft?.editing?.view;
+		if (!draft || !view || !differsInView(draft, kind, name)) return;
+		const done = (): void => {
+			this.changed(true);
+			this.renderSelected();
+			this.viewer?.refreshLayers();
+		};
+		new Setting(el)
+			.setName(`${view}'s own settings`)
+			.setDesc(`${view} shows this ${kind} with settings of its own.`)
+			.addButton((b) =>
+				b.setButtonText("Same as every view").onClick(() => {
+					sameAsEveryView(draft, kind, name);
+					done();
+				})
+			)
+			.addButton((b) =>
+				b.setButtonText("Use for every view").onClick(() => {
+					useForEveryView(draft, kind, name);
+					done();
+				})
+			);
+	}
+
 
 	/** A view: its name, and the layers and overlays it shows. */
 	private viewFields(el: HTMLElement, name: string): void {
@@ -2050,7 +2135,9 @@ export class SceneEditor extends Component {
 				t.setValue(layer.name);
 				t.inputEl.addEventListener("change", () => {
 					if (t.getValue().trim() === layer.name) return;
+					const old = layer.name;
 					if (renameLayer(draft, index, t.getValue())) {
+						renameInBase(draft, "layer", old, layer.name);
 						this.changed(true);
 					} else {
 						new Notice("A layer needs a name no other layer has.");
@@ -2059,6 +2146,8 @@ export class SceneEditor extends Component {
 				});
 			});
 
+		this.viewTargetField(el);
+		this.ownSettingsRow(el, "layer", layer.name);
 		if (layer.locked) {
 			el.createDiv({ cls: "lm-editor-hint", text: "Locked: it stays in place, and so do its landmarks. Unlock it below to change it." });
 		}
@@ -2641,6 +2730,7 @@ export class SceneEditor extends Component {
 				selectedOverlay: state.selection.kind === "overlay" ? state.selection.index : null,
 				overlayMoved: (index, place) => this.overlayMoved(index, place),
 				overlayStretched: (index, width) => this.overlayStretched(index, width),
+				overlayTurned: (index, turned) => this.overlayTurned(index, turned),
 				drawingSvg: (file) => {
 					const drawing = this.state?.drawings[file];
 					return drawing ? drawingSvg(drawing) : null;

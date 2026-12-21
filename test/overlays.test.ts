@@ -103,3 +103,29 @@ describe("the scale bar", () => {
 		expect(scaleBar(0, 1, 150)).toBeNull();
 	});
 });
+
+describe("turned overlays", () => {
+	it("read a picture's turn, and write it back", () => {
+		const { scene: s, problems } = scene(["overlays:", "  - name: Compass", "    image: compass.svg", "    turned: 375°"]);
+		expect(problems).toEqual([]);
+		expect(s.overlays[0].turned).toBe(15);
+		expect(writeScene(s)).toContain("    turned: 15");
+	});
+
+	it("leave out a turn of none", () => {
+		const { scene: s } = scene(["overlays:", "  - name: Compass", "    image: compass.svg", "    turned: 0"]);
+		expect(s.overlays[0].turned).toBeUndefined();
+		expect(writeScene(s)).not.toContain("turned");
+	});
+
+	it("keep the scale bar straight", () => {
+		const { scene: s, problems } = scene(["overlays:", "  - scale-bar: true", "    turned: 30"]);
+		expect(s.overlays[0].turned).toBeUndefined();
+		expect(problems.map((p) => p.where)).toEqual(["overlays, item 1, turned"]);
+	});
+
+	it("warn about a turn that isn't a number", () => {
+		const { problems } = scene(["overlays:", "  - name: Compass", "    image: compass.svg", "    turned: north"]);
+		expect(problems.map((p) => p.where)).toEqual(["overlays, item 1, turned"]);
+	});
+});

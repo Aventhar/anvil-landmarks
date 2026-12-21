@@ -5,6 +5,7 @@
  * the tree. Plain code, no Obsidian, so it's tested on its own.
  */
 
+import { settled } from "../scene/view-settings";
 import { NoteLandmark } from "../scene/note-landmark";
 import { BlockLandmark, LandmarkShape, Layer, Point, Scene } from "../scene/types";
 import { copyShape, sameShape } from "../view/shapes";
@@ -75,7 +76,7 @@ export function copyScene(scene: Scene): Scene {
 
 /** Whether two scenes would be written the same: what Save would change. */
 export function sameScene(a: Scene, b: Scene): boolean {
-	return writeScene(a) === writeScene(b);
+	return writeScene(settled(a)) === writeScene(settled(b));
 }
 
 /** A selection that still points at something, falling back to the scene. */
@@ -140,6 +141,11 @@ export function renameLayer(scene: Scene, index: number, name: string): boolean 
 	layer.name = next;
 	for (const landmark of scene.landmarks) if (landmark.layer === old) landmark.layer = next;
 	for (const view of Object.keys(scene.views)) scene.views[view] = scene.views[view].map((n) => (n === old ? next : n));
+	for (const own of Object.values(scene.viewSettings ?? {})) {
+		if (!(old in own.layers)) continue;
+		own.layers[next] = own.layers[old];
+		delete own.layers[old];
+	}
 	return true;
 }
 
@@ -153,6 +159,7 @@ export function deleteLayer(scene: Scene, index: number): void {
 	scene.layers.splice(index, 1);
 	for (const landmark of scene.landmarks) if (landmark.layer === layer.name) landmark.layer = "";
 	for (const view of Object.keys(scene.views)) scene.views[view] = scene.views[view].filter((n) => n !== layer.name);
+	for (const own of Object.values(scene.viewSettings ?? {})) delete own.layers[layer.name];
 }
 
 /** Renames an overlay, and in the views that choose it. The name is checked by the caller. */
@@ -162,6 +169,11 @@ export function renameOverlay(scene: Scene, index: number, name: string): void {
 	const old = overlay.name;
 	overlay.name = name;
 	for (const view of Object.keys(scene.viewOverlays)) scene.viewOverlays[view] = scene.viewOverlays[view].map((n) => (n === old ? name : n));
+	for (const own of Object.values(scene.viewSettings ?? {})) {
+		if (!(old in own.overlays)) continue;
+		own.overlays[name] = own.overlays[old];
+		delete own.overlays[old];
+	}
 }
 
 /** Deletes an overlay, and the views that chose it stop naming it. */
@@ -170,6 +182,7 @@ export function deleteOverlay(scene: Scene, index: number): void {
 	if (!overlay) return;
 	scene.overlays.splice(index, 1);
 	for (const view of Object.keys(scene.viewOverlays)) scene.viewOverlays[view] = scene.viewOverlays[view].filter((n) => n !== overlay.name);
+	for (const own of Object.values(scene.viewSettings ?? {})) delete own.overlays[overlay.name];
 }
 
 /** Moves a layer up (-1) or down (+1) the stack. False when it can't go further. */

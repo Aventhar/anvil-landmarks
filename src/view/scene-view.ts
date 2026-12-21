@@ -8,6 +8,7 @@ import { ItemView, Menu, Notice, TFile, ViewStateResult, WorkspaceLeaf } from "o
 import { findFocus } from "../window-plan";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
+import { viewed } from "../scene/view-settings";
 import { BlockLandmark, Corner, Point, ReviewStatus, Scene } from "../scene/types";
 import { LandmarkRef } from "./landmarks";
 import { Camera } from "./camera";
@@ -42,7 +43,7 @@ export class SceneView extends ItemView {
 		private exportCanvas?: (file: TFile, index: number) => void,
 		private fog?: (file: TFile, index: number) => FogHost,
 		private copyLink?: (target: { file: TFile; index: number }, ref: LandmarkRef, landmark: BlockLandmark) => void,
-		private changeOverlay?: (target: { file: TFile; index: number }, name: string, change: { corner?: Corner; offset?: Point; width?: number }) => void
+		private changeOverlay?: (target: { file: TFile; index: number }, name: string, change: { corner?: Corner; offset?: Point; width?: number; turned?: number }) => void
 	) {
 		super(leaf);
 	}
@@ -152,7 +153,7 @@ export class SceneView extends ItemView {
 		}
 		const index = fence.index;
 		const edit = this.edit;
-		this.scene = block;
+		this.scene = viewed(block);
 		const notes = this.noteIndex.forScene(file.path, index, block.id).landmarks;
 		const asked = this.asked;
 		this.asked = null;
@@ -165,7 +166,7 @@ export class SceneView extends ItemView {
 		this.viewer = this.addChild(
 			new SceneViewer(this.contentEl, {
 				app: this.app,
-				scene: block,
+				scene: this.scene,
 				sourcePath: file.path,
 				inTab: true,
 				camera,
@@ -184,6 +185,12 @@ export class SceneView extends ItemView {
 					? (i, width) => {
 							const name = block.overlays[i]?.name;
 							if (name) this.changeOverlay?.({ file, index }, name, { width });
+						}
+					: undefined,
+				overlayTurned: this.changeOverlay
+					? (i, turned) => {
+							const name = block.overlays[i]?.name;
+							if (name) this.changeOverlay?.({ file, index }, name, { turned });
 						}
 					: undefined,
 				setStatus: this.setStatus ? (ref, landmark, status) => this.setStatus?.({ file, index }, ref, landmark, status) : undefined,

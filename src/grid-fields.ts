@@ -5,9 +5,10 @@
  */
 
 import { App, Notice, Setting } from "obsidian";
+import { angleField } from "./angle-field";
 import { addColorSwatch } from "./color-field";
 import { Grid, GridRule, GridStyle } from "./scene/types";
-import { normalAngle, readGrid, readPoint } from "./scene/values";
+import { readGrid, readPoint } from "./scene/values";
 import { num } from "./scene/write";
 
 /** What the fields change, in place. */
@@ -30,18 +31,53 @@ export function sizeText(grid: Grid): string {
 	return `${num(grid.size)}${grid.unit ? ` ${grid.unit}` : ""}`;
 }
 
+/** Whether a grid is drawn as dots: dot paper, or hexes or triangles with dots at their corners. */
+export function gridDots(grid: Grid): boolean {
+	return grid.kind === "dots" || grid.dots === true;
+}
+
+/** Draws a grid's cells as dots or lines. Squares as dots are the "dots" kind, dot paper. */
+export function setGridDots(grid: Grid, dots: boolean): void {
+	if (grid.kind === "square" || grid.kind === "dots") {
+		grid.kind = dots ? "dots" : "square";
+		delete grid.dots;
+	} else if (dots) grid.dots = true;
+	else delete grid.dots;
+}
+
 export function gridFields(el: HTMLElement, target: GridTarget, options: GridFieldOptions): void {
 	const { grid, style } = target;
 	const { changed } = options;
+	const dotted = gridDots(grid);
 
 	new Setting(el)
 		.setName("Cells")
 		.addDropdown((d) =>
 			d
-				.addOptions({ square: "Squares", hex: "Hexes", triangle: "Triangles", dots: "Dots" })
-				.setValue(grid.kind)
+				.addOptions({ square: "Squares", hex: "Hexes", triangle: "Triangles" })
+				.setValue(grid.kind === "dots" ? "square" : grid.kind)
 				.onChange((value) => {
 					grid.kind = value as Grid["kind"];
+					setGridDots(grid, dotted);
+					changed(true);
+				})
+		);
+
+	new Setting(el)
+		.setName("Drawn as")
+		.setDesc(
+			grid.kind === "hex"
+				? "Lines round each hex, or a dot at each hex's corner."
+				: grid.kind === "triangle"
+					? "Lines along each side, or a dot at each corner, as on isometric dot paper."
+					: "Lines round each square, or a dot at each corner, as on dot paper."
+		)
+		.addDropdown((d) =>
+			d
+				.addOptions({ lines: "Lines", dots: "Dots" })
+				.setValue(dotted ? "dots" : "lines")
+				.onChange((value) => {
+					setGridDots(grid, value === "dots");
 					changed(true);
 				})
 		);
@@ -111,30 +147,19 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 
 	// Like the offset, an angle lines a layer up with its picture: presets have none.
 	if (options.offset) {
-		new Setting(el)
-			.setName("Turned")
-			.setDesc("Degrees clockwise, to match a grid printed at an angle: 12, or -30. Empty or 0 for straight.")
-			.addText((t) => {
-				const text = (): string => (grid.angle ? num(grid.angle) : "");
-				t.setValue(text()).setPlaceholder("0");
-				t.inputEl.addEventListener("change", () => {
-					const value = t.getValue().trim().replace(/°$/, "");
-					const n = Number(value || "0");
-					if (!Number.isFinite(n)) {
-						new Notice("Turned is a number of degrees, such as 12 or -30.");
-						t.setValue(text());
-						return;
-					}
-					grid.angle = normalAngle(n);
-					t.setValue(text());
-					changed(false);
-				});
-			});
+		angleField(el, {
+			desc: "Degrees clockwise, to match a grid printed at an angle: 12, or -30. 0 for straight.",
+			value: grid.angle,
+			set: (degrees) => {
+				grid.angle = degrees;
+				changed(false);
+			},
+		});
 	}
 
 	new Setting(el)
 		.setName("Color")
-		.setDesc(style.color ? "Its lines and coordinates." : "Mid gray, which shows on light and dark pictures alike, until you pick one.")
+		.setDesc(style.color ? `Its ${dotted ? "dots" : "lines"} and coordinates.` : "Mid gray, which shows on light and dark pictures alike, until you pick one.")
 		.then((setting) =>
 			addColorSwatch(setting, {
 				app: options.app,
@@ -159,7 +184,7 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		);
 
 	new Setting(el)
-		.setName("Line width")
+		.setName(dotted ? "Dot size" : "Line width")
 		.setDesc("On screen, the same at any zoom.")
 		.addSlider((s) =>
 			s
@@ -184,7 +209,7 @@ export function gridFields(el: HTMLElement, target: GridTarget, options: GridFie
 		);
 
 	if (grid.kind !== "hex") {
-		const dots = grid.kind === "dots";
+		const dots = dotted;
 		new Setting(el)
 			.setName(dots ? "Bigger dots every" : "Heavier lines every")
 			.setDesc(

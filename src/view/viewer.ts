@@ -24,7 +24,7 @@ import { measuring, onMeasuringChange } from "../measure/current";
 import { MeasureKind, figures, figuresText, formatNumber, lengthText, sceneRuler } from "../measure/measure";
 import { TravelTime, blockedText, travelText, travelTimes } from "../measure/travel";
 import { DEFAULT_ROAD_WIDTH, TerrainPart, TerrainRegion, findTerrain, hasTerrain, routeTerrain, terrainRegions, terrainText } from "../measure/terrain";
-import { inZoomRange, readIcon } from "../scene/values";
+import { inZoomRange, normalAngle, readIcon } from "../scene/values";
 import { MouseButtons, ToolbarPlace } from "../settings";
 import { Look, blankLook, hasBoxBorder, lookCss, mergeLooks } from "../look";
 import { PictureFrame, pictureFrameCss } from "../kit/frames";
@@ -262,6 +262,8 @@ export interface ViewerOptions {
 	overlayMoved?: (index: number, place: { corner: Corner; offset: Point } | null) => void;
 	/** An overlay stretched by its handle to a new width, in screen pixels: in the editor, or where overlays can be moved. */
 	overlayStretched?: (index: number, width: number) => void;
+	/** A picture overlay turned by its handle, in degrees clockwise: in the editor, or where overlays can be moved. */
+	overlayTurned?: (index: number, turned: number) => void;
 	/** In the editor: the overlay selected, by index, drawn as selected. */
 	selectedOverlay?: number | null;
 	/** How a window starts, when there's no camera to keep: see window.ts. */
@@ -1219,9 +1221,13 @@ export class SceneViewer extends Component {
 					el.setText(editing ? `${overlay.content.file} isn't in the vault` : "");
 					return;
 				}
-				el.setCssProps({ "--lm-overlay-width": `${overlay.width ?? DEFAULT_OVERLAY_WIDTH}px` });
+				el.setCssProps({ "--lm-overlay-width": `${overlay.width ?? DEFAULT_OVERLAY_WIDTH}px`, "--lm-overlay-turn": `${overlay.turned ?? 0}deg` });
 				el.createEl("img", { cls: "lm-overlay-image", attr: { src: app.vault.getResourcePath(file), alt: overlay.name, draggable: "false" } });
 				this.addStretchHandle(el, overlay.locked);
+				if (this.options.overlayTurned && !overlay.locked) {
+					el.dataset.turned = String(overlay.turned ?? 0);
+					el.createDiv({ cls: "lm-overlay-turn", attr: { "aria-label": "Drag to turn; hold Shift for steps of 15°", "data-tooltip-position": "top" } });
+				}
 				return;
 			}
 			el.addClass("lm-scale-bar");
@@ -1264,6 +1270,7 @@ export class SceneViewer extends Component {
 	private listenToOverlays(): void {
 		let drag: { el: HTMLElement; index: number; pointer: number; from: Point; box: DOMRect; moved: boolean } | null = null;
 		let stretch: { el: HTMLElement; index: number; pointer: number; from: number; width: number; sign: number; bar: boolean } | null = null;
+		let turn: { el: HTMLElement; index: number; pointer: number; middle: Point; from: number; turned: number } | null = null;
 		this.registerDomEvent(this.overlaysEl, "pointerdown", (event: PointerEvent) => {
 			if (!this.options.overlayMoved || event.button !== 0) return;
 			const target = event.target as HTMLElement | null;
@@ -1278,6 +1285,15 @@ export class SceneViewer extends Component {
 					// Nothing to do.
 				}
 			};
+			if (target?.closest(".lm-overlay-turn")) {
+				const box = el.getBoundingClientRect();
+				const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+				const from = (Math.atan2(event.clientY - middle.y, event.clientX - middle.x) * 180) / Math.PI;
+				turn = { el, index: Number(el.dataset.overlay), pointer: event.pointerId, middle, from, turned: Number(el.dataset.turned) || 0 };
+				el.addClass("is-turning");
+				capture();
+				return;
+			}
 			if (target?.closest(".lm-overlay-stretch")) {
 				const bar = el.hasClass("lm-scale-bar");
 				const width = bar ? Number(el.dataset.width) : (el.querySelector("img")?.offsetWidth ?? DEFAULT_OVERLAY_WIDTH);
@@ -1299,7 +1315,18 @@ export class SceneViewer extends Component {
 			const area = this.overlaysEl.clientWidth || 2000;
 			return Math.round(Math.min(area, Math.max(stretch.bar ? 40 : 16, stretch.width + stretch.sign * (event.clientX - stretch.from))));
 		};
+		// Turned as the pointer goes round its middle; with Shift, in steps of 15°.
+		const turnedTo = (event: PointerEvent): number => {
+			if (!turn) return 0;
+			const now = (Math.atan2(event.clientY - turn.middle.y, event.clientX - turn.middle.x) * 180) / Math.PI;
+			const degrees = turn.turned + now - turn.from;
+			return normalAngle(event.shiftKey ? Math.round(degrees / 15) * 15 : Math.round(degrees));
+		};
 		this.registerDomEvent(this.overlaysEl, "pointermove", (event: PointerEvent) => {
+			if (turn && event.pointerId === turn.pointer) {
+				turn.el.setCssProps({ "--lm-overlay-turn": `${turnedTo(event)}deg` });
+				return;
+			}
 			if (stretch && event.pointerId === stretch.pointer) {
 				const width = stretchedTo(event);
 				if (stretch.bar) {
@@ -1318,6 +1345,22 @@ export class SceneViewer extends Component {
 			drag.el.setCssProps({ "--lm-overlay-drag-x": `${dx}px`, "--lm-overlay-drag-y": `${dy}px` });
 		});
 		const release = (event: PointerEvent): void => {
+			if (turn && event.pointerId === turn.pointer) {
+				const { el, index } = turn;
+				const turned = turnedTo(event);
+				turn = null;
+				el.removeClass("is-turning");
+				if (event.type === "pointerup") {
+					if (!this.options.editing) {
+						// Left at its new turn while the note is written.
+						const overlay = this.options.scene.overlays[index];
+						if (overlay) overlay.turned = turned;
+						this.drawOverlays(true);
+					}
+					this.options.overlayTurned?.(index, turned);
+				} else this.drawOverlays(true);
+				return;
+			}
 			if (stretch && event.pointerId === stretch.pointer) {
 				const { el, index } = stretch;
 				const width = stretchedTo(event);
@@ -1364,14 +1407,22 @@ export class SceneViewer extends Component {
 		this.registerDomEvent(this.overlaysEl, "pointercancel", release);
 	}
 
+	/** Shows a picture overlay at a turn while it's being set, before the note is written. */
+	previewOverlayTurn(name: string, degrees: number): void {
+		const index = this.options.scene.overlays.findIndex((o) => o.name === name);
+		const el = this.overlaysEl?.querySelector<HTMLElement>(`.lm-overlay[data-overlay="${index}"]`);
+		el?.setCssProps({ "--lm-overlay-turn": `${degrees}deg` });
+	}
+
 	/** Whether this viewer shows that scene, outside the editor. */
 	showing(path: string, index: number): boolean {
 		return !this.options.editing && this.options.sourcePath === path && this.sceneIndex === index && this.rootEl?.isConnected === true;
 	}
 
 	/**
-	 * Brings a landmark into view: centered, at the zoom shown, with the viewer scrolled
-	 * into sight in its note and the landmark's popup open.
+	 * Brings a landmark into view at the zoom shown, gliding to center it unless it's
+	 * already well in view, with the viewer scrolled into sight in its note and the
+	 * landmark's popup open.
 	 */
 	focusLandmark(ref: LandmarkRef): void {
 		const landmark = this.landmark(ref);
@@ -1379,9 +1430,15 @@ export class SceneViewer extends Component {
 		const at = anchorOf(landmark.shape);
 		const view = this.view();
 		const { zoom } = this.camera;
-		this.moved = true;
-		this.apply({ x: view.width / 2 - at.x * zoom, y: view.height / 2 - at.y * zoom, zoom });
-		this.rootEl.scrollIntoView({ block: "nearest" });
+		// Already well in view, the map stays put; otherwise it glides there, not jumps.
+		const screen = { x: this.camera.x + at.x * zoom, y: this.camera.y + at.y * zoom };
+		const margin = { x: view.width * 0.15, y: view.height * 0.15 };
+		const inView = screen.x >= margin.x && screen.x <= view.width - margin.x && screen.y >= margin.y && screen.y <= view.height - margin.y;
+		if (!inView) {
+			this.moved = true;
+			this.glide({ x: view.width / 2 - at.x * zoom, y: view.height / 2 - at.y * zoom, zoom });
+		}
+		this.rootEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
 		this.openPopup(ref);
 	}
 

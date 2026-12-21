@@ -43,6 +43,7 @@ export const BUILT_IN_PRESETS: readonly GridPreset[] = [
 	preset("Squares, 70 px", "square 70"),
 	preset("Graph paper, 1 cm", "square 1 cm", { major: 5, weight: 0.5, opacity: 0.3 }),
 	preset("Dot paper, 5 mm", "dots 5 mm", { opacity: 0.6 }),
+	preset("Isometric dot paper, 5 mm", "triangle 5 mm dots", { opacity: 0.6 }),
 	preset("Hexes, 1 mile", "hex 1 mi flat"),
 	preset("Hexes, 6 miles", "hex 6 mi flat", { labels: true }),
 	preset("Hexes, 70 px", "hex 70 pointy"),
@@ -127,7 +128,7 @@ export function freeLayerName(base: string, layers: Layer[]): string {
 /** How a preset reads in a list: "hex 6 mi flat, coordinates". */
 export function describePreset(p: GridPreset): string {
 	const parts = [p.grid];
-	if (p.major) parts.push(`${p.grid.startsWith("dots") ? "bigger" : "heavier"} every ${p.major}`);
+	if (p.major) parts.push(`${/^dots\b|\bdots\b/.test(p.grid) ? "bigger" : "heavier"} every ${p.major}`);
 	if (p.labels) parts.push("coordinates");
 	if (p.rule !== "straight") parts.push(p.rule === "steps" ? "measured in steps" : "alternating diagonals");
 	return parts.join(", ");

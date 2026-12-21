@@ -384,7 +384,7 @@ act as covers, from the first version. Sessions are session-only. Spaced repetit
 - **Snapping** to the top visible grid's corners and centers while placing and
   tracing in the editor, switched on with the magnet.
 - **Grid presets**: built in (squares of 5 ft and 70 px, 1 cm graph paper, hexes of
-  1 and 6 miles and 70 px, 5 mm dot paper) and your own, kept in settings and shared in the same
+  1 and 6 miles and 70 px, 5 mm dot paper, 5 mm isometric dot paper) and your own, kept in settings and shared in the same
   export files as units and travel modes. A grid is added from a preset, and saved as
   one from the editor.
 - **Views**: named sets of visible layers, switched from a menu. A window block can
@@ -817,6 +817,20 @@ export. An exported file can be shared on its own: everything the scene needs is
       views under Views, each with its own pane (its layers, and whether and which
       overlays it chooses); the sidebar lists them to show, set again from what's
       shown, or delete, and saves what's shown under a name.
+    - **A view's own settings** (1.4.0): a view can give any setting of its layers
+      (opacity, zoom range, a grid's cells and look, fog's color and soft edges) and
+      overlays (place, width, turn) values of its own, written under it as
+      `layer-settings:` and `overlay-settings:`, keeping only what differs from the
+      scene's. `shown-view:` says which view was shown last, since two views can show
+      the same layers with different settings. `src/scene/view-settings.ts` lays a
+      view's settings over the scene's (`applyView`, `viewed`, used wherever a scene is
+      drawn) and, after a change made while a view is shown, keeps what now differs as
+      the view's own and puts the scene's back (`foldView`); `changeScene` does this for
+      every change from the sidebar and the map, unless the sidebar's **Change every
+      view** is on. The editor edits a view by holding the scene as the view shows it,
+      with the scene's own settings beside it (`editView`, never written), and folds
+      them back as it saves (`settled`). Showing, hiding, locking, adding and removing
+      are always every view's.
     - **Locks** (0.8.0): a locked layer stays in place. Its picture, opacity and
       grid can't change (`lockedFields`: dimmed and inert) and it can't be deleted;
       its landmarks can't be moved, reshaped, taken off or moved to another layer;

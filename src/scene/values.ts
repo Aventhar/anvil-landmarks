@@ -144,7 +144,7 @@ export function readGrid(value: unknown): Read<Grid> {
 	const size = positive(head?.[2]);
 	if (!head || size === null) {
 		return bad(
-			"should be square, hex, triangle or dots and a cell size, such as square 70, square 5 ft, dots 5 mm, triangle 1 in or hex 1 mi offset 10,5 angle 12."
+			"should be square, hex, triangle or dots and a cell size, such as square 70, square 5 ft, dots 5 mm, triangle 1 in dots or hex 1 mi offset 10,5 angle 12."
 		);
 	}
 	rest = rest.slice(head[0].length);
@@ -162,15 +162,30 @@ export function readGrid(value: unknown): Read<Grid> {
 		offset = read.value;
 		rest = rest.slice(0, at.index);
 	}
+	// "dots" after the size draws the corners as dots: before or after which way hexes point.
+	let dots = false;
+	const dotted = (): void => {
+		const m = /\s*\bdots?$/i.exec(rest);
+		if (m) {
+			dots = true;
+			rest = rest.slice(0, m.index);
+		}
+	};
+	dotted();
 	let orientation: Grid["orientation"] = "flat";
 	const turn = /\s*\b(flat|pointy)$/i.exec(rest);
 	if (turn) {
 		orientation = turn[1].toLowerCase() as Grid["orientation"];
 		rest = rest.slice(0, turn.index);
 	}
+	dotted();
 	const unit = rest.trim();
-	const kind = head[1].toLowerCase().replace(/^dot$/, "dots").replace(/^triangles$/, "triangle") as Grid["kind"];
-	return ok({ kind, size, unit: unit.toLowerCase() === "px" ? "" : unit, orientation, offset, angle });
+	let kind = head[1].toLowerCase().replace(/^dot$/, "dots").replace(/^triangles$/, "triangle") as Grid["kind"];
+	// Squares as dots are dot paper, a kind of its own.
+	if (dots && kind === "square") kind = "dots";
+	const grid: Grid = { kind, size, unit: unit.toLowerCase() === "px" ? "" : unit, orientation, offset, angle };
+	if (dots && (kind === "hex" || kind === "triangle")) grid.dots = true;
+	return ok(grid);
 }
 
 /** An angle in degrees, from -180 (left out) to 180, rounded to a hundredth. */

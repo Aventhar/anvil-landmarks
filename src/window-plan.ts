@@ -6,6 +6,7 @@
 
 import { BlockLandmark, Scene, ViewerAlign, ViewSize } from "./scene/types";
 import { LandmarkRef, SceneNoteList } from "./view/landmarks";
+import { viewed } from "./scene/view-settings";
 import { showView } from "./sidebar/changes";
 import { readAlign, readViewSize } from "./scene/values";
 
@@ -95,5 +96,6 @@ export function windowScene(scene: Scene, asks: WindowAsks): { scene: Scene; pro
 	}
 	if (asks.viewSize) copy.viewSize = asks.viewSize;
 	copy.align = asks.align;
-	return { scene: copy, problems };
+	// With the view's own settings, if it has any.
+	return { scene: viewed(copy), problems };
 }

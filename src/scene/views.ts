@@ -29,13 +29,15 @@ const sameSet = (a: string[], b: string[]): boolean => a.length === b.length && 
 export function shownView(scene: Scene): string {
 	const layers = shownLayers(scene);
 	const overlays = shownOverlays(scene);
-	for (const [name, names] of Object.entries(scene.views)) {
-		if (!sameSet(names.filter((n) => scene.layers.some((l) => l.name === n)), layers)) continue;
+	const matches = (name: string): boolean => {
+		const names = scene.views[name];
+		if (!names || !sameSet(names.filter((n) => scene.layers.some((l) => l.name === n)), layers)) return false;
 		const chosen = scene.viewOverlays[name];
-		if (chosen && !sameSet(chosen.filter((n) => scene.overlays.some((o) => o.name === n)), overlays)) continue;
-		return name;
-	}
-	return "";
+		return !chosen || sameSet(chosen.filter((n) => scene.overlays.some((o) => o.name === n)), overlays);
+	};
+	// The view last shown, while what's shown is still its: two views can show the same layers.
+	if (scene.shownView && matches(scene.shownView)) return scene.shownView;
+	return Object.keys(scene.views).find(matches) ?? "";
 }
 
 /** A name no view has yet: "View", then "View 2" and on. */
@@ -56,6 +58,10 @@ export function saveView(scene: Scene, name: string): boolean {
 	scene.views[view] = shownLayers(scene);
 	if (scene.overlays.length) scene.viewOverlays[view] = shownOverlays(scene);
 	else delete scene.viewOverlays[view];
+	// Saved from another view shown, it starts with that view's own settings.
+	const from = scene.shownView && scene.shownView !== view ? scene.viewSettings?.[scene.shownView] : undefined;
+	if (from && shownView(scene) === scene.shownView) (scene.viewSettings ??= {})[view] = JSON.parse(JSON.stringify(from)) as typeof from;
+	scene.shownView = view;
 	return true;
 }
 
@@ -74,6 +80,16 @@ export function renameView(scene: Scene, old: string, name: string): boolean {
 		scene.viewOverlays[next] = scene.viewOverlays[old];
 		delete scene.viewOverlays[old];
 	}
+	if (scene.viewSettings && old in scene.viewSettings) {
+		scene.viewSettings[next] = scene.viewSettings[old];
+		delete scene.viewSettings[old];
+	}
+	if (scene.shownView === old) scene.shownView = next;
+	// In the editor, the view being edited, and the scene as it was, follow the new name.
+	if (scene.editing?.view === old) {
+		scene.editing.view = next;
+		renameView(scene.editing.base, old, next);
+	}
 	return true;
 }
 
@@ -81,6 +97,8 @@ export function renameView(scene: Scene, old: string, name: string): boolean {
 export function deleteView(scene: Scene, name: string): void {
 	delete scene.views[name];
 	delete scene.viewOverlays[name];
+	delete scene.viewSettings?.[name];
+	if (scene.shownView === name) delete scene.shownView;
 }
 
 /** Puts a layer in a view or takes it out, keeping the view's layers in the scene's order. */

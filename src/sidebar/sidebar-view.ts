@@ -11,13 +11,16 @@
  * Built as parts, each drawing itself from a context.
  */
 
+import { angleField } from "../angle-field";
 import { App, Component, ItemView, MarkdownView, Notice, Setting, TFile, WorkspaceLeaf, debounce, setIcon } from "obsidian";
 import { ANVIL_SIDEBAR_VIEW_TYPE, SIDEBAR_ORDER, SidebarSection as PanelSection } from "../kit/sidebar";
 import { processNote } from "../kit/notes";
 import { findSceneFences } from "../scene/fences";
 import { firstSceneIndex } from "../scene/scene-link";
 import { readSceneBlock } from "../scene/read";
-import { BlockLandmark, Layer, Scene } from "../scene/types";
+import { clearViewSettings, settingsForEveryView, viewChanges, viewed } from "../scene/view-settings";
+import { BlockLandmark, Layer, Overlay, Scene } from "../scene/types";
+import { DEFAULT_OVERLAY_WIDTH, DEFAULT_SCALE_BAR_WIDTH } from "../overlays";
 import { gridText } from "../scene/write";
 import { NoteLandmarkIndex } from "../view/note-index";
 import { SCENE_VIEW_TYPE, SceneView } from "../view/scene-view";
@@ -27,7 +30,8 @@ import { LandmarkRef } from "../view/landmarks";
 import { MeasureKind } from "../measure/measure";
 import { STUDY_MODES } from "../study/study";
 import { missingText, takeTour } from "../tour/tour";
-import { fogText } from "../fog/fog";
+import { FOG_COLOR, fogText } from "../fog/fog";
+import { addColorSwatch } from "../color-field";
 import { NoteLandmark } from "../scene/note-landmark";
 import { layerIcon, landmarkName, shapeIcon } from "../editor/draft";
 import { currentText } from "../editor/save";
@@ -66,8 +70,21 @@ export interface SectionContext {
 	scene: Scene;
 	/** The note landmarks on this scene. */
 	notes: NoteLandmark[];
-	/** Writes a change to the scene into the note, as one step to undo. */
-	change(label: string, edit: (scene: Scene) => void): Promise<void>;
+	/**
+	 * Writes a change to the scene into the note, as one step to undo. While a view is
+	 * shown, settings changed are that view's own, unless `allViews` (or the panel is set
+	 * to change every view).
+	 */
+	change(label: string, edit: (scene: Scene) => void, allViews?: boolean): Promise<void>;
+	/** The scene as written, without the shown view's settings over it. */
+	written: Scene;
+	/** The view shown, whose own settings changes go to; "" when none is, or when changing every view. */
+	view: string;
+	/** The view shown, whether or not changes go to it; "" for none. */
+	shown: string;
+	/** Changes go to every view, even while a view is shown. */
+	allViews: boolean;
+	setAllViews(on: boolean): void;
 	/** The changes that can be undone, newest last. */
 	undoable: Change[];
 	undo(): Promise<void>;
@@ -92,6 +109,10 @@ export class ScenePanel extends Component {
 	private file: TFile | null = null;
 	private index = 0;
 	private scene: Scene | null = null;
+	/** The scene as written, without the shown view's settings over it. */
+	private written: Scene | null = null;
+	/** Changes go to every view, even while a view is shown. */
+	private allViews = false;
 	/** The block's text when last read, to tell our own writes from other changes. */
 	private source = "";
 	private problem = "";
@@ -202,7 +223,10 @@ export class ScenePanel extends Component {
 		const unchanged = fence.source === this.source;
 		this.source = fence.source;
 		if (block?.kind !== "scene") this.problem = "This block shows another note's scene: open that note to work with it.";
-		else this.scene = block;
+		else {
+			this.written = block;
+			this.scene = this.allViews ? block : viewed(block);
+		}
 		if (problems.length && block?.kind === "scene") this.problem = "The scene has parts that can't be read, so it can't be changed from here until they're fixed.";
 		// Our own write coming back: the panel already shows it, and redrawing would close what's open.
 		if (unchanged && this.contentEl.childElementCount) return;
@@ -210,15 +234,25 @@ export class ScenePanel extends Component {
 	}
 
 	private context(): SectionContext | null {
-		const { file, scene } = this;
-		if (!file || !scene) return null;
+		const { file, scene, written } = this;
+		if (!file || !scene || !written) return null;
+		const shown = shownView(written);
 		return {
 			app: this.app,
 			file,
 			index: this.index,
 			scene,
 			notes: this.plugin.noteIndex.forScene(file.path, this.index, scene.id).landmarks,
-			change: (label, edit) => this.change(label, edit),
+			change: (label, edit, allViews) => this.change(label, edit, allViews),
+			written,
+			shown,
+			view: this.allViews ? "" : shown,
+			allViews: this.allViews,
+			setAllViews: (on) => {
+				this.allViews = on;
+				this.scene = on ? written : viewed(written);
+				this.draw();
+			},
 			undoable: this.undoable.filter((c) => c.path === file.path && c.index === this.index),
 			undo: () => this.undo(),
 			presets: this.plugin.data.gridPresets,
@@ -229,7 +263,7 @@ export class ScenePanel extends Component {
 	}
 
 	/** Writes a change into the note: one at a time, each on the block as it is then. */
-	private change(label: string, edit: (scene: Scene) => void): Promise<void> {
+	private change(label: string, edit: (scene: Scene) => void, allViews = false): Promise<void> {
 		const file = this.file;
 		const index = this.index;
 		if (!file) return Promise.resolve();
@@ -237,7 +271,7 @@ export class ScenePanel extends Component {
 			let made: Change | null = null;
 			let problem = "";
 			await processNote(this.app, file, (text) => {
-				const result = changeScene(text, index, edit);
+				const result = changeScene(text, index, edit, allViews || this.allViews);
 				if ("problem" in result) {
 					problem = result.problem;
 					return text;
@@ -425,6 +459,7 @@ const layersSection: SidebarSection = {
 	heading: "Layers",
 	draw(el, context) {
 		const { scene } = context;
+		viewSettingsNote(el, context);
 		if (!scene.layers.length) el.createDiv({ cls: "lm-sidebar-empty", text: "No layers yet." });
 		// Top layer first, as it's drawn over the rest.
 		[...scene.layers].reverse().forEach((layer) => {
@@ -436,6 +471,7 @@ const layersSection: SidebarSection = {
 			const { content } = layer;
 			const what = content.kind === "group" ? "Landmarks only" : content.kind === "grid" ? gridText(content.grid) : content.kind === "fog" ? fogText(content) : content.file;
 			line.createSpan({ cls: "lm-tree-name", text: layer.name, attr: { "aria-label": what } });
+			ownMark(line, context, "layer", layer.name);
 			line.createSpan({ cls: "lm-tree-label", text: what });
 			const actions = line.createDiv({ cls: "lm-tree-actions" });
 			const button = (icon: string, label: string, disabled: boolean, run: () => void): void => {
@@ -484,6 +520,7 @@ const layersSection: SidebarSection = {
 				line.toggleClass("is-muted", overlay.hidden);
 				setIcon(line.createSpan({ cls: "lm-tree-icon" }), overlay.content.kind === "scale-bar" ? "ruler" : "image");
 				line.createSpan({ cls: "lm-tree-name", text: overlay.name });
+				ownMark(line, context, "overlay", overlay.name);
 				line.createSpan({ cls: "lm-tree-label", text: overlay.corner });
 				const b = line.createDiv({ cls: "lm-tree-actions" }).createEl("button", {
 					cls: "lm-tree-action clickable-icon",
@@ -507,10 +544,113 @@ const layersSection: SidebarSection = {
 						if (found) found.locked = !found.locked;
 					})
 				);
+				const key = `overlay:${overlay.name}`;
+				const isOpen = context.open.has(key);
+				const gear = b.parentElement!.createEl("button", {
+					cls: "lm-tree-action clickable-icon",
+					attr: { "aria-label": isOpen ? "Close its settings" : "Its settings" },
+				});
+				setIcon(gear, isOpen ? "chevron-right" : "settings-2");
+				gear.addEventListener("click", () => {
+					if (isOpen) context.open.delete(key);
+					else context.open.add(key);
+					context.redraw();
+				});
+				if (isOpen) drawOverlaySettings(el.createDiv({ cls: "lm-sidebar-layer-settings" }), overlay, context);
 			}
 		}
 	},
 };
+
+/**
+ * While a view is shown: which settings changes go to, the view's own or every view's,
+ * with a switch between them.
+ */
+function viewSettingsNote(el: HTMLElement, context: SectionContext): void {
+	const { shown, allViews } = context;
+	if (!shown) return;
+	new Setting(el)
+		.setName("Change every view")
+		.setDesc(
+			allViews
+				? `On: settings changed below are the scene's own, for every view, except where a view sets its own. ${shown} is shown with them.`
+				: `Off: settings changed below are ${shown}'s own, and show only while ${shown} is shown. Showing, hiding and locking are always for every view.`
+		)
+		.addToggle((t) => t.setValue(allViews).onChange((on) => context.setAllViews(on)));
+}
+
+/** A mark on a layer or overlay that the view shown gives settings of its own. */
+function ownMark(line: HTMLElement, context: SectionContext, kind: "layer" | "overlay", name: string): void {
+	if (!context.shown || !viewChanges(context.written, context.shown, kind, name)) return;
+	const mark = line.createSpan({ cls: "lm-tree-own", attr: { "aria-label": `${context.shown} has its own settings for it` } });
+	setIcon(mark, "scan-eye");
+}
+
+/** In a layer's or overlay's settings: the view shown has its own for it. Back to every view's, or make them every view's. */
+function ownSettingsRow(el: HTMLElement, context: SectionContext, kind: "layer" | "overlay", name: string): void {
+	const view = context.view;
+	if (!view || !viewChanges(context.written, view, kind, name)) return;
+	new Setting(el)
+		.setName(`${view}'s own settings`)
+		.setDesc(`${view} shows this ${kind} with settings of its own.`)
+		.addButton((b) =>
+			b
+				.setButtonText("Same as every view")
+				.setTooltip(`Drops ${view}'s own settings for it`)
+				.onClick(() => void context.change(`${name} as in every view`, (s) => clearViewSettings(s, view, kind, name), true))
+		)
+		.addButton((b) =>
+			b
+				.setButtonText("Use for every view")
+				.setTooltip(`Makes ${view}'s settings for it the scene's own`)
+				.onClick(() => void context.change(`${name} for every view`, (s) => settingsForEveryView(s, view, kind, name), true))
+		);
+}
+
+/** An overlay's size, and a picture's turn. Changes are written once they settle. */
+function drawOverlaySettings(el: HTMLElement, overlay: Overlay, context: SectionContext): void {
+	const name = overlay.name;
+	const bar = overlay.content.kind === "scale-bar";
+	const write = debounce(
+		() =>
+			void context.change(`Change ${name}`, (s) => {
+				const found = s.overlays.find((o) => o.name === name);
+				if (!found) return;
+				found.width = overlay.width;
+				if (overlay.turned) found.turned = overlay.turned;
+				else delete found.turned;
+			}),
+		400,
+		true
+	);
+	if (overlay.locked) el.createDiv({ cls: "lm-sidebar-empty", text: "Locked: unlock it to change it." });
+	ownSettingsRow(el, context, "overlay", name);
+	const fixed = lockedFields(el, overlay.locked);
+	new Setting(fixed)
+		.setName(bar ? "Longest" : "Width")
+		.setDesc(bar ? "How long the bar can grow, in pixels on screen. Empty for the default." : "In pixels on screen, the same at any zoom. Empty for the default.")
+		.addText((t) => {
+			t.inputEl.type = "number";
+			t.inputEl.min = "8";
+			t.setPlaceholder(String(bar ? DEFAULT_SCALE_BAR_WIDTH : DEFAULT_OVERLAY_WIDTH)).setValue(overlay.width ? String(overlay.width) : "");
+			t.inputEl.addEventListener("change", () => {
+				const n = Number(t.getValue());
+				overlay.width = t.getValue().trim() && Number.isFinite(n) && n >= 8 ? Math.round(n) : null;
+				write();
+			});
+		});
+	if (bar) return;
+	angleField(fixed, {
+		desc: "Degrees clockwise, about its middle: a compass rose to match a map that isn't drawn north up.",
+		value: overlay.turned ?? 0,
+		set: (degrees, done) => {
+			overlay.turned = degrees;
+			// Shown as it turns in the scene's views, written once it settles.
+			for (const viewer of viewersOf(context.file.path, context.index)) viewer.previewOverlayTurn(name, degrees);
+			if (done) write();
+		},
+	});
+}
 
 /** Moves a layer one place up (over the next) or down. */
 function moveByName(scene: Scene, name: string, by: number): void {
@@ -532,12 +672,17 @@ function drawLayerSettings(el: HTMLElement, layer: Layer, context: SectionContex
 					l.content.grid = { ...layer.content.grid };
 					l.content.style = { ...layer.content.style };
 				}
+				if (l.content.kind === "fog" && layer.content.kind === "fog") {
+					l.content.soft = layer.content.soft;
+					l.content.color = layer.content.color;
+				}
 			})),
 		400,
 		true
 	);
 	const { content } = layer;
 	if (layer.locked) el.createDiv({ cls: "lm-sidebar-empty", text: "Locked: unlock it to change it." });
+	ownSettingsRow(el, context, "layer", name);
 	const fixed = lockedFields(el, layer.locked);
 	if (content.kind === "grid") {
 		const target: GridTarget = {
@@ -561,6 +706,32 @@ function drawLayerSettings(el: HTMLElement, layer: Layer, context: SectionContex
 					write();
 				})
 		);
+		if (content.kind === "fog") {
+			const fog = content;
+			const color = new Setting(fixed).setName("Color").setDesc("Near black, unless you choose.");
+			addColorSwatch(color, {
+				app: context.app,
+				title: "Fog color",
+				value: fog.color,
+				unset: FOG_COLOR,
+				pick: (value) => {
+					fog.color = value;
+					write();
+				},
+			});
+			new Setting(fixed)
+				.setName("Soft edges")
+				.setDesc("How far the fog fades at its edges, in picture pixels. 0 for sharp edges.")
+				.addSlider((sl) =>
+					sl
+						.setLimits(0, 120, 4)
+						.setValue(fog.soft)
+						.onChange((value) => {
+							fog.soft = value;
+							write();
+						})
+				);
+		}
 	}
 	zoomField(el, "layer", layer.zoom, (range) => void context.change(`Change ${name}`, onLayer(name, (l) => (l.zoom = range))));
 	new Setting(el).addButton((b) =>

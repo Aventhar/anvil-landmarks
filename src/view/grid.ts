@@ -194,6 +194,20 @@ export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: n
 			if (y < y0 || y > y1) continue;
 			(heavy(k) ? major : lines).push(`M${r(x0)} ${r(y)}H${r(x1)}`);
 		}
+	} else if (grid.kind === "triangle" && grid.dots) {
+		// A dot at each triangle's corner: on row k they sit at x = ox + (j + k/2)·s.
+		const h = triangleRow(s);
+		for (let k = rows[0]; k <= rows[1]; k++) {
+			const y = grid.offset.y + k * h;
+			if (y < y0 || y > y1) continue;
+			const first = Math.floor((x0 - grid.offset.x) / s - k / 2);
+			const last = Math.ceil((x1 - grid.offset.x) / s - k / 2);
+			for (let j = first; j <= last; j++) {
+				const x = grid.offset.x + (j + k / 2) * s;
+				if (x < x0 || x > x1 || !inside({ x, y })) continue;
+				(heavy(k) && heavy(j) ? major : lines).push(`M${r(x)} ${r(y)}h0`);
+			}
+		}
 	} else if (grid.kind === "triangle") {
 		// Rows across, and two slants through the same corners: x ∓ (y - oy)/√3 = ox + j·s.
 		const h = triangleRow(s);
@@ -209,6 +223,20 @@ export function drawGrid(grid: Grid, s: number, picture: Size, style: { major: n
 			const first = Math.floor((Math.min(...ends) - grid.offset.x) / s);
 			const last = Math.ceil((Math.max(...ends) - grid.offset.x) / s);
 			for (let j = first; j <= last; j++) (heavy(j) ? major : lines).push(`M${r(at(y0, j))} ${r(y0)}L${r(at(y1, j))} ${r(y1)}`);
+		}
+	} else if (grid.dots) {
+		// A dot at each hex's corner, drawn once though three hexes share it.
+		const seen = new Set<string>();
+		for (let col = cols[0]; col <= cols[1]; col++) {
+			for (let row = rows[0]; row <= rows[1]; row++) {
+				for (const p of hexCorners(grid, s, hexCenter(grid, s, col, row))) {
+					if (p.x < x0 || p.y < y0 || p.x > x1 || p.y > y1 || !inside(p)) continue;
+					const d = `M${r(p.x)} ${r(p.y)}h0`;
+					if (seen.has(d)) continue;
+					seen.add(d);
+					lines.push(d);
+				}
+			}
 		}
 	} else {
 		// Each cell draws its three upper edges; the cells below draw the rest, so each edge is drawn once.

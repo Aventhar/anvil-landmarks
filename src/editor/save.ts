@@ -7,6 +7,7 @@
  * synced from another device), saving asks first rather than overwriting it.
  */
 
+import { settled } from "../scene/view-settings";
 import { App, MarkdownView, Modal, Setting, TFile } from "obsidian";
 import { processNote } from "../kit/notes";
 import { SceneFence, findSceneFences } from "../scene/fences";
@@ -69,7 +70,8 @@ export async function writeSceneToNote(
 	scene: Scene,
 	overwrite = false
 ): Promise<SaveResult> {
-	const source = writeScene(scene);
+	// A view's settings, edited, made its own again.
+	const source = writeScene(settled(scene));
 	let result: SaveResult = { kind: "missing" };
 	await processNote(app, target.file, (text) => {
 		const fence = findTargetFence(text, target.index, readSource);

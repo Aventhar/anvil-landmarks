@@ -9,6 +9,7 @@ import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
 import { Layer, Scene } from "../scene/types";
 import { replaceFence, writeScene } from "../scene/write";
+import { changeViewed } from "../scene/view-settings";
 
 /** A change made, to undo: the block's text before and after it. */
 export interface Change {
@@ -25,7 +26,9 @@ const normal = (source: string): string => source.replace(/^\s*\n|\s+$/g, "");
 export function changeScene(
 	text: string,
 	index: number,
-	change: (scene: Scene) => void
+	change: (scene: Scene) => void,
+	/** Change the scene's own settings, even while a view is shown: see view-settings.ts. */
+	allViews = false
 ): { text: string; before: string; after: string } | { problem: string } {
 	const fence = findSceneFences(text)[index];
 	if (!fence) return { problem: "The scene isn't in the note anymore." };
@@ -34,8 +37,8 @@ export function changeScene(
 	if (problems.length) {
 		return { problem: "The scene has parts that can't be read, which a change from here would drop. Fix them in the note, or in the scene editor, first." };
 	}
-	change(block);
-	const after = writeScene(block);
+	// While a view is shown, settings changed are that view's own.
+	const after = writeScene(changeViewed(block, change, allViews));
 	if (normal(after) === normal(fence.source)) return { text, before: fence.source, after: fence.source };
 	return { text: replaceFence(text, fence, after), before: fence.source, after };
 }
@@ -63,6 +66,7 @@ export function showView(scene: Scene, view: string): boolean {
 	for (const layer of scene.layers) layer.hidden = !names.includes(layer.name);
 	const overlays = scene.viewOverlays[view];
 	if (overlays) for (const overlay of scene.overlays) overlay.hidden = !overlays.includes(overlay.name);
+	scene.shownView = view;
 	return true;
 }
 

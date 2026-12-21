@@ -2110,6 +2110,14 @@ button.lm-recent-color:focus-visible {
 	text-overflow: ellipsis;
 }
 
+/* A layer or overlay the view shown gives settings of its own. */
+.anvil-landmarks .lm-tree-own {
+	display: inline-flex;
+	flex: 0 0 auto;
+	color: var(--interactive-accent);
+	--icon-size: var(--icon-xs);
+}
+
 /* Row actions stay out of the way until the row is hovered, selected or focused. */
 .anvil-landmarks .lm-tree-actions {
 	display: flex;
@@ -2344,6 +2352,7 @@ button.lm-recent-color:focus-visible {
 	width: var(--lm-overlay-width, 96px);
 	height: auto;
 	max-width: none;
+	rotate: var(--lm-overlay-turn, 0deg);
 }
 
 .anvil-landmarks .lm-overlays.is-editing .lm-overlay {
@@ -2393,6 +2402,43 @@ button.lm-recent-color:focus-visible {
 	content: "";
 	position: absolute;
 	inset: -12px;
+}
+
+/* Its turn handle, on its top edge in the middle: drag it round to turn the picture. */
+.anvil-landmarks .lm-overlay-turn {
+	position: absolute;
+	top: -6px;
+	left: calc(50% - 6px);
+	width: 12px;
+	height: 12px;
+	border: 2px solid var(--interactive-accent);
+	border-radius: 50%;
+	background-color: var(--background-primary);
+	cursor: grab;
+	visibility: hidden;
+	opacity: 0;
+	transition:
+		opacity 0.15s ease 0.6s,
+		visibility 0s linear 0.75s;
+}
+
+.anvil-landmarks .lm-overlay-turn::before {
+	content: "";
+	position: absolute;
+	inset: -12px;
+}
+
+.anvil-landmarks .lm-overlay:hover > .lm-overlay-turn,
+.anvil-landmarks .lm-overlay.is-selected > .lm-overlay-turn,
+.anvil-landmarks .lm-overlay.is-turning > .lm-overlay-turn {
+	visibility: visible;
+	opacity: 1;
+	transition-delay: 0s;
+}
+
+.anvil-landmarks .lm-overlay.is-turning,
+.anvil-landmarks .lm-overlay.is-turning > .lm-overlay-turn {
+	cursor: grabbing;
 }
 
 .anvil-landmarks .lm-overlay.is-left > .lm-overlay-stretch {

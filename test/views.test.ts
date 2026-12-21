@@ -149,7 +149,8 @@ describe("views, edited", () => {
 		setViewChoosesOverlays(s, "Handout", false);
 		renameView(s, "GM", "GM: all");
 		const again = scene(writeScene(s));
-		expect(again).toEqual(s);
+		// The view last shown is written only when views have settings of their own.
+		expect(again).toEqual({ ...s, shownView: undefined });
 	});
 });
 

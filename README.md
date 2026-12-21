@@ -293,15 +293,18 @@ The Scene section's parts are:
   what's shown now under a name. **Default view** sets what the scene goes back to;
   **Go back** returns to it. **Undo** takes back the last change made from the
   sidebar, while Obsidian is open.
-- **Layers**: show, hide, lock and reorder layers, change a layer's opacity or a
-  grid's settings, **Remove the layer**, and **Add a grid** from a preset. Below them,
-  show, hide and lock the scene's overlays.
+- **Layers**: show, hide, lock and reorder layers, change a layer's opacity, a grid's
+  settings, or fog's color and soft edges, **Remove the layer**, and **Add a grid** from
+  a preset. Below them, show, hide and lock the scene's overlays, and set their size and
+  turn. While a view is shown, settings changed here are that view's own; **Change every
+  view** at the top changes the scene's own instead. See
+  [Settings of a view's own](#settings-of-a-views-own).
 - **Measure**: start [measuring](#measure-a-distance-or-an-area) a line, a path, an area
   or a radius.
 - **Study**: start [study mode](#test-yourself-with-study-mode).
 - **Tours**: take one of the scene's [tours](#take-and-make-tours).
-- **Landmarks**: type in **Find a landmark…** to find one by name; select it to center
-  the scene on it. For [review comments](#pin-review-comments), it counts open and
+- **Landmarks**: type in **Find a landmark…** to find one by name; select it to open
+  its popup. The scene glides to center it, or stays put if it's already well in view. For [review comments](#pin-review-comments), it counts open and
   resolved ones and can hide the resolved ones.
 
 Changes made in the sidebar are written straight into the note. The sidebar also has
@@ -556,13 +559,15 @@ printed on the picture.
 1. In the editor, beside **Layers**, select **Add a grid** and choose a preset. Or, in
    the scene sidebar, use **Add a grid**.
 2. In **Layer settings**, change the grid:
-   - **Cells**: square, hex, triangle or dots. **Hexes point** chooses flat or pointy
+   - **Cells**: squares, hexes or triangles. **Hexes point** chooses flat or pointy
      hexes.
+   - **Drawn as**: lines, or dots at the corners: dot paper for squares, isometric dot
+     paper for triangles, and a dot at each corner for hexes.
    - **Size**: in pixels, such as `70`, or a length, such as `5 ft`, once the scene
      has a scale.
    - **Lined up at** and **Turned**: where it starts and its angle, to match a grid
-     printed at a slant.
-   - **Color**, **Line width** and **Opacity**.
+     printed at a slant. Drag the **Turned** slider, or type an exact angle.
+   - **Color**, **Line width** (or **Dot size**) and **Opacity**.
    - **Heavier lines every** (or **Bigger dots every**) few cells.
    - **Measuring on it**: how distance counts on the grid. See below.
    - **Coordinates**: labels each cell, such as A1, or 0101 for hexes.
@@ -573,7 +578,7 @@ printed on the picture.
 **Measuring on it** can be straight, in steps (diagonals count as one), alternating
 diagonals (one, then two), or hex by hex. Measurements then count the grid's cells.
 
-Seven grid presets are built in. Add and manage your own in
+Eight grid presets are built in, isometric dot paper among them. Add and manage your own in
 [Settings → Grids](#grids).
 
 ### Add a compass, a legend or a scale bar
@@ -586,13 +591,22 @@ Overlays stay put over the view as you zoom and pan.
 3. Drag the overlay into place on the canvas. It keeps its place from the nearest
    corner. Drag a picture's handle to resize it, or the scale bar's handle to set how
    long it can grow.
-4. Select **Save**.
+4. To turn a picture, such as a compass rose for a map that isn't drawn north up, drag
+   the round handle on its top edge around it. Hold Shift to turn in steps of 15°. Or
+   use **Turned** in its settings: drag the slider, or type an exact angle. The scale
+   bar always stays straight.
+5. Select **Save**.
 
-You can also move and resize an unlocked overlay right on the map, in a note or in the
-scene's own tab: drag it, or drag the small handle on its edge (it shows when you point
-at the overlay). The change is written into the scene block straight away. A window
-showing another note's scene leaves its overlays where they are. To keep an overlay
-from moving, lock it (next section): a drag on a locked overlay pans the map instead.
+You can also move, resize and turn an unlocked overlay right on the map, in a note or in
+the scene's own tab: drag it, or drag one of the small handles on its edges (they show
+when you point at the overlay, and stay a moment after, so you can reach them). The
+change is written into the scene block straight away. A window showing another note's
+scene leaves its overlays where they are. To keep an overlay from moving, lock it (see
+[Lock layers and overlays](#lock-layers-and-overlays)): a drag on a locked overlay pans
+the map instead.
+
+In the scene sidebar, the settings button beside an overlay sets its **Width** (or the
+scale bar's **Longest**) and a picture's **Turned**.
 
 ### Make views
 
@@ -616,6 +630,51 @@ views:
 
 Each line is a view's name, then the layers it shows. The second line also chooses its
 overlays.
+
+#### Settings of a view's own
+
+A view can also show its layers and overlays with settings of its own: fog faint for the
+game master and solid for the players, a grid in another color, the compass in another
+corner. Any setting of a layer or an overlay can be a view's own: opacity and the zooms
+it shows at; a grid's cells, dots, size, alignment, turn, color, line width, heavier
+lines, coordinates and measuring; fog's color and soft edges; an overlay's place, size
+and turn.
+
+While a view is shown, settings you change are that view's own:
+
+- **In the scene sidebar**, show the view, then change the settings under **Layers**. A
+  mark beside a layer or an overlay says the view shown has settings of its own for it.
+  Turn on **Change every view** at the top of **Layers** to change the scene's own
+  settings instead. Dragging, resizing and turning an overlay on the map follow the same
+  rule.
+- **In the editor**, choose the view in **Settings for**, at the top of a layer's or an
+  overlay's settings, or select **Show it** on a view. **Every view** changes the scene's
+  own settings.
+
+Showing, hiding and locking are always for every view.
+
+A layer or overlay with settings of the view's own shows **Same as every view**, to drop
+them, and **Use for every view**, to make them the scene's own. A view keeps only the
+settings that differ, so a setting it leaves alone follows the scene's: line a grid up
+again for every view, and the views that didn't change its alignment follow.
+
+In a block, a view's own settings are under the view, by name, in the words the layer
+or overlay itself uses:
+
+```yaml
+views:
+  Players: [Roads, Fog]
+  GM:
+    layers: [Roads, Fog]
+    layer-settings:
+      Fog: { opacity: 30%, soft: 24 }
+    overlay-settings:
+      Compass: { at: top left, turned: -20 }
+shown-view: GM
+```
+
+`shown-view` says which view was shown last. Two views can show the same layers with
+different settings, so this is how the scene knows whose to use.
 
 ### Lock layers and overlays
 
@@ -903,8 +962,11 @@ To clear fog:
 4. **Undo** takes back the last change. **Cover everything** starts again.
 5. Close the panel with **Done clearing fog**.
 
-Fog is a layer like any other, so views choose who sees it: a Players view shows it, a
-game master's view hides it.
+Fog is a layer like any other, so views choose who sees it: a Players view shows it
+solid, and a game master's view can hide it, or show it faintly at an
+[opacity of its own](#settings-of-a-views-own), so the game master sees both the map and
+what the players can't. Its **Color** and **Soft edges** can be set from the scene
+sidebar too.
 
 ![The campaign map in its Player view: fog covers everything but the coast road, the Thornwood and the towns the party has seen](docs/fog-player-view.jpg)
 
@@ -1125,7 +1187,7 @@ these for itself in the editor.
 
 ### Grids
 
-- **Built-in presets**: lists the seven built-in grids (squares, graph paper, dot paper
+- **Built-in presets**: lists the eight built-in grids (squares, graph paper, dot paper, isometric dot paper
   and hexes in a few sizes).
 - Your own grid presets, each with buttons to edit or delete it.
 - **Add a grid preset**: **Add…** keeps a grid's cells, size and style under a name.
@@ -1192,8 +1254,8 @@ All Anvil plugins share:
 
 - **One sidebar.** The Anvil sidebar, in Obsidian's right
   sidebar, has a section from each plugin for the note you're reading: **Scene** from
-  this one, **Layout** from Anvil-Layouts, and **This note** and **Vault** from
-  Anvil-Tools. Open it with the anvil button in the left ribbon.
+  this one, **Layout** from Anvil-Layouts (which layout the note uses, and its settings
+  to change right there), and **This note** and **Vault** from Anvil-Tools. Open it with the anvil button in the left ribbon.
 - **One Anvil folder** for everything they make, each kind in its own subfolder.
 - **The same pickers** for colors, fonts and glyphs. The glyph picker remembers its
   size, folder and skin tone across plugins.
