@@ -272,7 +272,7 @@ finding it. A note landmark needs no id: its link names its note.
 ### Use the scene sidebar
 
 The scene sidebar puts a scene's views, layers, tours and landmarks beside it, in
-Obsidian's right sidebar. It's the **Scene** section of the Anvil sidebar, the panel all
+Obsidian's right sidebar. It's the **Landmarks** section of the Anvil sidebar, the panel all
 the Anvil plugins share, and it follows the note you're reading.
 
 1. On the scene's toolbar, select **Scene sidebar** (the panel button). Or run
@@ -283,11 +283,11 @@ the Anvil plugins share, and it follows the note you're reading.
 With Anvil-Layouts or Anvil-Tools installed, their sections sit below Scene: see
 [the Anvil sidebar](#using-it-with-the-other-anvil-plugins). Select a section's heading to fold it.
 
-![A note with a map and an encyclopedia layout, and the Anvil sidebar beside it: the Scene section folded, then Layout with the layout the note uses, This note with its properties, hidden properties, lock and glyphs, and Vault with the last backup, the trash and the spelling list](docs/anvil-sidebar.jpg)
+![A note with a map and an encyclopedia layout, and the Anvil sidebar beside it: the Landmarks section folded, then Layouts with the layout the note uses, Tools (note) with its properties, hidden properties, lock and glyphs, and Tools (vault) with the last backup, the trash and the spelling list](docs/anvil-sidebar.jpg)
 
-*The Anvil sidebar with all three plugins installed. Scene is folded here; select its heading to open it.*
+*The Anvil sidebar with all three plugins installed. Landmarks is folded here; select its heading to open it.*
 
-The Scene section's parts are:
+The Landmarks section's parts are:
 
 - **View**: switch between the scene's [views](#make-views). **Save as a view** keeps
   what's shown now under a name. **Default view** sets what the scene goes back to;
@@ -1262,9 +1262,9 @@ Install them in any order.
 All Anvil plugins share:
 
 - **One sidebar.** The Anvil sidebar, in Obsidian's right
-  sidebar, has a section from each plugin for the note you're reading: **Scene** from
-  this one, **Layout** from Anvil-Layouts (which layout the note uses, and its settings
-  to change right there), and **This note** and **Vault** from Anvil-Tools. Open it with the anvil button in the left ribbon.
+  sidebar, has a section from each plugin for the note you're reading: **Landmarks** from
+  this one, **Layouts** from Anvil-Layouts (which layout the note uses, and its settings
+  to change right there), and **Tools (note)** and **Tools (vault)** from Anvil-Tools. Open it with the anvil button in the left ribbon.
 - **One Anvil folder** for everything they make, each kind in its own subfolder.
 - **The same pickers** for colors, fonts and glyphs. The glyph picker remembers its
   size, folder and skin tone across plugins.

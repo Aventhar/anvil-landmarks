@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.10.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.11.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * How Anvil plugins find each other.
  *

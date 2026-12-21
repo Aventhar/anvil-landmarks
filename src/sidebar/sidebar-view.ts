@@ -1,5 +1,5 @@
 /**
- * The scene sidebar: the Scene section of the Anvil sidebar, the panel the Anvil
+ * The scene sidebar: the Landmarks section of the Anvil sidebar, the panel the Anvil
  * plugins share (src/kit/sidebar.ts). It works with the scene in the active note (or
  * the scene tab) while reading: its view, its layers and grids, measuring, and finding
  * a landmark. See DESIGN.md, "The scene sidebar".
@@ -46,7 +46,7 @@ import { lockedFields } from "../locked-fields";
 /** The scene sidebar's own view, before it moved into the Anvil sidebar: kept so a saved workspace still opens. */
 export const SIDEBAR_VIEW_TYPE = "anvil-landmarks-sidebar";
 
-/** The Scene section's id in the Anvil sidebar. */
+/** The Landmarks section's id in the Anvil sidebar. */
 export const SCENE_SECTION_ID = "anvil-landmarks.scene";
 
 /** How many changes can be undone from the sidebar. */
@@ -103,7 +103,7 @@ export interface SidebarSection {
 	draw(el: HTMLElement, context: SectionContext): void;
 }
 
-/** The Scene section's body: follows the scene in front, and draws its parts. */
+/** The Landmarks section's body: follows the scene in front, and draws its parts. */
 export class ScenePanel extends Component {
 	/** The scene followed: its note and block. */
 	private file: TFile | null = null;
@@ -913,14 +913,14 @@ const landmarksSection: SidebarSection = {
 export const SIDEBAR_SECTIONS: SidebarSection[] = [viewSection, layersSection, measureSection, studySection, toursSection, landmarksSection];
 
 /**
- * The Scene section of the Anvil sidebar. Each panel draws its own ScenePanel, kept in
+ * The Landmarks section of the Anvil sidebar. Each panel draws its own ScenePanel, kept in
  * `panels` while open so the toolbar's sidebar button can point it at a scene.
  */
 export function sceneSection(plugin: SidebarPlugin, panels: Set<ScenePanel>): PanelSection {
 	return {
 		id: SCENE_SECTION_ID,
 		plugin: "anvil-landmarks",
-		title: "Scene",
+		title: "Landmarks",
 		order: SIDEBAR_ORDER.scene,
 		open(el, panel) {
 			const scene = new ScenePanel(el, plugin, SIDEBAR_SECTIONS, () => panel.refresh());

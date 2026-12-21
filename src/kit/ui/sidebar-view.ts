@@ -1,17 +1,19 @@
-// Generated from anvil-kit 1.10.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.11.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The Anvil sidebar's panel: a heading with the note followed, then each plugin's
- * section under a heading that folds. See ../sidebar.ts for who hosts it and how
+ * section under a heading that folds, in the order the person drags them into. See ../sidebar.ts for who hosts it and how
  * sections are added, and docs/SIDEBAR.md for the design.
  */
 
-import { App, FileView, ItemView, Plugin, WorkspaceLeaf, setIcon } from "obsidian";
+import { App, FileView, ItemView, Menu, Plugin, WorkspaceLeaf, setIcon } from "obsidian";
 import {
 	ANVIL_SIDEBAR_VIEW_TYPE,
 	SidebarNote,
 	SidebarPanel,
 	SidebarSection,
 	SidebarSectionView,
+	arrangeSections,
+	movedSections,
 	offerSidebarHost,
 	onSidebarSections,
 	sidebarSections,
@@ -19,6 +21,8 @@ import {
 
 /** Which sections are folded, by id, kept for the vault across restarts. */
 const FOLDS_KEY = "anvil-sidebar-folds";
+/** The sections' order, by id, as dragged, kept for the vault across restarts. */
+const ORDER_KEY = "anvil-sidebar-order";
 
 interface Mounted {
 	section: SidebarSection;
@@ -34,6 +38,8 @@ export class AnvilSidebarView extends ItemView {
 	private titleEl!: HTMLElement;
 	private sectionsEl!: HTMLElement;
 	private emptyEl!: HTMLElement;
+	/** The section being dragged, by id. */
+	private dragging: string | null = null;
 
 	constructor(leaf: WorkspaceLeaf) {
 		super(leaf);
@@ -111,11 +117,110 @@ export class AnvilSidebarView extends ItemView {
 			mounted.box.remove();
 			this.mounted.delete(id);
 		}
-		for (const section of sections) {
-			const mounted = this.mounted.get(section.id) ?? this.mount(section);
-			this.sectionsEl.appendChild(mounted.box);
-		}
+		for (const section of sections) if (!this.mounted.has(section.id)) this.mount(section);
+		this.arrange();
 		this.refresh();
+	}
+
+	/** Puts the sections in the order dragged into, or their own. */
+	private arrange(): void {
+		const ids = sidebarSections(this.app)
+			.map((s) => s.id)
+			.filter((id) => this.mounted.has(id));
+		for (const id of arrangeSections(ids, readOrder(this.app))) {
+			const box = this.mounted.get(id)?.box;
+			if (box) this.sectionsEl.appendChild(box);
+		}
+	}
+
+	/** The sections' ids as shown, top to bottom. */
+	private shownOrder(): string[] {
+		return Array.from(this.sectionsEl.children)
+			.map((el) => (el as HTMLElement).dataset.section ?? "")
+			.filter((id) => this.mounted.has(id));
+	}
+
+	/** Moves a section before or after another, and keeps the order. */
+	private move(id: string, target: string, after: boolean): void {
+		if (id === target) return;
+		this.app.saveLocalStorage(ORDER_KEY, movedSections(this.shownOrder(), readOrder(this.app), id, target, after));
+		this.arrange();
+	}
+
+	/** Moves a section one place up or down among those shown. */
+	private step(id: string, by: -1 | 1): void {
+		const shown = this.shownOrder().filter((s) => this.mounted.get(s)?.box.isShown());
+		const at = shown.indexOf(id);
+		const target = shown[at + by];
+		if (at < 0 || !target) return;
+		this.move(id, target, by > 0);
+	}
+
+	/** Back to each plugin's own order. */
+	private resetOrder(): void {
+		this.app.saveLocalStorage(ORDER_KEY, null);
+		this.arrange();
+	}
+
+	/**
+	 * Dragging a section by its heading, onto the top or bottom half of another; a menu
+	 * on the heading, and Alt with the up and down arrows, for where dragging can't be done.
+	 */
+	private makeMovable(mounted: Mounted, heading: HTMLElement): void {
+		const { box, section } = mounted;
+		heading.draggable = true;
+		heading.setAttr("aria-description", "Drag to move this section, or press Alt and an arrow key.");
+		heading.addEventListener("dragstart", (evt) => {
+			this.dragging = section.id;
+			evt.dataTransfer?.setData("text/plain", section.title);
+			if (evt.dataTransfer) evt.dataTransfer.effectAllowed = "move";
+			box.addClass("is-dragging");
+		});
+		heading.addEventListener("dragend", () => {
+			this.dragging = null;
+			box.removeClass("is-dragging");
+			for (const other of this.mounted.values()) other.box.removeClass("is-drop-before", "is-drop-after");
+		});
+		const after = (evt: DragEvent): boolean => {
+			const rect = box.getBoundingClientRect();
+			return evt.clientY > rect.top + rect.height / 2;
+		};
+		box.addEventListener("dragover", (evt) => {
+			if (!this.dragging || this.dragging === section.id) return;
+			evt.preventDefault();
+			if (evt.dataTransfer) evt.dataTransfer.dropEffect = "move";
+			const below = after(evt);
+			box.toggleClass("is-drop-after", below);
+			box.toggleClass("is-drop-before", !below);
+		});
+		box.addEventListener("dragleave", (evt) => {
+			// Still inside the section, onto one of its own parts.
+			const into = evt.relatedTarget as Node | null;
+			if (into && box.contains(into)) return;
+			box.removeClass("is-drop-before", "is-drop-after");
+		});
+		box.addEventListener("drop", (evt) => {
+			if (!this.dragging || this.dragging === section.id) return;
+			evt.preventDefault();
+			box.removeClass("is-drop-before", "is-drop-after");
+			this.move(this.dragging, section.id, after(evt));
+			this.dragging = null;
+		});
+		heading.addEventListener("keydown", (evt) => {
+			if (!evt.altKey || (evt.key !== "ArrowUp" && evt.key !== "ArrowDown")) return;
+			evt.preventDefault();
+			this.step(section.id, evt.key === "ArrowUp" ? -1 : 1);
+			heading.focus();
+		});
+		heading.addEventListener("contextmenu", (evt) => {
+			evt.preventDefault();
+			const menu = new Menu();
+			menu.addItem((item) => item.setTitle("Move up").setIcon("arrow-up").onClick(() => this.step(section.id, -1)));
+			menu.addItem((item) => item.setTitle("Move down").setIcon("arrow-down").onClick(() => this.step(section.id, 1)));
+			menu.addSeparator();
+			menu.addItem((item) => item.setTitle("Reset section order").setIcon("rotate-ccw").onClick(() => this.resetOrder()));
+			menu.showAtMouseEvent(evt);
+		});
 	}
 
 	private mount(section: SidebarSection): Mounted {
@@ -127,6 +232,7 @@ export class AnvilSidebarView extends ItemView {
 		const body = box.createDiv({ cls: "anvil-sidebar-body" });
 		const mounted: Mounted = { section, box, view: null, drawn: null };
 		heading.addEventListener("click", () => this.setFolded(mounted, !box.hasClass("is-folded")));
+		this.makeMovable(mounted, heading);
 		this.mounted.set(section.id, mounted);
 		const folds = readFolds(this.app);
 		this.setFolded(mounted, folds[section.id] ?? section.foldedAtFirst ?? false, false);
@@ -205,6 +311,11 @@ function closeView(mounted: Mounted): void {
 
 function sameNote(a: SidebarNote | null, b: SidebarNote): boolean {
 	return !!a && a.file === b.file && a.leaf === b.leaf;
+}
+
+function readOrder(app: App): string[] {
+	const saved: unknown = app.loadLocalStorage(ORDER_KEY);
+	return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
 }
 
 function readFolds(app: App): Record<string, boolean> {
