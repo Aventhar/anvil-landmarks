@@ -979,7 +979,8 @@ and a new one, a design before and after.
    scene has something to compare.
 2. Drag the divider, or select its handle and use the arrow keys.
 3. In the bar below, choose the **Left side** and **Right side**: a view, a layer, or
-   the picture alone. **Swap the sides** swaps them.
+   the picture alone. A view shows its layers with its own settings, so a GM view's
+   lighter fog can sit beside the Player view's. **Swap the sides** swaps them.
 4. Select **Stop comparing** when you're done.
 
 To open a scene or a window already comparing, add a line such as

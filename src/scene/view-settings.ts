@@ -139,8 +139,18 @@ export function viewChanges(scene: Scene, view: string, kind: "layer" | "overlay
  * The scene as a view shows it: a copy, with the view's settings over the scene's. The
  * layers and overlays it shows are another matter: `showView` sets those.
  */
+/**
+ * The scene each copy from `applyView` was made from: kept aside, not on the copy, so
+ * it's never written, compared or copied with it.
+ */
+const bases = new WeakMap<Scene, Scene>();
+
+/** The scene without any view's own settings: what `applyView` worked from, or the scene itself. */
+export const unviewed = (scene: Scene): Scene => bases.get(scene) ?? scene;
+
 export function applyView(scene: Scene, view: string): Scene {
 	const out = copy(scene);
+	bases.set(out, unviewed(scene));
 	const s = scene.viewSettings?.[view];
 	if (!s) return out;
 	for (const layer of out.layers) if (s.layers[layer.name]) setLayer(layer, s.layers[layer.name]);

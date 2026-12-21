@@ -325,8 +325,9 @@ editor and drawing are desktop only.
 - **Before / after**: the toolbar's compare button puts a divider across the scene,
   with one side of it on each half: a view, a layer, or the picture alone. Drag the
   divider (or focus its handle and use the arrow keys), choose the sides in the bar
-  below, or swap them. Two layers compare on the same ground: each side shows what's
-  shown now, with its layer on and the other side's off. Landmarks stay over
+  below, or swap them. A view's side shows its layers with that view's own settings.
+  Two layers compare on the same ground: each side shows what's shown now, with its
+  layer on and the other side's off. Landmarks stay over
   both. `compare: Old map | New map` in a block or a window opens it that way.
 - **Review status**: for comments pinned to a screenshot or a mockup. A landmark's
   `status:` is open or resolved and its `number:` shows on its pin (set both in the

@@ -2605,7 +2605,9 @@ button.lm-recent-color:focus-visible {
  */
 .print .anvil-landmarks .lm-toolbar,
 .print .anvil-landmarks .lm-strip,
-.print .anvil-landmarks .lm-readout {
+.print .anvil-landmarks .lm-readout,
+.print .anvil-landmarks .lm-compare-bar,
+.print .anvil-landmarks .lm-compare-handle {
 	display: none;
 }
 

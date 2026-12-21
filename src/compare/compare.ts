@@ -5,6 +5,7 @@
  */
 
 import { Layer, Scene } from "../scene/types";
+import { applyView, unviewed } from "../scene/view-settings";
 
 export type CompareSide = { kind: "view"; name: string } | { kind: "layer"; name: string } | { kind: "picture" };
 
@@ -60,11 +61,14 @@ export function defaultSides(scene: Scene): [CompareSide, CompareSide] {
 
 /**
  * The layers one side shows, as copies with their hidden flags set. A view shows its
- * own layers. A layer shows what's shown now with it on, and the other side's layer
- * off, so two layers compare on the same ground. The picture alone shows no layers.
+ * own layers, with its own settings. A layer shows what's shown now with it on, and the
+ * other side's layer off, so two layers compare on the same ground. The picture alone
+ * shows no layers. `base` is the scene without any view's settings, when `scene` is a
+ * copy that's lost track of it.
  */
-export function sideLayers(scene: Scene, side: CompareSide, other: CompareSide): Layer[] {
-	return scene.layers.map((layer) => {
+export function sideLayers(scene: Scene, side: CompareSide, other: CompareSide, base = unviewed(scene)): Layer[] {
+	const layers = side.kind === "view" ? applyView(base, side.name).layers : scene.layers;
+	return layers.map((layer) => {
 		let hidden = layer.hidden;
 		if (side.kind === "picture") hidden = true;
 		else if (side.kind === "view") hidden = !(scene.views[side.name] ?? []).includes(layer.name);

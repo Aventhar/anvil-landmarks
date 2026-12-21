@@ -945,7 +945,9 @@ export. An exported file can be shared on its own: everything the scene needs is
     a Tours heading; a tour's fields set its name, zoom and stops (add from the
     scene's named landmarks, reorder, words and zoom for each). Before / after built:
     `src/compare/compare.ts` (sides, the layers each shows, the divider; tested on
-    its own). A side is a view, a layer or the picture alone; two layers compare on
+    its own). A side is a view, a layer or the picture alone; a view's side has its
+    own settings (applied to the scene as written, which `unviewed` in
+    view-settings.ts keeps for each copy `applyView` makes); two layers compare on
     the same ground (each on, the other off, the rest as shown). The usual layers are
     the left side and a second set the right, each in a box that hides what's past
     the divider (clip-path is only partly supported, so overflow does it), kept in

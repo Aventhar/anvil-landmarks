@@ -66,6 +66,7 @@ import { FogStroke, areaAt, clearedAreas, fogLayers, readFogFile, thinStroke, to
 import { FogShown, showStroke } from "../fog/fog-draw";
 import { FogPanel, FogSession } from "../fog/fog-panel";
 import { STATUS_NAMES, badgeText, toggledStatus } from "../review";
+import { unviewed } from "../scene/view-settings";
 import { CompareSide, CompareSpec, clampDivider, compareChoices, defaultSides, dividerOnPicture, findSide, sameSide, sideLayers, sideName } from "../compare/compare";
 import { StudyMode } from "../scene/types";
 
@@ -1524,8 +1525,10 @@ export class SceneViewer extends Component {
 		const compare = this.compare;
 		if (compare) {
 			// Each side draws the layers it shows; the right side's go over the left's, clipped at the divider.
-			const left = { ...scene, layers: sideLayers(scene, compare.left, compare.right) };
-			const right = { ...scene, layers: sideLayers(scene, compare.right, compare.left) };
+			// A view's side has its own settings: from the scene as written, not as shown now.
+			const base = unviewed(this.options.scene);
+			const left = { ...scene, layers: sideLayers(scene, compare.left, compare.right, base) };
+			const right = { ...scene, layers: sideLayers(scene, compare.right, compare.left, base) };
 			problems = drawLayers(this.layersEl, this.framesEl, left, this.picture, app, sourcePath, units, this.options.drawingSvg, fogOf, this.fogMasks);
 			if (!this.clipEls) {
 				// Each side in a box that hides what's past the divider.

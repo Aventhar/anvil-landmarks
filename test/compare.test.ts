@@ -13,6 +13,7 @@ import {
 	sideLayers,
 	sideName,
 } from "../src/compare/compare";
+import { viewed } from "../src/scene/view-settings";
 
 const SOURCE = [
 	"picture: town.png",
@@ -104,5 +105,41 @@ describe("the divider", () => {
 		expect(clampDivider(-1)).toBe(0.02);
 		expect(clampDivider(0.4)).toBe(0.4);
 		expect(dividerOnPicture(0.5, 800, { x: 100, zoom: 2 })).toBe(150);
+	});
+
+	it("show each view with its own settings, whichever view the scene is shown in", () => {
+		const { scene: block, where } = read(
+			[
+				"picture: map.png",
+				"layers:",
+				"  - name: Fog",
+				"    fog: true",
+				"    opacity: 0.9",
+				"  - name: Roads",
+				"    image: roads.png",
+				"views:",
+				"  Player:",
+				"    layers: [Fog, Roads]",
+				"  GM:",
+				"    layers: [Fog, Roads]",
+				"    layer-settings:",
+				"      Fog: { opacity: 30% }",
+				"shown-view: GM",
+			].join("\n")
+		);
+		expect(where).toEqual([]);
+		const s = viewed(block);
+		const opacity = (layers: { name: string; opacity: number }[]): number | undefined => layers.find((l) => l.name === "Fog")?.opacity;
+		// Shown in GM: its settings are the scene's now.
+		expect(opacity(s.layers)).toBe(0.3);
+		expect(opacity(sideLayers(s, { kind: "view", name: "GM" }, { kind: "view", name: "Player" }))).toBe(0.3);
+		expect(opacity(sideLayers(s, { kind: "view", name: "Player" }, { kind: "view", name: "GM" }))).toBe(0.9);
+		// A layer's side keeps the settings shown now.
+		expect(opacity(sideLayers(s, { kind: "layer", name: "Fog" }, { kind: "picture" }))).toBe(0.3);
+		// A copy that's lost track of the scene as written is given it.
+		const copy = { ...s };
+		expect(opacity(sideLayers(copy, { kind: "view", name: "Player" }, { kind: "picture" }, block))).toBe(0.9);
+		// And the block itself is left as it was.
+		expect(opacity(block.layers)).toBe(0.9);
 	});
 });
