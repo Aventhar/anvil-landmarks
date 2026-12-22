@@ -382,6 +382,7 @@ export class ViewerInput {
 			if (!this.viewer.picture) return;
 			if (this.viewer.moved) this.viewer.apply(this.viewer.camera);
 			else this.viewer.fitPicture();
+			this.viewer.overlays.keepAllInside();
 		});
 		observer.observe(viewport);
 		this.viewer.register(() => observer.disconnect());

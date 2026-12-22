@@ -32,7 +32,7 @@ import { inZoomRange } from "../scene/values";
 import { hasBoxBorder, Look, lookCss, mergeLooks } from "../look";
 import { PictureFrame, pictureFrameCss } from "../kit/frames";
 import { closeUpZoom } from "../landmark-link";
-import { Camera, clampZoom, fit, keepInView, pan, toScreen, zoomAt, zoomLabel, zoomLimits } from "./camera";
+import { Camera, clampZoom, fit, keepInView, pan, shownPicture, toScreen, zoomAt, zoomLabel, zoomLimits } from "./camera";
 import { landmarkAt, LandmarkRef, onLockedLayer, onPicture, refKey, sameRef, SceneNoteList, shownLandmarks } from "./landmarks";
 import { drawMark, drawShape, placeMark, reshapeShape, shapesSvg } from "./marks";
 import { anchorOf, bounds, midpoints, MIN_POINTS } from "./shapes";
@@ -114,6 +114,8 @@ export class SceneViewer extends Component {
 	private framesEl!: HTMLElement;
 	/** Overlays, over the view and fixed to it. */
 	overlaysEl!: HTMLElement;
+	/** The size of the picture's part of the view the overlays were last kept inside. */
+	private overlaysShape = "";
 	/** A selected grid layer's line-up handles, and who's told when they're dragged. */
 	private gridHandlesEl: HTMLElement | null = null;
 	gridHandleMoved: ((which: GridHandle, at: Point, done: boolean) => void) | null = null;
@@ -864,8 +866,28 @@ export class SceneViewer extends Component {
 		this.zoomEl.setText(zoomLabel(this.camera.zoom));
 		this.applyZoomRanges();
 		this.comparing.clipCompare();
+		this.fitOverlaysToPicture(view);
 		this.overlays.drawScaleBar();
 		this.popup.placePopup();
+	}
+
+	/** The overlays' place: the part of the view the picture covers, so they stay on the picture. */
+	private fitOverlaysToPicture(view: Size): void {
+		if (!this.picture || !this.overlaysEl) return;
+		const shown = shownPicture(this.camera, this.picture, view);
+		const round = (n: number): string => `${Math.round(n)}px`;
+		this.overlaysEl.setCssProps({
+			"--lm-overlays-top": round(shown.y),
+			"--lm-overlays-right": round(view.width - shown.x - shown.width),
+			"--lm-overlays-bottom": round(view.height - shown.y - shown.height),
+			"--lm-overlays-left": round(shown.x),
+		});
+		// A new shape for them: each is kept inside it again.
+		const shape = `${Math.round(shown.width)}x${Math.round(shown.height)}`;
+		if (shape !== this.overlaysShape) {
+			this.overlaysShape = shape;
+			this.overlays.keepAllInside();
+		}
 	}
 
 	fitPicture(): void {

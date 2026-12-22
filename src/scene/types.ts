@@ -297,7 +297,7 @@ export interface Tour {
 	stops: TourStop[];
 }
 
-/** A corner of the view, which an overlay keeps its place from as the view changes size. */
+/** A corner of the picture as it shows in the view, which an overlay keeps its place from as the view changes size. */
 export type Corner = "top left" | "top right" | "bottom left" | "bottom right";
 
 export type OverlayContent = { kind: "image"; file: string } | { kind: "scale-bar" };

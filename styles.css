@@ -2725,20 +2725,23 @@ button.lm-recent-color:focus-visible {
 }
 
 /*
- * Overlays: pictures and the scale bar fixed to the view, each kept from a corner.
+ * Overlays: pictures and the scale bar fixed to the view, each kept from a corner of
+ * the part of it the picture covers.
  * Under the toolbar and popups, and let clicks through to the picture, except in the
  * editor, where they're dragged into place.
  */
 .anvil-landmarks .lm-overlays {
 	position: absolute;
-	inset: 0;
+	/* Over the part of the view the picture covers, so overlays stay on the picture. */
+	inset: var(--lm-overlays-top, 0) var(--lm-overlays-right, 0) var(--lm-overlays-bottom, 0) var(--lm-overlays-left, 0);
 	overflow: hidden;
 	pointer-events: none;
 }
 
 .anvil-landmarks .lm-overlay {
 	position: absolute;
-	translate: var(--lm-overlay-drag-x, 0) var(--lm-overlay-drag-y, 0);
+	/* Where it's dragged to, and how far it's moved to keep it inside the view. */
+	translate: calc(var(--lm-overlay-drag-x, 0px) + var(--lm-overlay-nudge-x, 0px)) calc(var(--lm-overlay-drag-y, 0px) + var(--lm-overlay-nudge-y, 0px));
 }
 
 .anvil-landmarks .lm-overlay.is-top {

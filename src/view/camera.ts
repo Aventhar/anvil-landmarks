@@ -67,13 +67,26 @@ export function pan(camera: Camera, dx: number, dy: number): Camera {
 }
 
 /**
+ * The part of the view the picture covers, in screen pixels from the view's top left:
+ * all of the view once the picture fills it, less where it's banded beside a picture
+ * of another shape. Overlays keep to it.
+ */
+export function shownPicture(camera: Camera, picture: Size, view: Size): { x: number; y: number; width: number; height: number } {
+	const left = Math.max(0, camera.x);
+	const top = Math.max(0, camera.y);
+	const right = Math.min(view.width, camera.x + picture.width * camera.zoom);
+	const bottom = Math.min(view.height, camera.y + picture.height * camera.zoom);
+	return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+}
+
+/**
  * Stops the picture at the viewer's edges. Along each axis, a picture bigger than the
  * view can't be pulled in past its own edge, so there's never empty space beside it;
- * a picture smaller than the view stays wholly inside it, free to move.
+ * a picture smaller than the view stays in its middle, with even bands either side.
  */
 export function keepInView(camera: Camera, picture: Size, view: Size): Camera {
 	const along = (offset: number, shown: number, room: number): number =>
-		shown >= room ? Math.min(Math.max(offset, room - shown), 0) : Math.min(Math.max(offset, 0), room - shown);
+		shown >= room ? Math.min(Math.max(offset, room - shown), 0) : (room - shown) / 2;
 	return {
 		zoom: camera.zoom,
 		x: along(camera.x, picture.width * camera.zoom, view.width),

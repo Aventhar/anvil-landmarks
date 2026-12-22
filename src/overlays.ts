@@ -35,11 +35,39 @@ export function overlayPlaceText(overlay: Pick<Overlay, "corner" | "offset">): s
 	return x === DEFAULT_OFFSET.x && y === DEFAULT_OFFSET.y ? overlay.corner : `${overlay.corner} ${round(x)}, ${round(y)}`;
 }
 
+/** A box within the view: its top left and size, in screen pixels. */
+export interface Box {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+/**
+ * How far to move a box so it lies wholly inside the view: nothing when it already does.
+ * One bigger than the view along a side lines up with the view's top or left edge.
+ */
+export function shiftInside(box: Box, view: Size): Point {
+	const along = (start: number, size: number, room: number): number => (start + size > room ? room - size - start : 0);
+	const x = along(box.x, box.width, view.width);
+	const y = along(box.y, box.height, view.height);
+	// Past the far edge first, then the near edge wins, so a box too big for the view starts at its top left.
+	return { x: Math.max(x, -box.x), y: Math.max(y, -box.y) };
+}
+
+/** The box moved the least it can to lie inside the view. */
+export function keepBoxInside(box: Box, view: Size): Box {
+	const shift = shiftInside(box, view);
+	return { ...box, x: box.x + shift.x, y: box.y + shift.y };
+}
+
 /**
  * Where an overlay dropped at `box` (its top left and size, within a view of `view`)
- * keeps its place from: the nearest corner, and how far in from it.
+ * keeps its place from: the nearest corner, and how far in from it. Dropped partly
+ * past an edge, it's kept inside the view.
  */
-export function placeFromBox(box: { x: number; y: number; width: number; height: number }, view: Size): { corner: Corner; offset: Point } {
+export function placeFromBox(dropped: Box, view: Size): { corner: Corner; offset: Point } {
+	const box = keepBoxInside(dropped, view);
 	const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 	const right = middle.x > view.width / 2;
 	const bottom = middle.y > view.height / 2;

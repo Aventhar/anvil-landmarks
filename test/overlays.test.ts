@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { overlayPlaceText, placeFromBox, readOverlayPlace, scaleBar } from "../src/overlays";
+import { keepBoxInside, overlayPlaceText, placeFromBox, readOverlayPlace, scaleBar, shiftInside } from "../src/overlays";
 import { readSceneBlock } from "../src/scene/read";
 import { writeScene } from "../src/scene/write";
 
@@ -87,6 +87,23 @@ describe("overlays", () => {
 		expect(placeFromBox({ x: 20, y: 30, width: 100, height: 50 }, view)).toEqual({ corner: "top left", offset: { x: 20, y: 30 } });
 		expect(placeFromBox({ x: 680, y: 500, width: 100, height: 50 }, view)).toEqual({ corner: "bottom right", offset: { x: 20, y: 50 } });
 		expect(placeFromBox({ x: 700, y: -10, width: 120, height: 40 }, view)).toEqual({ corner: "top right", offset: { x: 0, y: 0 } });
+	});
+
+	it("dropped partly past an edge, are kept inside the view", () => {
+		const view = { width: 800, height: 600 };
+		// Past the left and bottom edges: moved in to them.
+		expect(placeFromBox({ x: -40, y: 580, width: 100, height: 50 }, view)).toEqual({ corner: "bottom left", offset: { x: 0, y: 0 } });
+		// Its middle past the right edge still keeps it from the right.
+		expect(placeFromBox({ x: 780, y: 100, width: 100, height: 50 }, view)).toEqual({ corner: "top right", offset: { x: 0, y: 100 } });
+	});
+
+	it("are moved the least they can to lie inside the view", () => {
+		const view = { width: 800, height: 600 };
+		expect(shiftInside({ x: 20, y: 30, width: 100, height: 50 }, view)).toEqual({ x: 0, y: 0 });
+		expect(shiftInside({ x: 750, y: -20, width: 100, height: 50 }, view)).toEqual({ x: -50, y: 20 });
+		expect(keepBoxInside({ x: 750, y: 580, width: 100, height: 50 }, view)).toEqual({ x: 700, y: 550, width: 100, height: 50 });
+		// Bigger than the view: lined up with its top left.
+		expect(keepBoxInside({ x: 100, y: -30, width: 900, height: 700 }, view)).toEqual({ x: 0, y: 0, width: 900, height: 700 });
 	});
 });
 

@@ -5,6 +5,7 @@ import {
 	fit,
 	keepInView,
 	pan,
+	shownPicture,
 	toPicture,
 	toScreen,
 	wheelFactor,
@@ -80,6 +81,17 @@ describe("the camera", () => {
 		expect(toPicture(after, at).y).toBeCloseTo(before.y);
 	});
 
+	it("finds the part of the view the picture covers, for the overlays", () => {
+		const picture = { width: 2000, height: 1000 };
+		const view = { width: 800, height: 600 };
+		// Fitted: as wide as the view, banded above and below.
+		expect(shownPicture(fit(picture, view), picture, view)).toEqual({ x: 0, y: 100, width: 800, height: 400 });
+		// Zoomed in past the view on both sides: all of it.
+		expect(shownPicture({ x: -500, y: -200, zoom: 1 }, picture, view)).toEqual({ x: 0, y: 0, width: 800, height: 600 });
+		// Taller than the view, narrower: banded left and right.
+		expect(shownPicture({ x: 150, y: -50, zoom: 0.5 }, { width: 1000, height: 1400 }, view)).toEqual({ x: 150, y: 0, width: 500, height: 600 });
+	});
+
 	it("limits zoom: out to the exact fit and no further, in to 800% or more for a tiny picture", () => {
 		const limits = zoomLimits(picture, view);
 		expect(limits.min).toBeCloseTo(fit(picture, view).zoom);
@@ -98,10 +110,14 @@ describe("the camera", () => {
 		expect(far.y).toBe(0);
 		const fine = { x: -300, y: -200, zoom: 1 };
 		expect(keepInView(fine, picture, view)).toEqual(fine);
-		// Smaller than the view: kept wholly inside it, and free to move there.
+		// Smaller than the view: kept in its middle, however it's pulled.
 		const small = { width: 100, height: 50 };
-		expect(keepInView({ x: -20, y: 9_999, zoom: 1 }, small, view)).toEqual({ x: 0, y: view.height - 50, zoom: 1 });
-		expect(keepInView({ x: 30, y: 40, zoom: 1 }, small, view)).toEqual({ x: 30, y: 40, zoom: 1 });
+		const middle = { x: (view.width - 100) / 2, y: (view.height - 50) / 2, zoom: 1 };
+		expect(keepInView({ x: -20, y: 9_999, zoom: 1 }, small, view)).toEqual(middle);
+		expect(keepInView({ x: 30, y: 40, zoom: 1 }, small, view)).toEqual(middle);
+		// Smaller one way only: centered that way, free to move the other, up to its edges.
+		const wide = { width: 2 * view.width, height: view.height / 2 };
+		expect(keepInView({ x: -100, y: 0, zoom: 1 }, wide, view)).toEqual({ x: -100, y: view.height / 4, zoom: 1 });
 		// The fitted view is always allowed.
 		const fitted = fit(picture, view);
 		expect(keepInView(fitted, picture, view)).toEqual(fitted);

@@ -80,7 +80,7 @@ export class LayerFields {
 		}
 		new Setting(fixed)
 			.setName("Corner")
-			.setDesc("The corner of the view it keeps its place from, as the view changes size. Or drag it on the picture.")
+			.setDesc("The corner of the picture, as it shows in the view, that it keeps its place from. Or drag it on the picture.")
 			.addDropdown((d) => {
 				for (const corner of CORNERS) d.addOption(corner, corner[0].toUpperCase() + corner.slice(1));
 				d.setValue(overlay.corner).onChange((value) => {

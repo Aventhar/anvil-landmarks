@@ -211,7 +211,9 @@ It follows the note as you resize it.
 
 Move around a scene to look closely at part of it.
 
-1. Drag the picture to pan. Panning stops at the picture's edges.
+1. Drag the picture to pan. Panning stops at the picture's edges. Where the picture
+   doesn't fill the viewer, such as a wide picture in a tall viewer, it stays centered
+   that way.
 2. Zoom with the toolbar: **Zoom out**, **Zoom in**, or **Fit** to see the whole picture,
    fitted exactly to the viewer. A scene never zooms out past that fit. The zoom
    percentage between them is a button too: select it to show the picture at 100%.
@@ -609,7 +611,12 @@ Eight grid presets are built in, isometric dot paper among them. Add and manage 
 
 ### Add a compass, a legend or a scale bar
 
-Overlays stay put over the view as you zoom and pan.
+Overlays stay put over the view as you zoom and pan, and always on the picture: their
+corners are the corners of the part of the view the picture covers, so where the view
+and the picture are different shapes they never sit in the empty bands beside it. They
+can't be dragged, stretched or turned past its edges. When there's too little room for
+an overlay's place or size, it's shown moved in from the edge, or smaller, without
+changing what the scene block says, so it's back where it was once there's room.
 
 1. In the editor, beside **Overlays**, select **Add an overlay**.
 2. Choose **A picture…** (a compass rose, a legend) or **The scale bar**. The scale bar
