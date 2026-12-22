@@ -3,7 +3,9 @@
  * costs each travel mode that differs. See DESIGN.md, "Terrain costs".
  */
 
-import { App, Modal, Setting } from "obsidian";
+import { sameValue } from "./kit/same";
+import { guardUnsaved } from "./kit/ui/unsaved";
+import { App, Modal, Setting, ButtonComponent } from "obsidian";
 import { Cost, TerrainDef, costText, readCost } from "./measure/terrain";
 import { TravelModeDef } from "./measure/travel";
 import { addColorSwatch } from "./color-field";
@@ -96,9 +98,24 @@ export class TerrainModal extends Modal {
 				);
 			}
 		}
+		// Closed by its X, Escape or a click outside with changes: asks first.
+		const state = (): unknown => ({ draft, costWritten, modeWritten: [...modeWritten] });
+		const started = JSON.parse(JSON.stringify(state())) as unknown;
+		let saveButton: ButtonComponent | null = null;
+		const guard = guardUnsaved(this, {
+			changed: () => !sameValue(JSON.parse(JSON.stringify(state())), started),
+			save: () => saveButton?.buttonEl.click(),
+			message: this.terrain ? `${this.terrain.name} has changes that aren't saved.` : "This new terrain isn't saved.",
+		});
 		new Setting(this.contentEl)
-			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
+			.addButton((b) =>
+				b.setButtonText("Cancel").onClick(() => {
+					guard.leave();
+					this.close();
+				})
+			)
 			.addButton((b) => {
+				saveButton = b;
 				b.setButtonText(this.terrain ? "Save" : "Add")
 					.setCta()
 					.onClick(() => {
@@ -115,6 +132,7 @@ export class TerrainModal extends Modal {
 							if (own && "cost" in own) modes[name] = own.cost;
 						}
 						this.done({ ...draft, modes });
+						guard.leave();
 						this.close();
 					});
 				save = (enabled) => {

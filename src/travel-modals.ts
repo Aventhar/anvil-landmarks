@@ -4,7 +4,9 @@
  * settings".
  */
 
-import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, TextComponent, normalizePath } from "obsidian";
+import { sameValue } from "./kit/same";
+import { guardUnsaved } from "./kit/ui/unsaved";
+import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, TextComponent, normalizePath, ButtonComponent } from "obsidian";
 import { TravelModeDef, readSpeed, timeUnitsFor } from "./measure/travel";
 import { UnitDef, Units } from "./measure/units";
 import { describePreset, readGridPreset } from "./grid-presets";
@@ -132,9 +134,24 @@ export class TravelModeModal extends Modal {
 						check();
 					})
 			);
+		// Closed by its X, Escape or a click outside with changes: asks first.
+		const state = (): unknown => ({ draft, groundWritten });
+		const started = JSON.parse(JSON.stringify(state())) as unknown;
+		let saveButton: ButtonComponent | null = null;
+		const guard = guardUnsaved(this, {
+			changed: () => !sameValue(JSON.parse(JSON.stringify(state())), started),
+			save: () => saveButton?.buttonEl.click(),
+			message: this.mode ? `${this.mode.name} has changes that aren't saved.` : "This new travel mode isn't saved.",
+		});
 		new Setting(this.contentEl)
-			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
+			.addButton((b) =>
+				b.setButtonText("Cancel").onClick(() => {
+					guard.leave();
+					this.close();
+				})
+			)
 			.addButton((b) => {
+				saveButton = b;
 				b.setButtonText(this.mode ? "Save" : "Add")
 					.setCta()
 					.onClick(() => {
@@ -143,6 +160,7 @@ export class TravelModeModal extends Modal {
 						delete draft.ground;
 						if (ground && "cost" in ground && ground.cost !== 1) draft.ground = ground.cost;
 						this.done({ ...draft });
+						guard.leave();
 						this.close();
 					});
 				save = (enabled) => {

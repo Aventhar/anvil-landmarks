@@ -3,7 +3,9 @@
  * scene's grid, and the menu of presets a grid is added from.
  */
 
-import { App, Menu, Modal, Setting } from "obsidian";
+import { sameValue } from "./kit/same";
+import { guardUnsaved } from "./kit/ui/unsaved";
+import { App, Menu, Modal, Setting, ButtonComponent } from "obsidian";
 import { GridPreset, allPresets, presetLayer, presetNameTaken } from "./grid-presets";
 import { gridFields, GridTarget } from "./grid-fields";
 import { gridText } from "./scene/write";
@@ -57,9 +59,24 @@ export class GridPresetModal extends Modal {
 		drawFields();
 		this.contentEl.append(problemEl);
 
+		// Closed by its X, Escape or a click outside with changes: asks first.
+		const state = (): unknown => ({ name, target });
+		const started = JSON.parse(JSON.stringify(state())) as unknown;
+		let saveButton: ButtonComponent | null = null;
+		const guard = guardUnsaved(this, {
+			changed: () => !sameValue(JSON.parse(JSON.stringify(state())), started),
+			save: () => saveButton?.buttonEl.click(),
+			message: this.preset ? `${this.preset.name} has changes that aren't saved.` : "This new grid preset isn't saved.",
+		});
 		new Setting(this.contentEl)
-			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
+			.addButton((b) =>
+				b.setButtonText("Cancel").onClick(() => {
+					guard.leave();
+					this.close();
+				})
+			)
 			.addButton((b) => {
+				saveButton = b;
 				b.setButtonText(this.preset ? "Save" : "Add")
 					.setCta()
 					.onClick(() => {
@@ -74,6 +91,7 @@ export class GridPresetModal extends Modal {
 							labels: style.labels,
 							rule: style.rule,
 						});
+						guard.leave();
 						this.close();
 					});
 				save = (enabled) => {

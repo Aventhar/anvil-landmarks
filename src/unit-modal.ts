@@ -3,7 +3,9 @@
  * it equals, or nothing for a unit of its own. See DESIGN.md, "Units".
  */
 
-import { App, Modal, Setting } from "obsidian";
+import { sameValue } from "./kit/same";
+import { guardUnsaved } from "./kit/ui/unsaved";
+import { App, Modal, Setting, ButtonComponent } from "obsidian";
 import { BUILT_IN_UNITS, UnitDef, UnitTweak, UnitTweaks, Units, builtInTimes, describeUnit, lengths, pluralOf, readEquals, timeBase } from "./measure/units";
 
 /** What the dialog says for a unit of length and one of time. */
@@ -108,14 +110,30 @@ export class UnitModal extends Modal {
 						check();
 					})
 			);
+		// Closed by its X, Escape or a click outside with changes: asks first.
+		const state = (): unknown => ({ name: draft.name, plural: draft.plural, symbol: draft.symbol, equalsText });
+		const started = JSON.parse(JSON.stringify(state())) as unknown;
+		let saveButton: ButtonComponent | null = null;
+		const guard = guardUnsaved(this, {
+			changed: () => !sameValue(JSON.parse(JSON.stringify(state())), started),
+			save: () => saveButton?.buttonEl.click(),
+			message: this.unit ? `${this.unit.name} has changes that aren't saved.` : "This new unit isn't saved.",
+		});
 		new Setting(this.contentEl)
-			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
+			.addButton((b) =>
+				b.setButtonText("Cancel").onClick(() => {
+					guard.leave();
+					this.close();
+				})
+			)
 			.addButton((b) => {
+				saveButton = b;
 				b.setButtonText(this.unit ? "Save" : "Add")
 					.setCta()
 					.onClick(() => {
 						if (problem()) return check();
 						this.done({ ...draft, equals: equalsText.trim() ? readEquals(equalsText) : null });
+						guard.leave();
 						this.close();
 					});
 				save = (enabled) => {
@@ -225,9 +243,24 @@ export class BuiltInUnitsModal extends Modal {
 			}
 		}
 
+		// Closed by its X, Escape or a click outside with changes: asks first.
+		const state = (): unknown => (Object.fromEntries(Object.entries(draft).filter(([, t]) => t.name || t.plural || t.hidden)));
+		const started = JSON.parse(JSON.stringify(state())) as unknown;
+		let saveButton: ButtonComponent | null = null;
+		const guard = guardUnsaved(this, {
+			changed: () => !sameValue(JSON.parse(JSON.stringify(state())), started),
+			save: () => saveButton?.buttonEl.click(),
+			message: "The built-in units have changes that aren't saved.",
+		});
 		new Setting(this.contentEl)
-			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
+			.addButton((b) =>
+				b.setButtonText("Cancel").onClick(() => {
+					guard.leave();
+					this.close();
+				})
+			)
 			.addButton((b) => {
+				saveButton = b;
 				b.setButtonText("Save")
 					.setCta()
 					.onClick(() => {
@@ -235,6 +268,7 @@ export class BuiltInUnitsModal extends Modal {
 						const kept: UnitTweaks = {};
 						for (const [name, tweak] of Object.entries(draft)) if (tweak.name || tweak.plural || tweak.hidden) kept[name] = tweak;
 						this.done(kept);
+						guard.leave();
 						this.close();
 					});
 				save = (enabled) => {
