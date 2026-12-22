@@ -825,6 +825,7 @@ show where the jar sits in the pantry.
 
    - `show:` the note that holds the scene, in quotes. A window shows the first scene
      in that note, or the one named after a #, such as `"[[Saltmarsh#harbor]]"`.
+     Rename or move that note and the `show:` line follows it.
    - `focus:` a landmark to center on and ring, by its label or another of its names.
    - `zoom:` how close to start; `1` is 100%. Leave it out to fit the whole picture.
    - `view:` one of the scene's views.
@@ -1471,6 +1472,8 @@ Anvil-Landmarks changes your notes only when you ask it to:
   the scene's block.
 - **Moving a note landmark in a base** rewrites its `anv-landmark-at`.
 - **Choose landmark icon** writes that note's `anv-landmark-icon`.
+- **Renaming or moving a note** that windows show changes their `show:` lines to
+  match, as Obsidian does for links outside code blocks.
 - **Rename old landmark properties** renames notes' `landmark-` properties to
   `anv-landmark-`, and the same names in your bases, after asking. Writing to a note
   for any of the reasons above also renames its old properties.

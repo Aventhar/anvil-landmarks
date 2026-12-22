@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.15.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Toolbar buttons drawn the same way in every Anvil viewer (Landmarks' scenes,
  * Chronicles' blocks, Layouts' blocks): an icon, a tooltip, words beside the icon when

@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.15.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The parts of a settings row every Anvil plugin uses: a color swatch that opens the
  * suite's color picker with the palette, buttons that open the font and picture

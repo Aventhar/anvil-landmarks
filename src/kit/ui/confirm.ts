@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.15.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Questions with a yes and a no, as every Anvil plugin asks them: a window in the
  * theme, never the system's `confirm()`, which blocks Obsidian and looks foreign.

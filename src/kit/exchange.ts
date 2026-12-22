@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.15.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Exports and imports: one shape of file for every set of settings an Anvil plugin
  * lets you take to another vault. A file says what it holds (`kind`) and in which

@@ -1,7 +1,7 @@
 {
 	"id": "anvil-landmarks",
 	"name": "Anvil-Landmarks",
-	"version": "1.9.0",
+	"version": "1.10.0",
 	"minAppVersion": "1.14.0",
 	"description": "Turn any picture into a scene you can explore: zoom, pan, layers, measuring, and landmarks that link to notes.",
 	"author": "Aventhar",

@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.15.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Paths and names in the vault, as plain code so it's tested on its own: where a file
  * goes when its folder moves, a path nothing is at yet, a name a file can have. Every

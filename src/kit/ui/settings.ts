@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.15.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Settings tabs drawn the same way in every Anvil plugin: groups as bordered cards, the
  * palette's Colors list, a row grayed out while it can't be used, a warning for settings

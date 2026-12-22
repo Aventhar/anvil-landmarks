@@ -14,6 +14,7 @@ import { EditorState } from "./src/editor/editor";
 import { EDITOR_VIEW_TYPE, EditorViewState, SceneEditorModal, SceneEditorView } from "./src/editor/hosts";
 import { SceneTarget, currentText, writeSceneToNote } from "./src/editor/save";
 import { askUnsaved } from "./src/kit/ui/unsaved";
+import { keepShowLinks } from "./src/kit/keep-show-links";
 import { askConfirm } from "./src/kit/ui/confirm";
 import { openFloatingOverFullScreen } from "./src/kit/ui/window-float";
 import { DATA_VERSION, EditorMode, LandmarksData, defaultData, migrateData, renameNoteProperty, setNotePrefix } from "./src/settings";
@@ -162,6 +163,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			options: () => sceneBaseOptions(),
 		});
 
+		// Windows follow the notes they show when those are renamed.
+		keepShowLinks(this, [SCENE_BLOCK_LANGUAGE]);
 		this.registerMarkdownCodeBlockProcessor(SCENE_BLOCK_LANGUAGE, (source, el, ctx) => {
 			el.addClass("anvil-landmarks");
 			const read = readSceneBlock(source);
