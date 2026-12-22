@@ -308,6 +308,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-sidebar-section {
+	position: relative;
 	border-top: 1px solid var(--anvil-border);
 	padding-top: var(--anvil-space-3);
 	margin-bottom: var(--anvil-space-4);
@@ -348,10 +349,6 @@ button.anvil-color-swatch:focus-visible {
 }
 
 /* Dragging a section by its heading: where it will go, a line above or below another. */
-.anvil-sidebar-section {
-	position: relative;
-}
-
 .anvil-sidebar-section.is-dragging {
 	opacity: 0.5;
 }
@@ -422,14 +419,214 @@ button.anvil-color-swatch:focus-visible {
 .anvil-reorder-item.is-drop-after {
 	box-shadow: inset -2px 0 0 var(--interactive-accent);
 }
+
+/* ------------------------------------------------------------ shared parts -- */
+
+/* Hidden until it's needed: a reset button with nothing to reset, a problem line with no problem. */
+.anvil-hidden {
+	display: none;
+}
+
+/* Settings (src/ui/settings.ts): each group a bordered card. */
+.setting-group.anvil-settings-card .setting-items,
+.setting-group.anvil-settings-card-joined .setting-items,
+.setting-group.anvil-settings-card-continued .setting-items {
+	border: 1px solid var(--anvil-border);
+}
+
+.setting-group.anvil-settings-card + .setting-group.anvil-settings-card,
+.setting-group.anvil-settings-card + .setting-group.anvil-settings-card-joined,
+.setting-group.anvil-settings-card-continued + .setting-group.anvil-settings-card,
+.setting-group.anvil-settings-card-continued + .setting-group.anvil-settings-card-joined {
+	margin-top: var(--anvil-space-7);
+}
+
+/*
+ * A group continuing the one above joins it as one card: no gap, square corners where
+ * they meet, one border line between. The card above is marked as joined when the
+ * settings are described, since the review discourages selectors that look ahead.
+ */
+.setting-group.anvil-settings-card-joined + .setting-group.anvil-settings-card-continued {
+	margin-top: 0;
+}
+
+.setting-group.anvil-settings-card-joined .setting-items {
+	border-bottom-width: 0;
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+	margin-bottom: 0;
+	padding-bottom: 0;
+}
+
+.setting-group.anvil-settings-card-continued .setting-items {
+	border-top-left-radius: 0;
+	border-top-right-radius: 0;
+	margin-top: 0;
+}
+
+/* A setting that can't be used now, such as following Anvil-Tools while it's off. */
+.anvil-setting-unavailable .setting-item-name {
+	color: var(--anvil-faint);
+}
+
+/* A setting whose description says what's wrong with it. */
+.anvil-setting-problem .setting-item-description {
+	color: var(--anvil-error);
+}
+
+/* Why what was typed can't be taken (src/ui/fields.ts, src/ui/pickers.ts). */
+.anvil-field-problem {
+	margin-top: var(--anvil-space-2);
+	color: var(--anvil-error);
+	font-size: var(--anvil-text-small);
+}
+
+/* "Desktop only", before the name of a setting for what can't work on mobile. */
+.anvil-desktop-only {
+	display: inline-block;
+	margin-inline-end: var(--anvil-space-2);
+	padding: 0 var(--anvil-space-2);
+	border-radius: var(--anvil-radius-s);
+	background-color: var(--anvil-hover);
+	color: var(--anvil-muted);
+	font-size: var(--anvil-text-smaller);
+	font-weight: var(--font-semibold);
+	vertical-align: middle;
+}
+
+/* A color field's swatch (src/ui/fields.ts), on a checkerboard so a see-through color reads as see-through. */
+button.anvil-swatch {
+	flex: 0 0 auto;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var(--anvil-border);
+	border-radius: var(--anvil-radius-s);
+	box-shadow: none;
+	cursor: pointer;
+	background-color: transparent;
+	background-image:
+		linear-gradient(45deg, var(--anvil-border) 25%, transparent 25%),
+		linear-gradient(-45deg, var(--anvil-border) 25%, transparent 25%),
+		linear-gradient(45deg, transparent 75%, var(--anvil-border) 75%),
+		linear-gradient(-45deg, transparent 75%, var(--anvil-border) 75%);
+	background-size: 10px 10px;
+	background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+
+button.anvil-swatch:hover,
+button.anvil-swatch:focus-visible {
+	border-color: var(--anvil-accent);
+}
+
+/* Unset: what it falls back to, under a dashed edge. */
+button.anvil-swatch.is-unset {
+	border-style: dashed;
+}
+
+.anvil-swatch-fill {
+	width: 100%;
+	height: 100%;
+}
+
+/* Per-field help (src/ui/fields.ts): a quiet "?" beside the field name, lit on hover. */
+.anvil-help-icon {
+	display: inline-flex;
+	margin-inline-start: var(--anvil-space-3);
+	color: var(--anvil-faint);
+	cursor: help;
+	vertical-align: middle;
+}
+
+.anvil-help-icon:hover,
+.anvil-help-icon:focus-visible {
+	color: var(--text-accent);
+}
+
+.anvil-help-icon .svg-icon {
+	width: var(--icon-s);
+	height: var(--icon-s);
+}
+
+/* An editor's descriptions, moved into the "?" beside each name (descriptionsAsHelp). */
+.anvil-desc-hinted > .setting-item-info > .setting-item-description {
+	display: none;
+}
+
+.anvil-help-css {
+	font-family: var(--font-monospace);
+	font-size: var(--anvil-text-smaller);
+	color: var(--anvil-faint);
+}
+
+.anvil-help-detail,
+.anvil-help-note {
+	color: var(--anvil-muted);
+}
+
+.anvil-help-examples-title {
+	margin-bottom: var(--anvil-space-2);
+	font-size: var(--anvil-text-small);
+	text-transform: uppercase;
+	letter-spacing: 1px;
+	color: var(--anvil-faint);
+}
+
+.anvil-help-examples {
+	margin: 0;
+	padding-inline-start: 19px;
+}
+
+.anvil-help-examples li {
+	margin: var(--anvil-space-2) 0;
+}
+
+/* A viewer's toolbar button (src/ui/toolbar.ts): an icon, words beside it when it shows a choice. */
+.anvil-tool {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--anvil-space-1);
+}
+
+.anvil-tool.has-text {
+	width: auto;
+	padding-inline: var(--anvil-space-2);
+	color: inherit;
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-tool.is-active {
+	background-color: var(--anvil-hover);
+	color: var(--text-accent);
+}
+
+.anvil-tool-icon {
+	display: inline-flex;
+}
+
+/* PDF exports: a viewer's toolbar buttons are for the screen only. */
+.print .anvil-tool {
+	display: none;
+}
+
+/* Touch screens have no hover: what's shown on hover elsewhere shows always, and targets are a finger wide. */
+@media (hover: none) {
+	.anvil-tool,
+	button.anvil-swatch {
+		min-width: 36px;
+		min-height: 36px;
+	}
+}
 /* anvil-kit:tokens:end */
 
 /* A scene block that can't be shown: what's wrong, and where. */
 .anvil-landmarks .lm-problems {
+	margin-top: var(--anvil-space-3);
 	padding: var(--anvil-space-4) var(--anvil-space-5);
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--anvil-border);
 	border-radius: var(--anvil-radius-m);
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 	font-size: var(--anvil-text-small);
 }
 
@@ -439,7 +636,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-problem-error {
-	color: var(--text-error);
+	color: var(--anvil-error);
 }
 
 /* ------------------------------------------------------------------ viewer -- */
@@ -515,7 +712,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-viewport:focus-visible {
-	outline: 2px solid var(--interactive-accent);
+	outline: 2px solid var(--anvil-accent);
 	outline-offset: -2px;
 }
 
@@ -641,10 +838,26 @@ button.anvil-color-swatch:focus-visible {
  * properties (empty for the theme's). A landmark's own color is --lm-mark-color, and
  * its own pin size --lm-mark-pin and --lm-mark-icon.
  */
+/*
+ * The picture's and the landmarks' names are for screen readers: Obsidian would show
+ * them as tooltips too, a second label over the mark's own. Handles in the picture keep theirs.
+ */
+.anvil-landmarks .lm-viewport,
+.anvil-landmarks .lm-mark {
+	--no-tooltip: true;
+}
+
+.anvil-landmarks .lm-viewport [aria-label]:not(.lm-mark) {
+	--no-tooltip: false;
+}
+
 .anvil-landmarks .lm-mark {
 	--lm-pin: var(--lm-mark-pin, var(--lm-look-pin, 28px));
 	--lm-icon: var(--lm-mark-icon, var(--lm-look-icon, 16px));
 	--lm-mark-accent: var(--lm-mark-color, var(--lm-look-color, var(--interactive-accent)));
+	/* The pin's box, larger for some shapes, and how far its middle sits above the spot (a teardrop's, for its tip). */
+	--lm-pin-box: calc(var(--lm-pin) * var(--lm-pin-grow, 1));
+	--lm-pin-lift: 0px;
 	position: absolute;
 	left: var(--lm-mark-x, 0);
 	top: var(--lm-mark-y, 0);
@@ -662,17 +875,17 @@ button.anvil-color-swatch:focus-visible {
 
 .anvil-landmarks .lm-mark-pin {
 	position: absolute;
-	left: calc(var(--lm-pin) / -2);
-	top: calc(var(--lm-pin) / -2);
+	left: calc(var(--lm-pin-box) / -2);
+	top: calc(var(--lm-pin-box) / -2 - var(--lm-pin-lift));
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: var(--lm-pin);
-	height: var(--lm-pin);
+	width: var(--lm-pin-box);
+	height: var(--lm-pin-box);
 	border: 2px solid var(--lm-mark-accent);
 	border-radius: 50%;
-	background-color: var(--background-primary);
-	color: var(--text-normal);
+	background-color: var(--lm-mark-pin-background, var(--lm-look-pin-background, var(--background-primary)));
+	color: var(--lm-mark-icon-color, var(--lm-look-icon-color, var(--text-normal)));
 	box-shadow: var(--shadow-s);
 }
 
@@ -682,8 +895,8 @@ button.anvil-color-swatch:focus-visible {
  */
 .anvil-landmarks .lm-mark-badge {
 	position: absolute;
-	left: calc(var(--lm-pin) / 2 - 8px);
-	top: calc(var(--lm-pin) / -2 - 8px);
+	left: calc(var(--lm-pin-box) / 2 - 8px);
+	top: calc(var(--lm-pin-box) / -2 - 8px - var(--lm-pin-lift));
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -734,7 +947,8 @@ button.anvil-color-swatch:focus-visible {
 
 .anvil-landmarks .lm-mark:hover .lm-mark-pin,
 .anvil-landmarks .lm-mark.is-lit .lm-mark-pin {
-	border-color: var(--lm-mark-color, var(--lm-look-color, var(--interactive-accent-hover)));
+	--lm-pin-edge: var(--lm-mark-color, var(--lm-look-color, var(--interactive-accent-hover)));
+	border-color: var(--lm-pin-edge);
 	box-shadow: var(--shadow-l);
 	transform: scale(1.15);
 }
@@ -764,6 +978,11 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-mark.is-selected .lm-mark-pin,
 .anvil-landmarks .lm-mark.is-focus .lm-mark-pin,
 .anvil-landmarks .lm-mark.is-tour-stop .lm-mark-pin {
+	/* The same ring for shaped pins: on a diamond's or teardrop's turned square, and traced round a triangle by sharp shadows. */
+	--lm-pin-ring: 0 0 0 3px var(--background-primary), 0 0 0 5px var(--lm-mark-accent);
+	--lm-pin-outline:
+		drop-shadow(3px 0 0 var(--background-primary)) drop-shadow(-3px 0 0 var(--background-primary)) drop-shadow(0 3px 0 var(--background-primary)) drop-shadow(0 -3px 0 var(--background-primary))
+		drop-shadow(2px 0 0 var(--lm-mark-accent)) drop-shadow(-2px 0 0 var(--lm-mark-accent)) drop-shadow(0 2px 0 var(--lm-mark-accent)) drop-shadow(0 -2px 0 var(--lm-mark-accent));
 	box-shadow: 0 0 0 3px var(--background-primary), 0 0 0 5px var(--lm-mark-accent);
 }
 
@@ -796,7 +1015,7 @@ button.anvil-color-swatch:focus-visible {
 
 /* The icon named can't be found: drawn as the default pin, faded. */
 .anvil-landmarks .lm-icon-missing {
-	color: var(--text-faint);
+	color: var(--anvil-faint);
 }
 
 /*
@@ -808,9 +1027,13 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-mark-label {
 	--lm-label-x: var(--lm-mark-label-x, var(--lm-look-label-x, 0));
 	--lm-label-y: var(--lm-mark-label-y, var(--lm-look-label-y, 1));
-	--lm-label-gap: calc(var(--lm-pin) / 2 + 4px);
+	--lm-label-gap: calc(var(--lm-pin-box) / 2 + 4px);
 	position: absolute;
-	top: calc(var(--lm-label-y) * var(--lm-label-gap));
+	/* Around a lifted pin's middle; below one, from the spot (its tip), less --lm-label-trim. */
+	top: calc(
+		var(--lm-label-y) * var(--lm-label-gap) - var(--lm-pin-lift) * (1 - max(var(--lm-label-y), 0)) - max(var(--lm-label-y), 0) *
+			var(--lm-label-trim, 0px)
+	);
 	left: calc(var(--lm-label-x) * var(--lm-label-gap));
 	max-width: 14em;
 	overflow: hidden;
@@ -834,17 +1057,24 @@ button.anvil-color-swatch:focus-visible {
 	text-shadow: 0 0 3px var(--background-primary), 0 0 2px var(--background-primary);
 }
 
+/* The look's label shadow turned off: no shadow, and no halo, pointed at or not. */
+.anvil-landmarks .lm-viewer.is-no-label-shadow .lm-mark .lm-mark-label {
+	box-shadow: none;
+	text-shadow: none;
+}
+
 /*
  * Labels shown only when pointed at, only when clicked, or never: the scene's look, or
- * a landmark's own. Pointed at, focused, selected or open shows one in "pointed"; open,
- * selected or focused in "clicked"; study mode's answers show theirs either way.
+ * a landmark's own. Pointed at, focused or open shows one in "pointed"; open or
+ * focused in "clicked"; study mode's answers show theirs either way. The editor's selection
+ * doesn't count, so its picture shows labels as the scene will.
  */
 .anvil-landmarks .lm-viewer.is-labels-never .lm-mark:not(.has-label-shown, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
-.anvil-landmarks .lm-viewer.is-labels-pointed .lm-mark:not(.has-label-shown, :hover, :focus-visible, .is-lit, .is-open, .is-selected, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
-.anvil-landmarks .lm-viewer.is-labels-clicked .lm-mark:not(.has-label-shown, .is-open, .is-selected, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
+.anvil-landmarks .lm-viewer.is-labels-pointed .lm-mark:not(.has-label-shown, :hover, :focus-visible, .is-lit, .is-open, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
+.anvil-landmarks .lm-viewer.is-labels-clicked .lm-mark:not(.has-label-shown, .is-open, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
 .anvil-landmarks .lm-mark.is-label-never:not(.is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
-.anvil-landmarks .lm-mark.is-label-pointed:not(:hover, :focus-visible, .is-lit, .is-open, .is-selected, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
-.anvil-landmarks .lm-mark.is-label-clicked:not(.is-open, .is-selected, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label {
+.anvil-landmarks .lm-mark.is-label-pointed:not(:hover, :focus-visible, .is-lit, .is-open, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label,
+.anvil-landmarks .lm-mark.is-label-clicked:not(.is-open, .is-focus, .is-tour-stop, .is-study-revealed, .is-study-right, .is-study-wrong) .lm-mark-label {
 	display: none;
 }
 
@@ -991,9 +1221,9 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-shape.is-area.is-study-hidden .lm-shape-line {
-	fill: var(--background-secondary);
+	fill: var(--anvil-panel);
 	fill-opacity: 1;
-	stroke: var(--background-modifier-border);
+	stroke: var(--anvil-border);
 }
 
 .anvil-landmarks .lm-shape.is-study-asked {
@@ -1006,6 +1236,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-mark.is-study-asked .lm-mark-pin {
+	--lm-pin-edge: var(--color-orange);
 	border-color: var(--color-orange);
 	box-shadow: 0 0 0 4px rgba(var(--color-orange-rgb), 0.45);
 	transform: scale(1.2);
@@ -1026,10 +1257,12 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-mark.is-study-right .lm-mark-pin {
+	--lm-pin-edge: var(--color-green);
 	border-color: var(--color-green);
 }
 
 .anvil-landmarks .lm-mark.is-study-wrong .lm-mark-pin {
+	--lm-pin-edge: var(--color-red);
 	border-color: var(--color-red);
 }
 
@@ -1038,6 +1271,180 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-mark.is-study-revealed .lm-mark-label {
 	font-weight: var(--font-semibold);
 	box-shadow: var(--shadow-l);
+}
+
+/*
+ * Pin shapes other than round: the scene's look (is-pins-…) or a landmark's own
+ * (is-pin-…, with has-pin-shape), which wins. A square keeps the round pin's border
+ * and shadow, with small corners. The others are drawn by layers under the icon: a
+ * diamond and a teardrop as a turned square with a border, a triangle as two of CSS's
+ * border triangles, its edge and its inside. Their shadow is a drop shadow that
+ * follows the shape. Selected or focused, they're ringed as a round pin is: a diamond's
+ * and a teardrop's turned square takes the ring as a box shadow (--lm-pin-ring), and a
+ * triangle's is traced by sharp drop shadows, a gap then the ring (--lm-pin-outline). They're a
+ * little larger than a round pin, for the icon to fit; a triangle's icon is moved to
+ * its middle, 0.65 of the way from its point. A teardrop's tip is on the
+ * landmark's spot, so it's lifted, and its labels and badge with it.
+ */
+.anvil-landmarks .lm-viewer.is-pins-square .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-pin-square .lm-mark-pin {
+	border-radius: var(--anvil-radius-s);
+}
+
+.anvil-landmarks .lm-viewer.is-pins-diamond .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-pin-diamond .lm-mark-pin,
+.anvil-landmarks .lm-viewer.is-pins-teardrop .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-pin-teardrop .lm-mark-pin,
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin,
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin {
+	border: none;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+	isolation: isolate;
+	filter: var(--lm-pin-drop, drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3)));
+}
+
+.anvil-landmarks .lm-viewer.is-pins-diamond .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-diamond .lm-mark-pin::before,
+.anvil-landmarks .lm-viewer.is-pins-teardrop .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-teardrop .lm-mark-pin::before,
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin::before,
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin::before,
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::after,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin::after,
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::after,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin::after {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	box-sizing: border-box;
+}
+
+.anvil-landmarks .lm-viewer.is-pins-diamond .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-diamond .lm-mark-pin::before,
+.anvil-landmarks .lm-viewer.is-pins-teardrop .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-teardrop .lm-mark-pin::before {
+	border: 2px solid var(--lm-pin-edge, var(--lm-mark-accent));
+	background-color: var(--lm-mark-pin-background, var(--lm-look-pin-background, var(--background-primary)));
+	box-shadow: var(--lm-pin-ring, none);
+}
+
+.anvil-landmarks .lm-viewer.is-pins-diamond .lm-mark:not(.has-pin-shape, .is-plain),
+.anvil-landmarks .lm-mark.is-pin-diamond {
+	--lm-pin-grow: 1.3;
+}
+
+.anvil-landmarks .lm-viewer.is-pins-diamond .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-diamond .lm-mark-pin::before {
+	inset: 14.6%;
+	transform: rotate(45deg);
+}
+
+.anvil-landmarks .lm-viewer.is-pins-teardrop .lm-mark:not(.has-pin-shape, .is-plain),
+.anvil-landmarks .lm-mark.is-pin-teardrop {
+	--lm-pin-grow: 1.1;
+	--lm-pin-lift: calc(var(--lm-pin-box) * 0.707);
+	--lm-label-trim: calc(var(--lm-pin-box) / 2);
+}
+
+.anvil-landmarks .lm-viewer.is-pins-teardrop .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-pin-teardrop .lm-mark-pin {
+	transform-origin: 50% calc(50% + var(--lm-pin-lift));
+}
+
+.anvil-landmarks .lm-viewer.is-pins-teardrop .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-teardrop .lm-mark-pin::before {
+	inset: 0;
+	border-radius: 50% 50% 50% 0;
+	transform: rotate(-45deg);
+}
+
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain),
+.anvil-landmarks .lm-mark.is-pin-triangle,
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain),
+.anvil-landmarks .lm-mark.is-pin-triangle-down {
+	--lm-pin-grow: 1.45;
+}
+
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin,
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin {
+	/* A triangle's inside is narrow, so its icon is drawn smaller: the size the mark's would be, less a fifth. */
+	--lm-icon: calc(var(--lm-mark-icon, var(--lm-look-icon, 16px)) * 0.8);
+	filter: var(--lm-pin-outline, var(--lm-pin-drop, drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3))));
+}
+
+/* A border triangle: no size of its own, its base the side borders, its height the bottom's (or top's). */
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin::before,
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin::before,
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::after,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin::after,
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::after,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin::after {
+	left: var(--lm-tri-left);
+	width: 0;
+	height: 0;
+	border-right: calc(var(--lm-tri-base) / 2) solid transparent;
+	border-left: calc(var(--lm-tri-base) / 2) solid transparent;
+}
+
+/* The edge fills the box; the inside is the same shape 2.5px in all round: 8.5px narrower, its base 2.5px up. */
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin::before,
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin::before {
+	--lm-tri-left: 0px;
+	--lm-tri-base: var(--lm-pin-box);
+}
+
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::after,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin::after,
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::after,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin::after {
+	--lm-tri-left: 4.25px;
+	--lm-tri-base: calc(var(--lm-pin-box) - 8.5px);
+}
+
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin {
+	padding-top: calc(var(--lm-pin-box) * 0.3);
+}
+
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin::before {
+	top: calc(var(--lm-pin-box) * 0.05);
+	border-bottom: calc(var(--lm-pin-box) * 0.9) solid var(--lm-pin-edge, var(--lm-mark-accent));
+}
+
+.anvil-landmarks .lm-viewer.is-pins-triangle .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::after,
+.anvil-landmarks .lm-mark.is-pin-triangle .lm-mark-pin::after {
+	top: calc(var(--lm-pin-box) * 0.05 + 5.15px);
+	border-bottom: calc((var(--lm-pin-box) - 8.5px) * 0.9) solid var(--lm-mark-pin-background, var(--lm-look-pin-background, var(--background-primary)));
+}
+
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin {
+	padding-bottom: calc(var(--lm-pin-box) * 0.3);
+}
+
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::before,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin::before {
+	top: calc(var(--lm-pin-box) * 0.05);
+	border-top: calc(var(--lm-pin-box) * 0.9) solid var(--lm-pin-edge, var(--lm-mark-accent));
+}
+
+.anvil-landmarks .lm-viewer.is-pins-triangle-down .lm-mark:not(.has-pin-shape, .is-plain) .lm-mark-pin::after,
+.anvil-landmarks .lm-mark.is-pin-triangle-down .lm-mark-pin::after {
+	top: calc(var(--lm-pin-box) * 0.05 + 2.5px);
+	border-top: calc((var(--lm-pin-box) - 8.5px) * 0.9) solid var(--lm-mark-pin-background, var(--lm-look-pin-background, var(--background-primary)));
 }
 
 /* The tour panel is the study panel's, with Back and Next. */
@@ -1117,7 +1524,7 @@ button.anvil-color-swatch:focus-visible {
 	left: 11px;
 	width: 2px;
 	background-color: var(--background-primary);
-	box-shadow: 0 0 0 1px var(--background-modifier-border), var(--shadow-s);
+	box-shadow: 0 0 0 1px var(--anvil-border), var(--shadow-s);
 }
 
 .anvil-landmarks .lm-compare-handle {
@@ -1129,7 +1536,7 @@ button.anvil-color-swatch:focus-visible {
 	justify-content: center;
 	width: 32px;
 	height: 32px;
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--anvil-border);
 	border-radius: 50%;
 	background-color: var(--background-primary);
 	box-shadow: var(--shadow-s);
@@ -1140,7 +1547,7 @@ button.anvil-color-swatch:focus-visible {
 .anvil-landmarks .lm-compare-divider:hover .lm-compare-handle,
 .anvil-landmarks .lm-compare-divider.is-dragging .lm-compare-handle,
 .anvil-landmarks .lm-compare-handle:focus-visible {
-	border-color: var(--interactive-accent);
+	border-color: var(--anvil-accent);
 	box-shadow: var(--shadow-l);
 }
 
@@ -1154,7 +1561,7 @@ button.anvil-color-swatch:focus-visible {
 	gap: var(--anvil-space-2);
 	max-width: calc(100% - 2 * var(--anvil-space-4));
 	padding: var(--anvil-space-2);
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--anvil-border);
 	border-radius: var(--anvil-radius-m);
 	background-color: var(--background-primary);
 	box-shadow: var(--shadow-l);
@@ -1199,7 +1606,7 @@ button.anvil-color-swatch:focus-visible {
 	max-height: calc(100% - 2 * var(--anvil-space-4));
 	overflow-y: auto;
 	padding: var(--anvil-space-3) var(--anvil-space-4) var(--anvil-space-4);
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--anvil-border);
 	border-radius: var(--anvil-radius-m);
 	background-color: var(--background-primary);
 	box-shadow: var(--shadow-l);
@@ -1231,7 +1638,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-study-mode.is-active {
-	background-color: var(--interactive-accent);
+	background-color: var(--anvil-accent);
 	color: var(--text-on-accent);
 }
 
@@ -1250,7 +1657,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-study-question {
-	font-size: var(--font-ui-medium);
+	font-size: var(--anvil-text-medium);
 }
 
 .anvil-landmarks .lm-study-form {
@@ -1310,14 +1717,14 @@ button.anvil-color-swatch:focus-visible {
 	box-sizing: border-box;
 	width: var(--lm-handle);
 	height: var(--lm-handle);
-	border: 2px solid var(--interactive-accent);
+	border: 2px solid var(--anvil-accent);
 	border-radius: 50%;
 	background-color: var(--background-primary);
 	box-shadow: var(--shadow-s);
 }
 
 .anvil-landmarks .lm-handle:hover::before {
-	background-color: var(--interactive-accent);
+	background-color: var(--anvil-accent);
 }
 
 .anvil-landmarks .lm-handle.is-side {
@@ -1359,7 +1766,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-handle.is-first::before {
-	background-color: var(--interactive-accent);
+	background-color: var(--anvil-accent);
 }
 
 /* In the editor: a landmark on a locked layer can be selected, not dragged. */
@@ -1398,7 +1805,7 @@ button.anvil-color-swatch:focus-visible {
 	min-width: 10em;
 	max-width: min(22em, 80%);
 	padding: var(--anvil-space-3) var(--anvil-space-4);
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--anvil-border);
 	border-radius: var(--anvil-radius-m);
 	background-color: var(--background-primary);
 	box-shadow: var(--shadow-l);
@@ -1422,13 +1829,13 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-popup-aliases {
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 	font-size: var(--anvil-text-small);
 }
 
 /* The sidebar's review line: what "Hide resolved" switches. */
 .anvil-landmarks .lm-sidebar-toggle-label {
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 	font-size: var(--anvil-text-small);
 }
 
@@ -1438,7 +1845,7 @@ button.anvil-color-swatch:focus-visible {
 
 /* A tour with stops that aren't on the scene. */
 .anvil-landmarks .lm-sidebar-missing {
-	color: var(--text-warning);
+	color: var(--anvil-warning);
 }
 
 /* A landmark in a review: its number and status, and the button that changes it. */
@@ -1477,7 +1884,7 @@ button.anvil-color-swatch:focus-visible {
 	overflow-y: auto;
 	margin-top: var(--anvil-space-3);
 	padding-top: var(--anvil-space-3);
-	border-top: 1px solid var(--background-modifier-border);
+	border-top: 1px solid var(--anvil-border);
 	font-size: var(--anvil-text-small);
 }
 
@@ -1570,15 +1977,9 @@ button.anvil-color-swatch:focus-visible {
 	font-variant-numeric: tabular-nums;
 }
 
-/* A toolbar button whose mode is on, such as Measure. */
 /* Waiting for a click to add a note landmark: a crosshair over the picture. */
 .anvil-landmarks .lm-viewer.is-adding .lm-viewport {
 	cursor: crosshair;
-}
-
-.anvil-landmarks .lm-tool.is-active {
-	background-color: var(--interactive-accent);
-	color: var(--text-on-accent);
 }
 
 /* Measuring: a crosshair over everything, landmarks included. */
@@ -1661,7 +2062,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-measure-label {
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 }
 
 .anvil-landmarks .lm-measure-value {
@@ -1672,7 +2073,7 @@ button.anvil-color-swatch:focus-visible {
 /* Travel times under the figures: each mode's icon, name and time. */
 .anvil-landmarks .lm-measure-travel {
 	padding-top: var(--anvil-space-2);
-	border-top: 1px solid var(--background-modifier-border);
+	border-top: 1px solid var(--anvil-border);
 }
 
 .anvil-landmarks .lm-measure-travel .lm-measure-label {
@@ -1695,12 +2096,12 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-measure-row.is-problem .lm-measure-value {
-	color: var(--text-faint);
+	color: var(--anvil-faint);
 	font-weight: normal;
 }
 
 .anvil-landmarks .lm-measure-row.is-blocked .lm-measure-value {
-	color: var(--text-error);
+	color: var(--anvil-error);
 	font-weight: normal;
 }
 
@@ -1710,7 +2111,38 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-measure-note {
-	color: var(--text-muted);
+	color: var(--anvil-muted);
+}
+
+/* With Anvil-Chronicles: the day a journey leaves, and the day each mode arrives. */
+.anvil-landmarks .lm-measure-arrival {
+	padding-top: var(--anvil-space-2);
+	border-top: 1px solid var(--anvil-border);
+}
+
+.anvil-landmarks .lm-measure-leaving {
+	align-items: center;
+}
+
+.anvil-landmarks .lm-measure-leaving .lm-measure-label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--anvil-space-1);
+	white-space: nowrap;
+}
+
+.anvil-landmarks .lm-measure-date {
+	flex: 1;
+	min-width: 0;
+	font-size: var(--anvil-text-small);
+}
+
+.anvil-landmarks .lm-measure-date.lm-invalid {
+	border-color: var(--anvil-error);
+}
+
+.anvil-landmarks .lm-measure-arrives .lm-measure-label {
+	padding-left: var(--anvil-space-3);
 }
 
 .anvil-landmarks .lm-measure-actions {
@@ -1726,7 +2158,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-popup-figures {
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 	font-size: var(--anvil-text-small);
 	font-variant-numeric: tabular-nums;
 }
@@ -1736,7 +2168,7 @@ button.anvil-color-swatch:focus-visible {
 	padding: 0 var(--anvil-space-3);
 	border-radius: var(--anvil-radius-s);
 	background-color: var(--background-primary);
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 	font-family: var(--font-monospace);
 	font-size: var(--anvil-text-small);
 	pointer-events: none;
@@ -1754,7 +2186,7 @@ button.anvil-color-swatch:focus-visible {
 
 .anvil-landmarks .lm-viewer-notice {
 	margin-top: var(--anvil-space-3);
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 	font-size: var(--anvil-text-small);
 }
 
@@ -1763,11 +2195,7 @@ button.anvil-color-swatch:focus-visible {
 }
 
 .anvil-landmarks .lm-viewer-notice-error {
-	color: var(--text-error);
-}
-
-.anvil-landmarks .lm-problems {
-	margin-top: var(--anvil-space-3);
+	color: var(--anvil-error);
 }
 
 /* A scene in its own tab fills it. */
@@ -1782,7 +2210,7 @@ button.anvil-color-swatch:focus-visible {
 	gap: var(--anvil-space-1);
 	padding-inline-start: var(--anvil-space-2);
 	margin-inline-start: var(--anvil-space-1);
-	border-inline-start: 1px solid var(--background-modifier-border);
+	border-inline-start: 1px solid var(--anvil-border);
 }
 
 .anvil-landmarks .lm-editor-draw-tools.is-shown {
@@ -1797,13 +2225,9 @@ button.anvil-color-swatch:focus-visible {
 
 .anvil-landmarks .lm-trace .lm-sketch-picked {
 	fill: none;
-	stroke: var(--interactive-accent);
+	stroke: var(--anvil-accent);
 	stroke-width: calc(2px / var(--lm-zoom, 1));
 	stroke-dasharray: calc(6px / var(--lm-zoom, 1)) calc(4px / var(--lm-zoom, 1));
-}
-
-.anvil-landmarks .lm-viewport.is-drawing {
-	cursor: crosshair;
 }
 
 /* A Landmarks view in a base: the scene fills it, with a line under it for results
@@ -1823,73 +2247,13 @@ button.anvil-color-swatch:focus-visible {
 
 .anvil-landmarks .lm-base-note {
 	padding: var(--anvil-space-2) var(--anvil-space-3);
-	color: var(--text-muted);
-	font-size: var(--font-ui-small);
-}
-
-/* A setting that can't be used now, such as following Anvil-Tools while it's off. */
-.lm-setting-unavailable .setting-item-name {
-	color: var(--text-faint);
-}
-
-/* One of your units that can't be worked out: what's wrong is in its description. */
-.lm-setting-problem .setting-item-description {
-	color: var(--text-error);
-}
-
-/* Why a unit can't be added as it stands. */
-.lm-unit-problem {
-	min-height: 1.5em;
-	color: var(--text-error);
+	color: var(--anvil-muted);
 	font-size: var(--anvil-text-small);
-}
-
-/* Settings: each group a bordered card, as in every Anvil plugin's settings. */
-.setting-group.lm-settings-card .setting-items {
-	border: 1px solid var(--anvil-border);
-}
-
-.setting-group.lm-settings-card + .setting-group.lm-settings-card {
-	margin-top: var(--anvil-space-7);
 }
 
 /* ----------------------------------------------------------- color fields -- */
 
-/*
- * A color field's swatch (src/color-field.ts), on a checkerboard so a see-through
- * color reads as see-through. Clicking it opens the suite's color picker.
- */
-button.lm-color-swatch {
-	flex: 0 0 auto;
-	width: 30px;
-	height: 30px;
-	padding: 0;
-	overflow: hidden;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 5px;
-	box-shadow: none;
-	cursor: pointer;
-	background-color: transparent;
-	background-image:
-		linear-gradient(45deg, var(--background-modifier-border) 25%, transparent 25%),
-		linear-gradient(-45deg, var(--background-modifier-border) 25%, transparent 25%),
-		linear-gradient(45deg, transparent 75%, var(--background-modifier-border) 75%),
-		linear-gradient(-45deg, transparent 75%, var(--background-modifier-border) 75%);
-	background-size: 10px 10px;
-	background-position: 0 0, 0 5px, 5px -5px, -5px 0;
-}
-
-button.lm-color-swatch:hover,
-button.lm-color-swatch:focus-visible {
-	border-color: var(--interactive-accent);
-}
-
-.lm-color-swatch-fill {
-	width: 100%;
-	height: 100%;
-}
-
-/* The colors last used in drawings, before a drawing color's own swatch. */
+/* The colors last used in drawings, before a drawing color's own swatch (the kit's .anvil-swatch). */
 .lm-recent-colors {
 	display: flex;
 	gap: 4px;
@@ -1900,7 +2264,7 @@ button.lm-recent-color {
 	width: 18px;
 	height: 18px;
 	padding: 0;
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--anvil-border);
 	border-radius: 4px;
 	box-shadow: none;
 	cursor: pointer;
@@ -1909,7 +2273,7 @@ button.lm-recent-color {
 
 button.lm-recent-color:hover,
 button.lm-recent-color:focus-visible {
-	border-color: var(--interactive-accent);
+	border-color: var(--anvil-accent);
 }
 
 /* ------------------------------------------------------------ scene editor -- */
@@ -2047,14 +2411,14 @@ button.lm-recent-color:focus-visible {
 }
 
 .anvil-landmarks .lm-editor-tool.is-active {
-	background-color: var(--interactive-accent);
+	background-color: var(--anvil-accent);
 	color: var(--text-on-accent);
 }
 
 .anvil-landmarks .lm-editor-tool-hint {
 	min-width: 0;
 	overflow: hidden;
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 	font-size: var(--anvil-text-small);
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -2165,7 +2529,7 @@ button.lm-recent-color:focus-visible {
 .anvil-landmarks .lm-tree-own {
 	display: inline-flex;
 	flex: 0 0 auto;
-	color: var(--interactive-accent);
+	color: var(--anvil-accent);
 	--icon-size: var(--icon-xs);
 }
 
@@ -2239,17 +2603,15 @@ button.lm-recent-color:focus-visible {
 	margin-bottom: var(--anvil-space-4);
 }
 
-.anvil-landmarks .lm-sidebar-title {
-	flex: 1 1 auto;
-	font-weight: var(--font-semibold);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
 .anvil-landmarks .lm-sidebar-actions {
 	display: flex;
 	gap: var(--anvil-space-1);
+}
+
+/* Undo with nothing to undo: there, so it's found, but plainly not for now. */
+.anvil-landmarks .lm-sidebar-actions button:disabled {
+	opacity: 0.4;
+	cursor: default;
 }
 
 .anvil-landmarks .lm-sidebar-head .setting-item {
@@ -2277,7 +2639,7 @@ button.lm-recent-color:focus-visible {
 .anvil-landmarks .lm-sidebar-subheading,
 .anvil-landmarks .lm-editor-subheading {
 	margin-top: var(--anvil-space-3);
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 	font-size: var(--anvil-text-small);
 	font-weight: var(--font-semibold);
 }
@@ -2288,7 +2650,9 @@ button.lm-recent-color:focus-visible {
 }
 
 .anvil-landmarks.lm-sidebar .setting-item-control {
+	flex-wrap: wrap;
 	justify-content: flex-start;
+	min-width: 0;
 	margin-top: var(--anvil-space-2);
 }
 
@@ -2333,11 +2697,6 @@ button.lm-recent-color:focus-visible {
 	width: 100%;
 	min-width: 0;
 	max-width: 100%;
-}
-
-.anvil-landmarks.lm-sidebar .setting-item-control {
-	flex-wrap: wrap;
-	min-width: 0;
 }
 
 /* Too narrow for two columns: the four panes stack and the editor scrolls. */
@@ -2414,7 +2773,7 @@ button.lm-recent-color:focus-visible {
 
 .anvil-landmarks .lm-overlays.is-editing .lm-overlay:hover,
 .anvil-landmarks .lm-overlays.is-editing .lm-overlay.is-selected {
-	outline: 2px dashed var(--interactive-accent);
+	outline: 2px dashed var(--anvil-accent);
 	outline-offset: 2px;
 }
 
@@ -2438,7 +2797,7 @@ button.lm-recent-color:focus-visible {
 	height: 12px;
 	border: 2px solid var(--background-primary);
 	border-radius: 50%;
-	background-color: var(--interactive-accent);
+	background-color: var(--anvil-accent);
 	cursor: ew-resize;
 	visibility: hidden;
 	opacity: 0;
@@ -2462,7 +2821,7 @@ button.lm-recent-color:focus-visible {
 	left: calc(50% - 6px);
 	width: 12px;
 	height: 12px;
-	border: 2px solid var(--interactive-accent);
+	border: 2px solid var(--anvil-accent);
 	border-radius: 50%;
 	background-color: var(--background-primary);
 	cursor: grab;
@@ -2511,9 +2870,42 @@ button.lm-recent-color:focus-visible {
 	left: auto;
 }
 
+/*
+ * A guide from the bar's start out to its handle: the bar shows only round lengths, so
+ * the guide is what grows and shrinks as it's stretched. It also keeps the handle in
+ * reach, the pointer still on the bar all the way along it.
+ */
+.anvil-landmarks .lm-scale-bar-reach {
+	position: absolute;
+	bottom: -1px;
+	left: var(--anvil-space-2);
+	width: var(--lm-scale-bar-max);
+	border-bottom: 2px dashed var(--anvil-accent);
+	visibility: hidden;
+	opacity: 0;
+	transition:
+		opacity 0.15s ease 0.6s,
+		visibility 0s linear 0.75s;
+}
+
+.anvil-landmarks .lm-scale-bar.is-right > .lm-scale-bar-reach {
+	right: var(--anvil-space-2);
+	left: auto;
+}
+
+/* A taller, invisible target along the guide. */
+.anvil-landmarks .lm-scale-bar-reach::before {
+	content: "";
+	position: absolute;
+	inset: -8px 0;
+}
+
 .anvil-landmarks .lm-overlay:hover > .lm-overlay-stretch,
 .anvil-landmarks .lm-overlay.is-selected > .lm-overlay-stretch,
-.anvil-landmarks .lm-overlay.is-stretching > .lm-overlay-stretch {
+.anvil-landmarks .lm-overlay.is-stretching > .lm-overlay-stretch,
+.anvil-landmarks .lm-overlay:hover > .lm-scale-bar-reach,
+.anvil-landmarks .lm-overlay.is-selected > .lm-scale-bar-reach,
+.anvil-landmarks .lm-overlay.is-stretching > .lm-scale-bar-reach {
 	visibility: visible;
 	opacity: 1;
 	transition-delay: 0s;
@@ -2524,9 +2916,53 @@ button.lm-recent-color:focus-visible {
 	opacity: 0.8;
 }
 
+/*
+ * Touch screens have no hover: what shows on hover elsewhere shows always, and what's
+ * tapped is a finger wide. A row's actions (the sidebar's and the editor's layers and
+ * overlays), an overlay's stretch and turn handles, and a shape's handles.
+ */
+@media (hover: none) {
+	.anvil-landmarks .lm-tree-actions {
+		opacity: 1;
+	}
+
+	.anvil-landmarks .lm-tree-action {
+		min-width: 36px;
+		min-height: 36px;
+	}
+
+	.anvil-landmarks .lm-overlay.is-movable > .lm-overlay-stretch,
+	.anvil-landmarks .lm-overlay.is-movable > .lm-overlay-turn,
+	.anvil-landmarks .lm-overlays.is-editing .lm-overlay:not(.is-locked) > .lm-overlay-stretch,
+	.anvil-landmarks .lm-overlays.is-editing .lm-overlay:not(.is-locked) > .lm-overlay-turn {
+		visibility: visible;
+		opacity: 1;
+		transition: none;
+	}
+
+	.anvil-landmarks .lm-overlay-stretch::before,
+	.anvil-landmarks .lm-overlay-turn::before {
+		inset: -16px;
+	}
+
+	.anvil-landmarks .lm-handle {
+		--lm-handle: 20px;
+	}
+
+	.anvil-landmarks .lm-handle.is-side,
+	.anvil-landmarks .lm-handle.is-traced {
+		--lm-handle: 16px;
+	}
+
+	.anvil-landmarks .lm-grid-handle,
+	.anvil-landmarks .lm-handle.is-first {
+		--lm-handle: 22px;
+	}
+}
+
 .anvil-landmarks .lm-overlay.is-missing {
 	padding: var(--anvil-space-1) var(--anvil-space-2);
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 	font-size: var(--anvil-text-small);
 }
 
@@ -2547,7 +2983,7 @@ button.lm-recent-color:focus-visible {
 }
 
 .anvil-landmarks .lm-scale-bar.is-empty {
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 }
 
 .anvil-landmarks .lm-scale-bar-line {
@@ -2587,7 +3023,7 @@ button.lm-recent-color:focus-visible {
 }
 
 .anvil-landmarks .lm-fog-summary {
-	color: var(--text-muted);
+	color: var(--anvil-muted);
 	font-size: var(--anvil-text-small);
 }
 
@@ -2605,7 +3041,7 @@ button.lm-recent-color:focus-visible {
 }
 
 .anvil-landmarks .lm-fog-tool.is-active {
-	background-color: var(--interactive-accent);
+	background-color: var(--anvil-accent);
 	color: var(--text-on-accent);
 }
 
@@ -2622,18 +3058,6 @@ button.lm-recent-color:focus-visible {
 
 .anvil-landmarks .lm-fog-brush input {
 	flex: 1;
-}
-
-/* "Desktop only", before the description of a setting for what can't work on mobile. */
-.lm-desktop-only {
-	display: inline-block;
-	margin-inline-end: var(--anvil-space-2);
-	padding: 0 var(--anvil-space-2);
-	border-radius: var(--radius-s);
-	background-color: var(--background-modifier-hover);
-	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
-	font-weight: var(--font-semibold);
 }
 
 /* A terrain's color, beside its name in settings. */
@@ -2666,11 +3090,15 @@ button.lm-recent-color:focus-visible {
 	container-type: inline-size;
 }
 
-/* Soft shadows come out of the PDF as hard gray boxes, so they're left out. */
+/* Soft shadows come out of the PDF as hard gray boxes, so they're left out: a cut pin's drop shadow too. */
 .print .anvil-landmarks .lm-scale-bar,
 .print .anvil-landmarks .lm-mark-pin,
 .print .anvil-landmarks .lm-mark-label {
 	box-shadow: none;
+}
+
+.print .anvil-landmarks {
+	--lm-pin-drop: none;
 }
 
 /*

@@ -26,6 +26,8 @@ export interface UnitDef {
 	symbol: string;
 	/** What one of it equals, or null for a unit of its own. */
 	equals: { amount: number; unit: string } | null;
+	/** Names, plurals and symbols it had before a rename: scenes written with them still read. */
+	formerNames?: string[];
 }
 
 /** A unit found: what it is, and how it stands to the root of its family. */
@@ -180,6 +182,11 @@ export function pluralOf(def: UnitDef): string {
 	return def.plural || `${def.name}s`;
 }
 
+/** The names a unit had before it was renamed, each with an s too: "league", "leagues". */
+function formerSpellings(def: UnitDef): string[] {
+	return (def.formerNames ?? []).flatMap((name) => (name.length > 2 && !name.endsWith("s") ? [name, `${name}s`] : [name]));
+}
+
 /** The units a vault knows, found by name, plural or symbol. */
 export class Units {
 	private byText = new Map<string, Unit>();
@@ -204,6 +211,9 @@ export class Units {
 			for (const entry of defs.values()) {
 				const { def } = entry;
 				if ([def.name, pluralOf(def), def.symbol].some((t) => t && t.toLowerCase() === spelled.toLowerCase())) return entry;
+			}
+			for (const entry of defs.values()) {
+				if (formerSpellings(entry.def).some((t) => t.toLowerCase() === spelled.toLowerCase())) return entry;
 			}
 			return undefined;
 		};
@@ -256,6 +266,12 @@ export class Units {
 		for (const [spelling, symbol] of Object.entries(base.spellings)) {
 			const unit = this.byText.get(symbol);
 			if (unit && !this.byLower.has(spelling)) this.byLower.set(spelling, unit);
+		}
+		// Names a unit had before a rename, after every name in use, which wins.
+		for (const unit of this.all) {
+			for (const text of formerSpellings(unit.def)) {
+				if (!this.byLower.has(text.toLowerCase())) this.byLower.set(text.toLowerCase(), unit);
+			}
 		}
 	}
 

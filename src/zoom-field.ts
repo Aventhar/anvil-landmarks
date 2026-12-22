@@ -1,5 +1,5 @@
 /**
- * The "Shown at zoom" field for a layer or a landmark: the zooms it shows at, typed as
+ * The "Zoom visibility" field for a layer or a landmark: the zooms it shows at, typed as
  * "from 150%", "up to 80%" or "150% to 400%", empty for every zoom.
  */
 
@@ -10,7 +10,7 @@ import { zoomRangeText } from "./scene/write";
 
 export function zoomField(el: HTMLElement, what: "layer" | "landmark", current: ZoomRange | null, set: (range: ZoomRange | null) => void): void {
 	new Setting(el)
-		.setName("Shown at zoom")
+		.setName("Zoom visibility")
 		.setDesc(
 			`Only at some zooms: from 150% for small names that would crowd the whole view, up to 80% for an overview. Empty for every zoom.${
 				what === "layer" ? " Its landmarks go with it." : ""

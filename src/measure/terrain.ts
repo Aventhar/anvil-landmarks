@@ -11,6 +11,7 @@
 import { BlockLandmark, Point } from "../scene/types";
 import { insidePolygon, polygonArea } from "../view/shapes";
 import { Decimals, SceneRuler, lengthText } from "./measure";
+import { findByName } from "./renames";
 
 /** How much longer a terrain takes than open ground, as a multiplier, or not crossable at all. */
 export type Cost = number | "impassable";
@@ -25,6 +26,8 @@ export interface TerrainDef {
 	color: string;
 	/** Travel modes' own costs, by the mode's name. */
 	modes: Record<string, Cost>;
+	/** Names it had before a rename: areas and paths that name one of them still find it. */
+	formerNames?: string[];
 }
 
 /** The terrains a vault starts with, for the samples to work out of the box. */
@@ -72,10 +75,9 @@ export function costFor(terrain: TerrainDef, mode: string): Cost {
 	return own ? own[1] : terrain.cost;
 }
 
-/** The terrain of that name, whatever its case. */
+/** The terrain of that name, whatever its case, or of a name it had before a rename. */
 export function findTerrain(terrains: TerrainDef[], name: string): TerrainDef | undefined {
-	const key = name.trim().toLowerCase();
-	return terrains.find((t) => t.name.toLowerCase() === key);
+	return findByName(terrains, name);
 }
 
 /** A part of a scene with a terrain: an area, or a road along a path. */

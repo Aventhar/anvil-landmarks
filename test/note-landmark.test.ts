@@ -91,6 +91,37 @@ describe("a note landmark's pin size", () => {
 	});
 });
 
+describe("a note landmark's pin shape", () => {
+	it("is read from anv-landmark-pin-shape and written back, and left off when it can't be read", () => {
+		const read = readNoteLandmark({ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-pin-shape": "Map pin" }, note);
+		if ("problem" in read) throw new Error(read.problem);
+		expect(read.landmark.pinShape).toBe("teardrop");
+		expect(noteProperties(read.landmark, "[[Map]]", "Tomatoes")["anv-landmark-pin-shape"]).toBe("teardrop");
+		const bad = readNoteLandmark({ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-pin-shape": "star" }, note);
+		expect("landmark" in bad && bad.landmark.pinShape).toBeUndefined();
+	});
+});
+
+describe("a note landmark's pin background", () => {
+	it("is read from anv-landmark-pin-background and written back", () => {
+		const read = readNoteLandmark({ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-pin-background": "navy" }, note);
+		if ("problem" in read) throw new Error(read.problem);
+		expect(read.landmark.pinBackground).toBe("navy");
+		expect(noteProperties(read.landmark, "[[Map]]", "Tomatoes")["anv-landmark-pin-background"]).toBe("navy");
+	});
+});
+
+describe("a note landmark's icon color", () => {
+	it("is read from anv-landmark-icon-color and written back, and left off when it isn't a color", () => {
+		const read = readNoteLandmark({ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-icon-color": "#ffcc00" }, note);
+		if ("problem" in read) throw new Error(read.problem);
+		expect(read.landmark.iconColor).toBe("#ffcc00");
+		expect(noteProperties(read.landmark, "[[Map]]", "Tomatoes")["anv-landmark-icon-color"]).toBe("#ffcc00");
+		const bad = readNoteLandmark({ "anv-landmark-on": "[[Map]]", "anv-landmark-at": [1, 2], "anv-landmark-icon-color": "#zz" }, note);
+		expect("landmark" in bad && bad.landmark.iconColor).toBeUndefined();
+	});
+});
+
 describe("a note landmark's label settings", () => {
 	it("are read from anv-landmark-label- properties and written back", () => {
 		const read = readNoteLandmark(

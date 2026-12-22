@@ -6,15 +6,16 @@ import {
 	Platform,
 	Plugin,
 	TFile,
-	Vault,
 	WorkspaceLeaf,
 	normalizePath,
 	requestUrl,
 } from "obsidian";
 import { EditorState } from "./src/editor/editor";
 import { EDITOR_VIEW_TYPE, EditorViewState, SceneEditorModal, SceneEditorView } from "./src/editor/hosts";
-import { SceneTarget, ask, askUnsaved, currentText, writeSceneToNote } from "./src/editor/save";
-import { openFloatingOverFullScreen } from "./src/editor/window-float";
+import { SceneTarget, currentText, writeSceneToNote } from "./src/editor/save";
+import { askUnsaved } from "./src/kit/ui/unsaved";
+import { askConfirm } from "./src/kit/ui/confirm";
+import { openFloatingOverFullScreen } from "./src/kit/ui/window-float";
 import { DATA_VERSION, EditorMode, LandmarksData, defaultData, migrateData, renameNoteProperty, setNotePrefix } from "./src/settings";
 import { AnvilToolsApi, TOOLS_API_VERSION, TOOLS_PLUGIN_ID } from "./src/kit/contracts/tools";
 import { ANVIL_SUBFOLDERS, anvilSubfolderOf, cleanAnvilFolder } from "./src/kit/folders";
@@ -31,13 +32,19 @@ import { CanvasExportModal, CanvasFileModal, importCanvasAndOpen } from "./src/e
 import { fogHost } from "./src/fog/fog-files";
 import { BASES_VIEW_ID, SceneBaseView, sceneBaseOptions } from "./src/bases/scene-base-view";
 import { SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
-import { freePath, movedPath, nested } from "./src/anvil-folder";
+import { AnvilFolderFollower } from "./src/kit/anvil-folder";
+import { ensureFolder } from "./src/kit/vault-files";
+import { plural } from "./src/kit/text";
+import { warnIfNewer } from "./src/kit/ui/settings";
 import { SampleReport } from "./src/samples-modal";
 import { findSceneFences } from "./src/scene/fences";
 import { SCENE_BLOCK_LANGUAGE, readSceneBlock } from "./src/scene/read";
 import { SCENE_VIEW_TYPE, SceneView, SceneViewState } from "./src/view/scene-view";
 import { printReady, printing, whenShown } from "./src/view/when-shown";
-import { SceneViewer, clearFogIn, setLook, setMouseButtons, setToolbarPlace } from "./src/view/viewer";
+import { SceneViewer } from "./src/view/viewer";
+import { ViewerAction } from "./src/view/viewer-types";
+import { setLook, setMouseButtons, setToolbarPlace } from "./src/view/viewer-shared";
+import { clearFogIn } from "./src/view/viewer-fog";
 import { measuring, onMeasuringChange, setMeasuring } from "./src/measure/current";
 import { unitsApi } from "./src/units-api";
 import { GridPreset } from "./src/grid-presets";
@@ -60,16 +67,14 @@ import { changeScene } from "./src/sidebar/changes";
 import { viewed } from "./src/scene/view-settings";
 import { LandmarkRef } from "./src/view/landmarks";
 import { readIcon } from "./src/scene/values";
-import { iconText } from "./src/scene/write";
+import { iconText, newSceneBlock } from "./src/scene/write";
+import { PictureFileModal } from "./src/kit/ui/pickers";
 
 /**
  * Every sample file this build was made with, as [path from examples/, SHA-256],
  * written in by esbuild from the source (scripts/sample-files.mjs).
  */
 declare const SAMPLE_FILES: Array<[string, string]>;
-
-/** How long the Anvil folder must stay unchanged, while it's typed, before files move. */
-const MOVE_SETTLE_MS = 1500;
 
 /** The scene editor's own window, as large as Anvil-Layouts' editor's. */
 const EDITOR_WINDOW_SIZE = { width: 1280, height: 860 };
@@ -80,8 +85,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	noteIndex!: NoteLandmarkIndex;
 	/** The Scene sections open in Anvil sidebars, so the toolbar's sidebar button can point them at a scene. */
 	readonly scenePanels = new Set<ScenePanel>();
-	/** Anvil-Tools' API while it runs: the Anvil folder is its to set. */
-	tools: AnvilToolsApi | null = null;
+	/** Following Anvil-Tools' Anvil folder, and moving this plugin's files with it. */
+	folders!: AnvilFolderFollower;
 	/** Null until onload has made it: settings can change on disk while they are still loading. */
 	private settingsTab: LandmarksSettingTab | null = null;
 	/** Unsaved changes for the editor tab being opened to keep editing them. */
@@ -89,12 +94,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		this.data = migrateData(await this.loadData());
-		if (this.data.dataVersion > DATA_VERSION) {
-			new Notice(
-				"Anvil-Landmarks: these settings were saved by a newer version of the plugin. " +
-					"Update it to be sure everything they hold is understood."
-			);
-		}
+		warnIfNewer("Anvil-Landmarks", this.data.dataVersion, DATA_VERSION);
 		setToolbarPlace(this.data.toolbar);
 		setMouseButtons(this.data);
 		setLook(this.data.look);
@@ -149,9 +149,10 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		this.registerView(SIDEBAR_VIEW_TYPE, (leaf) => new OldSceneSidebarView(leaf));
 		// Before the settings tab, which lists the palette as soon as it's added.
 		this.setUpPalette();
+		// Before the settings tab too, which says whether the Anvil folder follows Anvil-Tools.
+		this.setUpTools();
 		this.settingsTab = new LandmarksSettingTab(this.app, this);
 		this.addSettingTab(this.settingsTab);
-		this.setUpTools();
 		// A view for Bases: the base's results, as landmarks on a scene. False when
 		// Bases is turned off, which is fine: there's nothing to show them in.
 		this.registerBasesView(BASES_VIEW_ID, {
@@ -190,6 +191,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 							const name = block.overlays[index]?.name;
 							if (name) void this.blockTarget(source, el, ctx).then((t) => t && this.changeOverlay(t, name, { turned }));
 						},
+						more: this.blockActions((run) => void this.blockTarget(source, el, ctx).then((t) => t && run(t))),
 						clearFogInTab: () =>
 							void this.blockTarget(source, el, ctx).then((t) => {
 								if (!t) return;
@@ -233,8 +235,19 @@ export default class AnvilLandmarksPlugin extends Plugin {
 
 		this.addCommand({
 			id: "show-scene-sidebar",
-			name: "Show scene sidebar",
-			callback: () => void this.showSidebar(),
+			name: "Show scene in sidebar",
+			// On the scene at the cursor or in the active tab, when there is one.
+			callback: () => void this.showSidebar(this.sceneAtCursor() ?? this.sceneInActiveTab() ?? undefined),
+		});
+		this.addCommand({
+			id: "insert-scene",
+			name: "Insert scene",
+			// A picture chosen first; the block goes where the cursor was.
+			editorCallback: (editor) => {
+				new PictureFileModal(this.app, "A picture for the new scene", (file) => {
+					editor.replaceSelection(newSceneBlock(file.path, editor.getCursor("from")));
+				}).open();
+			},
 		});
 		this.addCommand({
 			id: "open-scene-in-tab",
@@ -282,7 +295,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => window.setTimeout(() => void this.tellOfOldProperties(), 3000));
 		this.addCommand({
 			id: "choose-landmark-icon",
-			name: "Choose this note's landmark icon",
+			name: "Choose landmark icon",
 			checkCallback: (checking) => {
 				const file = this.app.workspace.getActiveFile();
 				const cached = file ? this.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
@@ -315,7 +328,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				if (!(file instanceof TFile) || file.extension !== "canvas") return;
 				menu.addItem((item) =>
 					item
-						.setTitle("Make a scene from this canvas")
+						.setTitle("Import scene from Canvas")
 						.setIcon("map")
 						.onClick(() => void importCanvasAndOpen(this.app, file))
 				);
@@ -328,7 +341,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				new SceneFileModal(this.app, (file) => {
 					const here = this.app.workspace.getActiveFile()?.parent;
 					new ImportSceneModal(this.exchangeHost(), file, here && !here.isRoot() ? here.path : "").open();
-				}).open();
+				}, this.exportsFolder()).open();
 			},
 		});
 
@@ -396,7 +409,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		const notes = this.app.vault.getMarkdownFiles().filter((file) => hasOldProperties(this.app.metadataCache.getFileCache(file)?.frontmatter)).length;
 		if (!notes) return;
 		new Notice(
-			`Anvil-Landmarks has new names for its note properties: ${NOTE_PROPERTIES.on}, ${NOTE_PROPERTIES.at} and so on. ${notes === 1 ? "1 note uses" : `${notes} notes use`} the old names, which still work. Run "Rename old landmark properties" to update them and your bases.`,
+			`Anvil-Landmarks has new names for its note properties: ${NOTE_PROPERTIES.on}, ${NOTE_PROPERTIES.at} and so on. ${plural(notes, "note")} ${notes === 1 ? "uses" : "use"} the old names, which still work. Run "Rename old landmark properties" to update them and your bases.`,
 			20000
 		);
 		this.data.oldPropertiesTold = true;
@@ -511,10 +524,10 @@ export default class AnvilLandmarksPlugin extends Plugin {
 					result = await writeSceneToNote(this.app, state.target, state.readSource, state.draft);
 					if (
 						result.kind === "changed" &&
-						(await ask(this.app, {
+						(await askConfirm(this.app, {
 							title: "Save over the note's changes?",
 							message: `The scene was changed in ${name} since the editor opened it. Saving replaces those changes with the editor's.`,
-							yes: "Save over them",
+							confirm: "Save over them",
 							destructive: true,
 						}))
 					) {
@@ -523,7 +536,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				}
 				if (result.kind === "saved" && !sameNotes(state.notes, state.savedNotes)) {
 					const { failed } = await writeNotes(this.app, state.target.file, state.notes, state.savedNotes);
-					if (failed.length) new Notice(`Some landmark notes couldn't be saved: ${failed.join(" ")}`);
+					if (failed.length) new Notice(`Couldn't save some landmark notes: ${failed.join(" ")}`);
 				}
 				if (result.kind === "saved") {
 					new Notice(`Saved the scene in ${name}.`);
@@ -536,10 +549,6 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		})();
 	}
 
-	/**
-	 * Where samples are offered to go: a folder of their own in Samples, in the Anvil
-	 * folder, so they don't mix with other plugins' samples and can move with it.
-	 */
 	/** What exporting and importing scenes need. */
 	private exchangeHost(): SceneExchangeHost {
 		return {
@@ -570,6 +579,10 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		return normalizePath(anvilSubfolderOf(this.data.folder, "exports"));
 	}
 
+	/**
+	 * Where samples are offered to go: a folder of their own in Samples, in the Anvil
+	 * folder, so they don't mix with other plugins' samples and can move with it.
+	 */
 	samplesFolder(): string {
 		return normalizePath(`${anvilSubfolderOf(this.data.folder, "samples")}/${SAMPLES_ROOT}`);
 	}
@@ -578,57 +591,36 @@ export default class AnvilLandmarksPlugin extends Plugin {
 
 	/**
 	 * Anvil-Tools owns the Anvil folder. While this plugin follows it, a change there is
-	 * taken up here, and this plugin's files move, unless the change came by Sync.
+	 * taken up here, and this plugin's own files move (anvil-kit's AnvilFolderFollower):
+	 * Drawings and its samples' folder in Samples. Exports stay; Images is shared.
 	 */
 	private setUpTools(): void {
+		this.folders = new AnvilFolderFollower({
+			plugin: this,
+			pluginName: "Anvil-Landmarks",
+			folder: () => this.data.folder,
+			setFolder: (folder) => (this.data.folder = folder),
+			usesToolsFolder: () => this.data.useToolsFolder,
+			setUsesToolsFolder: (on) => (this.data.useToolsFolder = on),
+			save: () => this.save(),
+			palette: this.palette,
+			ownFolders: (root) => [
+				{ name: ANVIL_SUBFOLDERS.drawings, path: anvilSubfolderOf(root, "drawings") },
+				{ name: `${ANVIL_SUBFOLDERS.samples}/${SAMPLES_ROOT}`, path: `${anvilSubfolderOf(root, "samples")}/${SAMPLES_ROOT}` },
+			],
+			refresh: () => {
+				if (this.settingsTab?.containerEl.isShown()) this.settingsTab.update();
+			},
+		});
 		onApi<AnvilToolsApi>(this, TOOLS_PLUGIN_ID, TOOLS_API_VERSION, (api) => {
-			this.tools = api;
+			this.folders.toolsChanged(api);
 			if (this.settingsTab?.containerEl.isShown()) this.settingsTab.update();
-			if (!api) return;
-			api.onAnvilFolderChanged?.((folder, _from, moved) => {
-				if (this.followsTools()) void this.adoptAnvilFolder(cleanAnvilFolder(folder), moved);
-			}, this);
-			// Changed while this plugin was off: catch up, once the vault is loaded.
-			this.app.workspace.onLayoutReady(() => {
-				if (this.followsTools() && api.anvilFolder) void this.adoptAnvilFolder(cleanAnvilFolder(api.anvilFolder()), true);
-			});
 		});
 	}
 
-	/** Why Anvil-Tools' folder can't be followed now, or null when it can. */
-	toolsFolderUnavailable(): string | null {
-		if (!this.tools) return "Anvil-Tools isn't installed, or is turned off.";
-		if (!this.tools.anvilFolder || !this.tools.setAnvilFolder) return "Needs Anvil-Tools 1.0 or later.";
-		return null;
-	}
-
-	/** Whether the Anvil folder is Anvil-Tools' one now. */
-	followsTools(): boolean {
-		return this.data.useToolsFolder && this.toolsFolderUnavailable() === null;
-	}
-
-	/** Set while the folder is being typed here, so the settings tab isn't redrawn under the cursor. */
-	private typingFolder = false;
-
-	/**
-	 * Sets the Anvil folder from these settings. Following Anvil-Tools, it's set there,
-	 * for every plugin, and comes back here as a change; otherwise it's this plugin's.
-	 */
-	async setAnvilFolder(value: unknown): Promise<void> {
-		this.typingFolder = true;
-		try {
-			if (this.followsTools() && this.tools?.setAnvilFolder) await this.tools.setAnvilFolder(cleanAnvilFolder(value));
-			else await this.adoptAnvilFolder(cleanAnvilFolder(value), true);
-		} finally {
-			this.typingFolder = false;
-		}
-	}
-
-	/** Turns following Anvil-Tools' folder on or off. On, its folder is taken up at once. */
-	async setUseToolsFolder(on: boolean): Promise<void> {
-		this.data.useToolsFolder = on;
-		await this.save();
-		if (on && this.followsTools() && this.tools?.anvilFolder) await this.adoptAnvilFolder(cleanAnvilFolder(this.tools.anvilFolder()), true);
+	/** Anvil-Tools' API while it runs: fonts and their characters come from it. */
+	get tools(): AnvilToolsApi | null {
+		return this.folders?.tools ?? null;
 	}
 
 	/**
@@ -749,12 +741,12 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	/** Opens what a landmark link asks for: its scene in the scene's tab, on the landmark. */
 	async openLandmarkLink(params: Record<string, string | undefined>): Promise<void> {
 		const link = readLandmarkLink(params);
-		if (!link) return void new Notice("This landmark link is missing its scene or its landmark.");
+		if (!link) return void new Notice("Anvil-Landmarks couldn't open the link: it's missing its scene or its landmark. Copy the link from the landmark again.");
 		const file = this.app.vault.getFileByPath(link.sceneNote);
-		if (!file) return void new Notice(`The landmark link's scene is in "${link.sceneNote}", which isn't in the vault.`);
+		if (!file) return void new Notice(`Anvil-Landmarks couldn't open the link: its scene is in "${link.sceneNote}", which isn't in the vault. Copy the link from the landmark again.`);
 		const found = await sceneIn(this.app, file, link.scene);
 		if (!found) {
-			return void new Notice(link.scene ? `${file.basename} has no scene with the id "${link.scene}".` : `${file.basename} has no scene.`);
+			return void new Notice(`Anvil-Landmarks couldn't open the link: ${file.basename} has no ${link.scene ? `scene with the id "${link.scene}"` : "scene"}.`);
 		}
 		await this.openInTab(file, found.index);
 		const leaf = this.app.workspace.getLeavesOfType(SCENE_VIEW_TYPE).find((l) => {
@@ -809,94 +801,6 @@ export default class AnvilLandmarksPlugin extends Plugin {
 		publishApi(this, api);
 	}
 
-	/** Makes `folder` the Anvil folder; with `move`, this plugin's files go there too. */
-	private async adoptAnvilFolder(folder: string, move: boolean): Promise<void> {
-		const from = cleanAnvilFolder(this.data.folder);
-		if (folder === from) return;
-		this.data.folder = folder;
-		await this.save();
-		if (move) this.anvilFolderMoved(from);
-		// Moved by Sync, with its files: the palette is read from there.
-		else void this.palette.reload();
-		if (!this.typingFolder && this.settingsTab?.containerEl.isShown()) this.settingsTab.update();
-	}
-
-	/** Where the Anvil folder was before a change still settling, while typing. */
-	private movingFrom: string | null = null;
-	private moveTimer = 0;
-
-	/** Waits for typing to stop, then moves this plugin's folders from the folder first left. */
-	private anvilFolderMoved(from: string): void {
-		this.movingFrom ??= from;
-		window.clearTimeout(this.moveTimer);
-		this.moveTimer = window.setTimeout(() => {
-			const start = this.movingFrom;
-			this.movingFrom = null;
-			if (start) void this.moveOwnFiles(start, cleanAnvilFolder(this.data.folder));
-		}, MOVE_SETTLE_MS);
-	}
-
-	/**
-	 * Moves this plugin's own folders, Drawings and its samples' folder in Samples, from
-	 * one Anvil folder to another, with Obsidian's own rename, so links to them follow.
-	 * Into an empty place a folder moves whole; where one is already, file by file, a
-	 * name taken there getting " 2". Folders other plugins share, such as Images, are
-	 * theirs to move; Exports stay, since they were made for taking elsewhere.
-	 */
-	private async moveOwnFiles(fromRoot: string, toRoot: string): Promise<void> {
-		if (fromRoot === toRoot) return;
-		const { vault, fileManager } = this.app;
-		// The palette is every Anvil plugin's: whichever notices first moves it.
-		try {
-			await this.palette.moveFolder(fromRoot, toRoot);
-		} catch (error) {
-			console.error("Anvil-Landmarks: moving the palette failed", error);
-		}
-		const own = [
-			{ name: ANVIL_SUBFOLDERS.drawings, from: anvilSubfolderOf(fromRoot, "drawings"), to: anvilSubfolderOf(toRoot, "drawings") },
-			{
-				name: `${ANVIL_SUBFOLDERS.samples}/${SAMPLES_ROOT}`,
-				from: `${anvilSubfolderOf(fromRoot, "samples")}/${SAMPLES_ROOT}`,
-				to: `${anvilSubfolderOf(toRoot, "samples")}/${SAMPLES_ROOT}`,
-			},
-		];
-		const moved: string[] = [];
-		for (const { name, from: rawFrom, to: rawTo } of own) {
-			const from = normalizePath(rawFrom);
-			const to = normalizePath(rawTo);
-			const folder = vault.getFolderByPath(from);
-			if (!folder || nested(from, to)) continue;
-			try {
-				if (!vault.getAbstractFileByPath(to)) {
-					await this.ensureFolder(to.slice(0, to.lastIndexOf("/")));
-					await fileManager.renameFile(folder, to);
-				} else {
-					const files: TFile[] = [];
-					Vault.recurseChildren(folder, (child) => {
-						if (child instanceof TFile) files.push(child);
-					});
-					for (const file of files) {
-						const target = movedPath(file.path, from, to);
-						if (!target) continue;
-						await this.ensureFolder(target.slice(0, target.lastIndexOf("/")));
-						await fileManager.renameFile(file, freePath(target, (p) => vault.getAbstractFileByPath(p) !== null));
-					}
-					// The old folder goes, if moving left nothing in it.
-					let left = false;
-					Vault.recurseChildren(folder, (child) => {
-						if (child instanceof TFile) left = true;
-					});
-					if (!left) await fileManager.trashFile(folder);
-				}
-				moved.push(name);
-			} catch (error) {
-				console.error(`Anvil-Landmarks: moving ${from} to ${to} failed`, error);
-				new Notice(`Anvil-Landmarks couldn't move ${from} to ${to}. What's left is still in ${from}.`);
-			}
-		}
-		if (moved.length > 0) new Notice(`Anvil-Landmarks moved ${moved.join(" and ")} to ${toRoot}.`);
-	}
-
 	/**
 	 * Downloads the sample scenes this version was built with and installs them:
 	 * pictures into the chosen folder, then the notes. A file already at a path is
@@ -931,17 +835,23 @@ export default class AnvilLandmarksPlugin extends Plugin {
 				report.kept.push(path);
 				continue;
 			}
-			await this.ensureFolder(path.slice(0, path.lastIndexOf("/")));
+			await ensureFolder(this.app, path.slice(0, path.lastIndexOf("/")));
 			await this.app.vault.createBinary(path, entry.data.slice().buffer);
 			report.written++;
 		}
 		return report;
 	}
 
-	private async ensureFolder(folder: string): Promise<void> {
-		if (!folder || this.app.vault.getAbstractFileByPath(folder)) return;
-		await this.ensureFolder(folder.slice(0, Math.max(0, folder.lastIndexOf("/"))));
-		await this.app.vault.createFolder(folder);
+	/**
+	 * The toolbar's More menu for a scene in a note, as its own tab has it: the sidebar
+	 * and exporting. `withTarget` finds which block it is first.
+	 */
+	private blockActions(withTarget: (run: (target: SceneTarget) => void) => void): ViewerAction[] {
+		return [
+			{ title: "Show scene in sidebar", icon: "panel-right", run: () => withTarget((t) => void this.showSidebar(t)) },
+			{ title: "Export scene", icon: "download", run: () => withTarget((t) => new ExportSceneModal(this.exchangeHost(), t.file, t.index).open()) },
+			{ title: "Export scene to Canvas", icon: "layout-dashboard", run: () => withTarget((t) => new CanvasExportModal(this.exchangeHost(), t.file, t.index).open()) },
+		];
 	}
 
 	/** Which scene block in its note a drawn block is: by its line, or failing that its text. */

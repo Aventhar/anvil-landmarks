@@ -9,6 +9,8 @@ import { Scene } from "../scene/types";
 import { sceneRuler } from "./measure";
 import { Cost, TerrainDef, TerrainPart, routeCost } from "./terrain";
 import { Unit, UnitDef, Units, pluralOf, timeBase } from "./units";
+import { findByName } from "./renames";
+import { travelDays } from "./arrival";
 
 /** A travel mode as settings keep it. */
 export interface TravelModeDef {
@@ -24,6 +26,13 @@ export interface TravelModeDef {
 	 * that keeps to water. Left out when ×1.
 	 */
 	ground?: Cost;
+	/** Names it had before a rename: scenes that list one of them still find it. */
+	formerNames?: string[];
+}
+
+/** The travel mode of that name, whatever its case, or of a name it had before a rename. */
+export function findMode(modes: TravelModeDef[], name: string): TravelModeDef | undefined {
+	return findByName(modes, name);
 }
 
 /** The modes a vault starts with, for the samples to work out of the box. */
@@ -122,9 +131,12 @@ export function readTravelItem(text: string): { name: string; speed: string } {
 	return { name: text.slice(0, colon).trim(), speed: text.slice(colon + 1).trim() };
 }
 
-/** A mode's time, or the terrain it can't cross, or why it can't be worked out. */
+/**
+ * A mode's time, or the terrain it can't cross, or why it can't be worked out. A time
+ * also comes in the mode's own days of travel, for dating an arrival.
+ */
 export type TravelTime =
-	| { name: string; icon: string; time: string }
+	| { name: string; icon: string; time: string; days: number }
 	| { name: string; icon: string; blocked: string }
 	| { name: string; icon: string; problem: string };
 
@@ -154,7 +166,7 @@ export function travelTimes(
 	const unit = ruler.unit;
 	return scene.travel.map((item): TravelTime => {
 		const { name, speed: override } = readTravelItem(item);
-		const mode = settings.modes.find((m) => m.name.toLowerCase() === name.toLowerCase());
+		const mode = findMode(settings.modes, name);
 		const icon = mode?.icon ?? "";
 		if (!mode) return { name, icon, problem: "isn't a travel mode in Settings." };
 		if (!unit) return { name: mode.name, icon, problem: `can't be worked out: ${scene.scale?.unit} isn't a unit this vault knows.` };
@@ -169,7 +181,8 @@ export function travelTimes(
 		if ("blocked" in cost) return { name: mode.name, icon, blocked: cost.blocked };
 		const distance = pixels * cost.factor * ruler.perPixel * unit.factor;
 		const perSecond = (speed.amount * speed.distance.factor) / speed.per.factor;
-		return { name: mode.name, icon, time: durationText(distance / perSecond, times, speed.per) };
+		const seconds = distance / perSecond;
+		return { name: mode.name, icon, time: durationText(seconds, times, speed.per), days: travelDays(seconds, times) };
 	});
 }
 

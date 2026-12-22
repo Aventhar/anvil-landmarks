@@ -11,8 +11,8 @@
  * references follow wherever each file lands.
  */
 
-import { freePath } from "../anvil-folder";
-import { TravelModeDef } from "../measure/travel";
+import { freePath } from "../kit/paths";
+import { TravelModeDef, findMode, readTravelItem } from "../measure/travel";
 import { TerrainDef, findTerrain } from "../measure/terrain";
 import { UnitDef } from "../measure/units";
 import { readTerrain } from "../settings";
@@ -173,18 +173,19 @@ const hasWord = (text: string, word: string): boolean =>
  * in, and the terrains its landmarks (and the landmark notes going with it) name.
  */
 export function usedDefinitions(scene: Scene, defs: PackedDefinitions, noteTerrains: string[] = []): PackedDefinitions {
-	const travel = defs.travel.filter((m) => scene.travel.some((name) => name.toLowerCase() === m.name.toLowerCase()));
+	// Found as travel times find them: by name, or a name a mode had, a scene's own speed after a colon.
+	const travel = defs.travel.filter((m) => scene.travel.some((item) => findMode([m], readTravelItem(item).name)));
 	const texts = [scene.scale?.unit ?? "", scene.units, scene.calibrated?.unit ?? "", ...travel.map((m) => m.speed)];
 	for (const layer of [...scene.layers, ...(scene.defaultLayers ?? [])]) if (layer.content.kind === "grid") texts.push(layer.content.grid.unit);
 	const uses = (u: UnitDef, extra: string[] = []): boolean =>
-		[...texts, ...extra].some((t) => [u.name, u.plural, u.symbol].some((w) => hasWord(t, w)));
+		[...texts, ...extra].some((t) => [u.name, u.plural, u.symbol, ...(u.formerNames ?? [])].some((w) => hasWord(t, w)));
 	const units = defs.units.filter((u) => uses(u));
 	// A unit can be defined in another of yours: a league of 3 mi, a day's march of 8 leagues.
 	for (let grew = true; grew; ) {
 		grew = false;
 		for (const u of defs.units) {
 			if (units.includes(u)) continue;
-			if (units.some((used) => [u.name, u.plural, u.symbol].some((w) => hasWord(used.equals?.unit ?? "", w)))) {
+			if (units.some((used) => [u.name, u.plural, u.symbol, ...(u.formerNames ?? [])].some((w) => hasWord(used.equals?.unit ?? "", w)))) {
 				units.push(u);
 				grew = true;
 			}

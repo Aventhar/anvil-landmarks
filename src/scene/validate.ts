@@ -32,6 +32,7 @@ import {
 	readZoomRange,
 	readZoomLevel,
 	readPinSize,
+	readLandmarkPinShape,
 	readStatus,
 	readIcon,
 	readPoint,
@@ -43,7 +44,7 @@ import {
 	isColor,
 	normalAngle,
 } from "./values";
-import { LABEL_LOOK_KEYS, readLabelLook, readLook } from "../look";
+import { LABEL_LOOK_KEYS, PinShape, readLabelLook, readLook } from "../look";
 import { readCompareText } from "../compare/compare";
 import { DEFAULT_OFFSET, readOverlayPlace } from "../overlays";
 
@@ -60,6 +61,7 @@ const SCENE_KEYS = new Set([
 	"grid",
 	"units",
 	"travel",
+	"calendar",
 	"view-size",
 	"align",
 	"layers",
@@ -88,6 +90,9 @@ const LANDMARK_KEYS = new Set([
 	"zoom",
 	"color",
 	"size",
+	"pin-shape",
+	"pin-background",
+	"icon-color",
 	...Object.keys(LABEL_LOOK_KEYS),
 	"status",
 	"number",
@@ -317,6 +322,8 @@ function readScene(record: Record_, format: number, check: Checker): Scene | nul
 	if (Object.keys(views.settings).length) scene.viewSettings = views.settings;
 	const shown = text(record["shown-view"]);
 	if (shown) scene.shownView = shown;
+	const calendar = text(record.calendar);
+	if (calendar) scene.calendar = calendar;
 	if (grid) {
 		let name = "Grid";
 		for (let n = 2; scene.layers.some((l) => l.name === name); n++) name = `Grid ${n}`;
@@ -401,7 +408,7 @@ function readLayers(value: unknown, check: Checker, key: string): Layer[] {
 		const fogFile = fogFlag === null ? text(item.fog) : "";
 		const hasFog = fogFlag === true || fogFile !== "";
 		if ([image, frame, drawing, hasGrid, hasFog].filter(Boolean).length > 1) {
-			check.warn(where, "names more than one of an image, a frame, a drawing, a grid and fog. A layer holds one: it's skipped.");
+			check.warn(where, "names more than one of a picture (image:), a frame, a drawing, a grid and fog. A layer holds one: it's skipped.");
 			return;
 		}
 		// A frame, as earlier versions had one, is a picture on top stretched over the whole picture.
@@ -514,6 +521,9 @@ function readLandmarks(value: unknown, check: Checker): BlockLandmark[] {
 			zoom: check.optional(item, "zoom", readZoomRange, `${where}, zoom`),
 			color: colorOf(item.color, `${where}, color`, check),
 			size: check.optional(item, "size", readPinSize, `${where}, size`),
+			...pinShapeOf(check.optional(item, "pin-shape", readLandmarkPinShape, `${where}, pin-shape`)),
+			...ownColor("pinBackground", colorOf(item["pin-background"], `${where}, pin-background`, check)),
+			...ownColor("iconColor", colorOf(item["icon-color"], `${where}, icon-color`, check)),
 			status: check.optional(item, "status", readStatus, `${where}, status`),
 			number: text(item.number),
 			terrain: key === "at" ? "" : text(item.terrain),
@@ -850,4 +860,14 @@ export function readGridRule(value: string): GridRule | null {
 	if (["steps", "step", "diagonal steps", "hex steps", "chebyshev"].includes(word)) return "steps";
 	if (["alternate", "alternating", "alternating diagonals", "5-10-5", "1-2-1"].includes(word)) return "alternate";
 	return null;
+}
+
+/** A landmark's own pin background or icon color, kept off it when it has none. */
+function ownColor<K extends "pinBackground" | "iconColor">(key: K, color: string): Partial<Record<K, string>> {
+	return color ? ({ [key]: color } as Partial<Record<K, string>>) : {};
+}
+
+/** A landmark's own pin shape, kept off it when it has none. */
+function pinShapeOf(shape: PinShape | null): { pinShape?: PinShape } {
+	return shape ? { pinShape: shape } : {};
 }

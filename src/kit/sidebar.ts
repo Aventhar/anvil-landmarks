@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.14.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.15.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The Anvil sidebar: one panel in the right sidebar, shared by every Anvil plugin
  * installed. It follows the note in front, and each plugin adds a section to it. See
@@ -25,7 +25,7 @@ import { arrangeOrder, movedOrder } from "./order";
 export const ANVIL_SIDEBAR_VIEW_TYPE = "anvil-sidebar";
 
 /** Where each plugin's sections go: the more particular to the note, the higher. */
-export const SIDEBAR_ORDER = { scene: 10, layout: 20, note: 30, vault: 40 } as const;
+export const SIDEBAR_ORDER = { scene: 10, layout: 20, chronicles: 25, note: 30, vault: 40 } as const;
 
 /** The note the panel follows: the file in front, and its tab. Null file for a tab with none. */
 export interface SidebarNote {

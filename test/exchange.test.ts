@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Choice, Definitions, applyImport, exportText, planImport, readExchange } from "../src/measure/exchange";
+import { Choice, Definitions, LISTS, addImported, applyImport, listBody, planImport, readExchange, readList } from "../src/measure/exchange";
+import { packExchange } from "../src/kit/exchange";
 import { readTerrain, readTravelMode, readUnitDef } from "../src/settings";
 import { readGridPreset } from "../src/grid-presets";
 
@@ -22,13 +23,54 @@ const read = (text: string): Definitions => {
 	return result.definitions;
 };
 
+/** A file of definitions as versions before 1.8.0 wrote it. */
+const oldFile = (definitions: Partial<Definitions>): string => JSON.stringify({ kind: "anvil-landmarks-units", version: 1, ...definitions });
+
 describe("exporting and importing units and modes", () => {
-	it("writes the sections chosen, and reads them back", () => {
-		const text = exportText(mine, ["units", "travel"]);
-		expect(JSON.parse(text)).not.toHaveProperty("timeUnits");
+	it("reads files from before 1.8.0", () => {
+		const text = oldFile({ units: mine.units, travel: mine.travel });
 		expect(read(text)).toEqual({ ...mine, timeUnits: [], terrains: [], grids: [] });
-		expect(read(exportText(mine, ["terrains"])).terrains).toEqual(mine.terrains);
-		expect(read(exportText(mine, ["grids"])).grids).toEqual(mine.grids);
+		expect(read(oldFile({ terrains: mine.terrains })).terrains).toEqual(mine.terrains);
+		expect(read(oldFile({ grids: mine.grids })).grids).toEqual(mine.grids);
+	});
+
+	it("exports each list on its own, and reads it back", () => {
+		for (const list of ["units", "travel", "terrains", "grids"] as const) {
+			const text = packExchange(LISTS[list].kind, listBody(mine, list));
+			const result = readList(text, list, readers);
+			if ("problem" in result) throw new Error(result.problem);
+			for (const key of LISTS[list].sections) expect(result.definitions[key]).toEqual(mine[key]);
+		}
+		// A list's file is no other list's.
+		expect(readList(packExchange(LISTS.travel.kind, listBody(mine, "travel")), "terrains", readers)).toHaveProperty("problem");
+	});
+
+	it("imports one list from a file from before 1.8.0, leaving the rest", () => {
+		const result = readList(oldFile({ travel: mine.travel, terrains: mine.terrains }), "terrains", readers);
+		if ("problem" in result) throw new Error(result.problem);
+		expect(result.definitions).toEqual({ units: [], timeUnits: [], travel: [], terrains: mine.terrains, grids: [] });
+		expect(readList(oldFile({ travel: mine.travel }), "terrains", readers)).toEqual({ problem: "This file has no terrains in it." });
+	});
+
+	it("adds imports the suite's way: the same skipped, a name taken as (imported)", () => {
+		const theirs: Definitions = {
+			units: [{ name: "league", plural: "leagues", symbol: "lea", equals: { amount: 4, unit: "mi" } }],
+			timeUnits: [],
+			travel: [
+				{ name: "Horse", icon: "🐎", speed: "30 mi per day", hoursPerDay: 8 },
+				{ name: "Cart", icon: "", speed: "2 mph", hoursPerDay: 8, formerNames: ["Wagon"] },
+			],
+			terrains: [{ name: "Forest", cost: 3, color: "", modes: {} }],
+			grids: [{ ...mine.grids[0], name: "Hexes, 1 mile" }],
+		};
+		const builtIn = (section: string, name: string): boolean => section === "grids" && name === "Hexes, 1 mile";
+		const { definitions, added, skipped } = addImported(mine, theirs, builtIn);
+		expect(skipped).toBe(1);
+		expect(added).toEqual(["league (imported)", "Cart", "Forest (imported)", "Hexes, 1 mile (imported)"]);
+		// A renamed unit gives up its plural and symbol, which are another's.
+		expect(definitions.units[1]).toEqual({ name: "league (imported)", plural: "", symbol: "", equals: { amount: 4, unit: "mi" } });
+		expect(definitions.travel.find((m) => m.name === "Cart")).not.toHaveProperty("formerNames");
+		expect(definitions.terrains.map((t) => t.name)).toEqual(["Forest", "Forest (imported)"]);
 	});
 
 	it("refuses files that aren't units and modes", () => {

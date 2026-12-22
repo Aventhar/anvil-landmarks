@@ -1,5 +1,8 @@
-import { AbstractInputSuggest, App, Modal, Notice, Setting, TFolder } from "obsidian";
+import { App, Modal, Notice, Setting } from "obsidian";
 import { cleanFolder } from "./samples";
+import { FolderSuggest } from "./kit/ui/pickers";
+import { plural } from "./kit/text";
+import { enterSubmits, focusFirst } from "./kit/ui/windows";
 
 export interface SampleReport {
 	/** Notes and pictures written. */
@@ -13,35 +16,6 @@ export interface SampleInstaller {
 	/** Where samples are offered to go: Samples in the Anvil folder. */
 	samplesFolder(): string;
 	manifest: { version: string };
-}
-
-/** Suggests the vault's folders as the box is typed in. */
-class FolderSuggest extends AbstractInputSuggest<TFolder> {
-	constructor(
-		app: App,
-		private input: HTMLInputElement
-	) {
-		super(app, input);
-	}
-
-	getSuggestions(query: string): TFolder[] {
-		const lower = query.toLowerCase();
-		return this.app.vault
-			.getAllLoadedFiles()
-			.filter((f): f is TFolder => f instanceof TFolder && !f.isRoot())
-			.filter((f) => f.path.toLowerCase().includes(lower))
-			.sort((a, b) => a.path.localeCompare(b.path));
-	}
-
-	renderSuggestion(folder: TFolder, el: HTMLElement): void {
-		el.setText(folder.path);
-	}
-
-	selectSuggestion(folder: TFolder): void {
-		this.setValue(folder.path);
-		this.input.dispatchEvent(new Event("input"));
-		this.close();
-	}
 }
 
 export class SamplesModal extends Modal {
@@ -66,7 +40,7 @@ export class SamplesModal extends Modal {
 		});
 		this.contentEl.createEl("p", {
 			text:
-				`They are downloaded from the Anvil-Landmarks ${this.plugin.manifest.version} ` +
+				`They're downloaded from the Anvil-Landmarks ${this.plugin.manifest.version} ` +
 				"release on GitHub, about 1 MB. They go in the folder you choose; a file " +
 				"already there by the same name is kept, not replaced.",
 		});
@@ -82,7 +56,9 @@ export class SamplesModal extends Modal {
 				});
 				text.inputEl.addClass("lm-samples-folder");
 				new FolderSuggest(this.app, text.inputEl);
+				focusFirst(text.inputEl);
 			});
+		enterSubmits(this, () => install?.click());
 
 		new Setting(this.contentEl)
 			.addButton((btn) => btn.setButtonText("Cancel").onClick(() => this.close()))
@@ -116,7 +92,7 @@ export class SamplesModal extends Modal {
 }
 
 function describe(report: SampleReport, folder: string): string {
-	const parts = [`Installed the sample scenes in ${folder}: ${report.written} file(s) written`];
+	const parts = [`Installed the sample scenes in ${folder}: ${plural(report.written, "file")} written`];
 	if (report.kept.length) parts.push(`${report.kept.length} already there and kept`);
-	return `${parts.join(" — ")}.`;
+	return `${parts.join("; ")}.`;
 }

@@ -4,8 +4,8 @@
  * asks what to bring.
  */
 
-import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, normalizePath } from "obsidian";
-import { freePath } from "../anvil-folder";
+import { App, ButtonComponent, Modal, Notice, Setting, TFile, normalizePath } from "obsidian";
+import { freePath } from "../kit/paths";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
 import { Scene, Size } from "../scene/types";
@@ -14,9 +14,12 @@ import { layerRatio } from "../view/layers";
 import { measuring } from "../measure/current";
 import { findTerrain } from "../measure/terrain";
 import { currentColor } from "../palette-colors";
-import { currentVaultLook } from "../view/viewer";
+import { currentVaultLook } from "../view/viewer-shared";
 import { CanvasChoices, CanvasLayer, canvasText, sceneCanvas } from "./canvas";
-import { SceneExchangeHost, ensureFolder } from "./scene-exchange";
+import { SceneExchangeHost } from "./scene-exchange";
+import { ensureFolder } from "../kit/vault-files";
+import { VaultFileModal } from "../kit/ui/pickers";
+import { enterSubmits, focusFirst } from "../kit/ui/windows";
 import { safeName } from "./scene-package";
 import { canvasScene, pictureNode, pictureOf, readCanvas } from "./canvas-import";
 import { writeScene } from "../scene/write";
@@ -112,14 +115,17 @@ export class CanvasExportModal extends Modal {
 		const tours = scene?.tours.length ?? 0;
 		const choices: CanvasExportChoices = { name: this.file.basename, layers: layers > 0, tours: tours > 0 };
 		let open = true;
-		this.titleEl.setText("Export to Canvas");
+		this.titleEl.setText("Export scene to Canvas");
 		this.contentEl.createEl("p", {
 			text: `Writes a canvas to ${this.host.exportsFolder()}: the picture at its full size, with the landmarks where they are on it, to plan round the scene, connect landmarks and add notes in the margins. Areas become groups; note landmarks bring their notes.`,
 		});
-		new Setting(this.contentEl).setName("Name").addText((t) => t.setValue(choices.name).onChange((v) => (choices.name = v.trim())));
+		new Setting(this.contentEl).setName("Name").addText((t) => {
+			t.setValue(choices.name).onChange((v) => (choices.name = v.trim()));
+			focusFirst(t.inputEl);
+		});
 		new Setting(this.contentEl)
 			.setName("Layers")
-			.setDesc(layers ? "The image, frame and drawing layers shown now, over the picture." : "None shown to bring.")
+			.setDesc(layers ? "The picture, frame and drawing layers shown now, over the scene's picture." : "None shown to bring.")
 			.addToggle((t) =>
 				t
 					.setValue(choices.layers)
@@ -136,26 +142,30 @@ export class CanvasExportModal extends Modal {
 					.onChange((on) => (choices.tours = on))
 			);
 		new Setting(this.contentEl).setName("Open it").addToggle((t) => t.setValue(open).onChange((on) => (open = on)));
+		let exportButton: ButtonComponent | null = null;
+		const run = async (): Promise<void> => {
+			if (!exportButton || exportButton.disabled) return;
+			exportButton.setDisabled(true);
+			const result = await exportCanvas(this.host, this.file, this.index, choices);
+			this.close();
+			if ("problem" in result) {
+				new Notice(`Couldn't export: ${result.problem}`);
+				return;
+			}
+			const missing = result.missing.length ? ` Not found, so left off: ${result.missing.join(", ")}.` : "";
+			new Notice(`Exported to ${result.path}.${missing}`);
+			const made = this.app.vault.getFileByPath(result.path);
+			if (open && made) await this.app.workspace.getLeaf("tab").openFile(made);
+		};
 		new Setting(this.contentEl)
 			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
-			.addButton((b) =>
-				b
-					.setButtonText("Export")
+			.addButton((b) => {
+				exportButton = b;
+				b.setButtonText("Export")
 					.setCta()
-					.onClick(async () => {
-						b.setDisabled(true);
-						const result = await exportCanvas(this.host, this.file, this.index, choices);
-						this.close();
-						if ("problem" in result) {
-							new Notice(result.problem);
-							return;
-						}
-						const missing = result.missing.length ? ` Not found, so left off: ${result.missing.join(", ")}.` : "";
-						new Notice(`Exported to ${result.path}.${missing}`);
-						const made = this.app.vault.getFileByPath(result.path);
-						if (open && made) await this.app.workspace.getLeaf("tab").openFile(made);
-					})
-			);
+					.onClick(() => void run());
+			});
+		enterSubmits(this, () => void run());
 	}
 
 	onClose(): void {
@@ -189,7 +199,7 @@ export async function importCanvas(app: App, canvas: TFile): Promise<{ path: str
 export async function importCanvasAndOpen(app: App, canvas: TFile): Promise<void> {
 	const result = await importCanvas(app, canvas);
 	if ("problem" in result) {
-		new Notice(result.problem);
+		new Notice(`Couldn't import from Canvas: ${result.problem}`);
 		return;
 	}
 	const left = result.skipped.length ? ` Left out: ${[...new Set(result.skipped)].join(", ")}.` : "";
@@ -199,25 +209,8 @@ export async function importCanvasAndOpen(app: App, canvas: TFile): Promise<void
 }
 
 /** Choosing a canvas in the vault to make a scene from. */
-export class CanvasFileModal extends FuzzySuggestModal<TFile> {
-	constructor(
-		app: App,
-		private chosen: (file: TFile) => void
-	) {
-		super(app);
-		this.setPlaceholder("Make a scene from the canvas…");
-		this.emptyStateText = "No canvases in the vault.";
-	}
-
-	getItems(): TFile[] {
-		return this.app.vault.getFiles().filter((f) => f.extension === "canvas");
-	}
-
-	getItemText(file: TFile): string {
-		return file.path;
-	}
-
-	onChooseItem(file: TFile): void {
-		this.chosen(file);
+export class CanvasFileModal extends VaultFileModal {
+	constructor(app: App, chosen: (file: TFile) => void) {
+		super(app, { match: (f) => f.extension === "canvas", placeholder: "Find a canvas to make a scene from", empty: "No canvases in the vault.", onPick: chosen });
 	}
 }

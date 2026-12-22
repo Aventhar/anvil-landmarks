@@ -1,25 +1,17 @@
 /**
  * Which notes are landmarks on which scene, kept up to date as notes change. Read
- * from Obsidian's metadata cache, so it costs no file reads: rebuilt in full shortly
- * after the cache settles, and only callers whose scene changed are told.
+ * from Obsidian's metadata cache, so it costs no file reads: every note once the vault
+ * is ready, then only the note that changed, was renamed or was deleted (and the notes
+ * naming a scene note that came, went or moved). Only callers whose scene changed are
+ * told, once a burst of changes settles.
  */
 
-import { App, CachedMetadata, Component, TFile, debounce } from "obsidian";
-import { NOTE_PROPERTIES, NoteLandmark, currentProperties, nameInNote, readNoteLandmark } from "../scene/note-landmark";
+import { App, CachedMetadata, Component, TFile } from "obsidian";
+import { NOTE_PROPERTIES, currentProperties, nameInNote, readNoteLandmark } from "../scene/note-landmark";
 import { firstSceneIndex, sceneKey, sceneKeys, sceneLinkParts } from "../scene/scene-link";
+import { NoteEntry, NoteLandmarkTable, NoteRead, SceneNotes } from "./note-table";
 
-/** A note that names a scene but can't be placed on it, and why. */
-export interface NoteProblem {
-	note: string;
-	message: string;
-}
-
-export interface SceneNotes {
-	landmarks: NoteLandmark[];
-	problems: NoteProblem[];
-}
-
-const EMPTY: SceneNotes = { landmarks: [], problems: [] };
+export type { NoteProblem, SceneNotes } from "./note-table";
 
 /** One scene a note's `anv-landmark-on` names: its note (null when there's no such note) and its id, "" for the first. */
 export interface SceneTarget {
@@ -54,39 +46,94 @@ export function sceneNoteOf(app: App, file: TFile, cache: CachedMetadata): TFile
 	return sceneTargetsOf(app, file, cache)[0]?.note ?? null;
 }
 
+/** What one note puts on which scenes, read from its cached properties. Null when it isn't a landmark. */
+export function noteReadOf(app: App, file: TFile, cache: CachedMetadata | null): NoteRead | null {
+	const frontmatter = cache?.frontmatter ? currentProperties(cache.frontmatter) : undefined;
+	if (!cache || !frontmatter || frontmatter[NOTE_PROPERTIES.on] === undefined) return null;
+	const targets = sceneTargetsOf(app, file, cache);
+	const several = Array.isArray(frontmatter[NOTE_PROPERTIES.on]);
+	const entries: NoteEntry[] = [];
+	const paths = new Set<string>();
+	let unresolved = false;
+	for (const [place, target] of targets.entries()) {
+		if (!target.note) {
+			unresolved = true;
+			continue;
+		}
+		paths.add(target.note.path);
+		const key = sceneKey(target.note.path, target.scene);
+		const read = readNoteLandmark(frontmatter, { path: file.path, basename: file.basename }, several ? place : -1);
+		entries.push("landmark" in read ? { key, landmark: read.landmark } : { key, problem: read.problem });
+	}
+	return { entries, targets: [...paths], unresolved };
+}
+
 export class NoteLandmarkIndex extends Component {
-	/** Scene note path → the notes on it. */
-	private byScene = new Map<string, SceneNotes>();
-	/** Each scene's notes as last told, to tell only those that changed. */
-	private signatures = new Map<string, string>();
+	private table = new NoteLandmarkTable();
 	private listeners = new Set<(scenes: Set<string>) => void>();
 	private ready = false;
 	/** Scene note path → which of its blocks is its first scene, once read: a window can come before it. */
 	private firstScenes = new Map<string, number>();
+	/** Scenes changed since the listeners were last told. */
+	private pending = new Set<string>();
+	private timer = 0;
 
 	constructor(private app: App) {
 		super();
 	}
 
 	onload(): void {
-		const rebuild = debounce(() => this.rebuild(), 300, true);
-		this.app.workspace.onLayoutReady(() => {
+		const { metadataCache, vault, workspace } = this.app;
+		workspace.onLayoutReady(() => {
 			this.rebuild();
-			this.registerEvent(this.app.metadataCache.on("resolved", rebuild));
-			this.registerEvent(this.app.metadataCache.on("changed", rebuild));
-			this.registerEvent(this.app.vault.on("delete", rebuild));
-			this.registerEvent(this.app.vault.on("rename", rebuild));
+			// Once more when the cache has first read every note, in case it hadn't yet.
+			const first = metadataCache.on("resolved", () => {
+				metadataCache.offref(first);
+				this.rebuild();
+			});
+			this.registerEvent(first);
+			this.registerEvent(metadataCache.on("changed", (file, _data, cache) => this.readNote(file, cache)));
 			this.registerEvent(
-				this.app.vault.on("modify", (file) => {
+				vault.on("delete", (file) => {
+					this.firstScenes.delete(file.path);
+					this.changed(this.table.set(file.path, null));
+					// Notes on it now name a note that isn't there.
+					this.readNotes(this.table.notesNaming(file.path));
+				})
+			);
+			this.registerEvent(
+				vault.on("rename", (file, old) => {
+					const first = this.firstScenes.get(old);
+					this.firstScenes.delete(old);
+					if (first !== undefined) this.firstScenes.set(file.path, first);
+					this.changed(this.table.set(old, null));
+					if (file instanceof TFile && file.extension === "md") this.readNote(file, metadataCache.getFileCache(file));
+					// Notes naming it by its old name, or naming a note not there before, may find another one now.
+					this.readNotes(this.table.notesNaming(old));
+				})
+			);
+			this.registerEvent(
+				vault.on("create", (file) => {
+					// A scene note that wasn't there: notes naming it find it now.
+					if (file instanceof TFile && file.extension === "md") this.readNotes(this.table.notesNaming(file.path));
+				})
+			);
+			this.registerEvent(
+				vault.on("modify", (file) => {
 					if (this.firstScenes.has(file.path)) void this.learnFirstScenes([file.path]);
 				})
 			);
 		});
 	}
 
+	onunload(): void {
+		window.clearTimeout(this.timer);
+		this.listeners.clear();
+	}
+
 	/** The notes filed under one key: a note's path (its first scene), or `path#id`. Empty until the vault has loaded. */
 	on(key: string): SceneNotes {
-		return this.byScene.get(key) ?? EMPTY;
+		return this.table.on(key);
 	}
 
 	/**
@@ -146,42 +193,54 @@ export class NoteLandmarkIndex extends Component {
 		return this.ready;
 	}
 
+	/**
+	 * Reads every note again: when the vault is ready, and after the property names
+	 * change. Only scenes that read differently are told.
+	 */
 	rebuild(): void {
-		const next = new Map<string, SceneNotes>();
-		for (const file of this.app.vault.getMarkdownFiles()) {
-			const cache = this.app.metadataCache.getFileCache(file);
-			const frontmatter = cache?.frontmatter ? currentProperties(cache.frontmatter) : undefined;
-			if (!cache || !frontmatter || frontmatter[NOTE_PROPERTIES.on] === undefined) continue;
-			const targets = sceneTargetsOf(this.app, file, cache);
-			const several = Array.isArray(frontmatter[NOTE_PROPERTIES.on]);
-			for (const [place, target] of targets.entries()) {
-				if (!target.note) continue;
-				const key = sceneKey(target.note.path, target.scene);
-				const entry = next.get(key) ?? { landmarks: [], problems: [] };
-				next.set(key, entry);
-				const read = readNoteLandmark(frontmatter, { path: file.path, basename: file.basename }, several ? place : -1);
-				if ("landmark" in read) entry.landmarks.push(read.landmark);
-				else entry.problems.push({ note: file.path, message: read.problem });
-			}
-		}
-		for (const entry of next.values()) entry.landmarks.sort((a, b) => a.note.localeCompare(b.note));
-
 		const changed = new Set<string>();
-		const signatures = new Map<string, string>();
-		for (const [scene, entry] of next) signatures.set(scene, JSON.stringify(entry));
-		for (const scene of new Set([...signatures.keys(), ...this.signatures.keys()])) {
-			if (signatures.get(scene) === this.signatures.get(scene)) continue;
-			changed.add(scene);
-			// Told by its note's path too, so those watching a note hear of any scene in it.
-			const hash = scene.indexOf("#");
-			if (hash >= 0) changed.add(scene.slice(0, hash));
+		const seen = new Set<string>();
+		for (const file of this.app.vault.getMarkdownFiles()) {
+			seen.add(file.path);
+			for (const key of this.table.set(file.path, noteReadOf(this.app, file, this.app.metadataCache.getFileCache(file)))) changed.add(key);
 		}
-		this.byScene = next;
-		this.signatures = signatures;
+		for (const path of this.table.notePaths()) {
+			if (!seen.has(path)) for (const key of this.table.set(path, null)) changed.add(key);
+		}
 		this.ready = true;
-		if (changed.size) for (const listener of this.listeners) listener(changed);
-		// Notes naming a scene note without a # are on its first scene: which block that is, read from it.
-		const unread = [...next.keys()].filter((key) => !key.includes("#") && !this.firstScenes.has(key));
-		if (unread.length) void this.learnFirstScenes(unread);
+		this.changed(changed);
+	}
+
+	/** Reads one note again from its cache. */
+	private readNote(file: TFile, cache: CachedMetadata | null): void {
+		if (file.extension !== "md") return;
+		this.changed(this.table.set(file.path, noteReadOf(this.app, file, cache)));
+	}
+
+	/** Reads these notes again, as they are in the vault now. */
+	private readNotes(paths: string[]): void {
+		for (const path of paths) {
+			const file = this.app.vault.getFileByPath(path);
+			if (file) this.readNote(file, this.app.metadataCache.getFileCache(file));
+			else this.changed(this.table.set(path, null));
+		}
+	}
+
+	/**
+	 * Keeps the scenes that changed, and tells the listeners once a burst of changes
+	 * settles. Notes naming a scene note without a # are on its first scene: which block
+	 * that is, read from it.
+	 */
+	private changed(keys: Set<string>): void {
+		if (!keys.size) return;
+		for (const key of keys) this.pending.add(key);
+		window.clearTimeout(this.timer);
+		this.timer = window.setTimeout(() => {
+			const told = this.pending;
+			this.pending = new Set();
+			for (const listener of this.listeners) listener(told);
+			const unread = [...told].filter((key) => !key.includes("#") && this.table.on(key).landmarks.length + this.table.on(key).problems.length > 0 && !this.firstScenes.has(key));
+			if (unread.length) void this.learnFirstScenes(unread);
+		}, 100);
 	}
 }

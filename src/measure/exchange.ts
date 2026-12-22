@@ -1,17 +1,22 @@
 /**
- * Sharing units, travel modes, terrains and grid presets: a `<name>.units.json` file holds some or all of
- * them, and importing one adds what it holds. As across the suite, importing never
- * silently replaces anything: what's the same is skipped, and what has the same name
- * but a different definition is listed for the user to choose. See DESIGN.md, "Units
- * and travel modes live in settings". Plain code, no Obsidian, so it's tested on its own.
+ * Sharing units, travel modes, terrains and grid presets. Each list has its own Export
+ * and Import in settings, as every list in the suite does: a file in the Exports
+ * folder tagged with its kind (anvil-kit's exchange), and importing adds what it
+ * holds, the same skipped and one whose name is taken as "Name (imported)". Files
+ * from before 1.8.0, one `<name>.units.json` holding any of the lists, still import.
+ * A scene package carries the definitions its scene uses, and adds those missing
+ * (planImport, applyImport). See DESIGN.md, "Units and travel modes live in settings".
+ * Plain code, no Obsidian, so it's tested on its own.
  */
 
 import { TerrainDef } from "./terrain";
 import { TravelModeDef } from "./travel";
 import { UnitDef } from "./units";
 import { GridPreset } from "../grid-presets";
+import { ExchangeKind, importedName, readExchange as readKitExchange } from "../kit/exchange";
+import { withoutFormerNames } from "./renames";
 
-/** What a file says it is, so a file from elsewhere isn't mistaken for one. */
+/** What a file from before 1.8.0 says it is: any of the lists, in one file. Still read. */
 export const EXCHANGE_KIND = "anvil-landmarks-units";
 export const EXCHANGE_VERSION = 1;
 
@@ -44,16 +49,9 @@ export interface Readers {
 	grid: (saved: unknown) => GridPreset | null;
 }
 
-/** The file's text, for the sections chosen. */
-export function exportText(definitions: Definitions, sections: Section[]): string {
-	const file: Record<string, unknown> = { kind: EXCHANGE_KIND, version: EXCHANGE_VERSION };
-	for (const { key } of SECTIONS) if (sections.includes(key)) file[key] = definitions[key];
-	return `${JSON.stringify(file, null, "\t")}\n`;
-}
-
 /**
- * A file's definitions, read with the same care as settings: what can't be read is
- * left out. A problem when it isn't such a file at all.
+ * A file from before 1.8.0's definitions, read with the same care as settings: what
+ * can't be read is left out. A problem when it isn't such a file at all.
  */
 export function readExchange(text: string, readers: Readers): { definitions: Definitions } | { problem: string } {
 	let parsed: unknown;
@@ -139,4 +137,101 @@ export function applyImport(
 		}
 	}
 	return { definitions: result, added, replaced, skipped };
+}
+
+// ------------------------------------------------------------ one list at a time
+
+/** The lists settings export and import, each on its own. */
+export type ListKey = "units" | "travel" | "terrains" | "grids";
+
+/** Each list: its kind of file, the sections it holds, and its name for a file and a sentence. */
+export const LISTS: Record<ListKey, { kind: ExchangeKind; sections: Section[]; file: string; one: string }> = {
+	units: {
+		kind: { kind: "anvil-landmarks/units", format: 1, what: "units", plugin: "Anvil-Landmarks" },
+		sections: ["units", "timeUnits"],
+		file: "Units",
+		one: "unit",
+	},
+	travel: {
+		kind: { kind: "anvil-landmarks/travel-modes", format: 1, what: "travel modes", plugin: "Anvil-Landmarks" },
+		sections: ["travel"],
+		file: "Travel modes",
+		one: "travel mode",
+	},
+	terrains: {
+		kind: { kind: "anvil-landmarks/terrains", format: 1, what: "terrains", plugin: "Anvil-Landmarks" },
+		sections: ["terrains"],
+		file: "Terrains",
+		one: "terrain",
+	},
+	grids: {
+		kind: { kind: "anvil-landmarks/grid-presets", format: 1, what: "grid presets", plugin: "Anvil-Landmarks" },
+		sections: ["grids"],
+		file: "Grid presets",
+		one: "grid preset",
+	},
+};
+
+/** What an export of one list holds: its sections, as settings keep them. */
+export function listBody(definitions: Definitions, list: ListKey): Record<string, unknown> {
+	return Object.fromEntries(LISTS[list].sections.map((key) => [key, definitions[key]]));
+}
+
+const NONE: Definitions = { units: [], timeUnits: [], travel: [], terrains: [], grids: [] };
+
+/**
+ * One list's definitions from a file: an export of that list, or a file from before
+ * 1.8.0 holding it among others. A problem when it's neither, or holds none of it.
+ */
+export function readList(text: string, list: ListKey, readers: Readers): { definitions: Definitions } | { problem: string } {
+	const { kind, sections } = LISTS[list];
+	const current = readKitExchange(text, kind);
+	let read: { definitions: Definitions } | { problem: string };
+	if ("body" in current) {
+		read = readExchange(JSON.stringify({ ...current.body, kind: EXCHANGE_KIND }), readers);
+	} else {
+		const old = readExchange(text, readers);
+		// Neither: say why as the suite's exchange does.
+		if ("problem" in old) return current;
+		read = old;
+	}
+	if ("problem" in read) return read;
+	const definitions = { ...NONE };
+	for (const key of sections) (definitions as Record<Section, Definition[]>)[key] = read.definitions[key];
+	if (sections.every((key) => definitions[key].length === 0)) return { problem: `This file has no ${kind.what} in it.` };
+	return { definitions };
+}
+
+/**
+ * Adds a file's definitions to yours, the suite's way: one you have already, the
+ * same, is skipped; one whose name you use for another comes in as "Name (imported)",
+ * so nothing of yours changes. A unit renamed so loses its plural and symbol, which
+ * would be another's. `taken` says whether a name is used elsewhere (a built-in unit or
+ * grid preset). Returns the lists after, and the names added.
+ */
+export function addImported(
+	mine: Definitions,
+	theirs: Definitions,
+	taken: (section: Section, name: string) => boolean = () => false
+): { definitions: Definitions; added: string[]; skipped: number } {
+	const result: Definitions = { units: [...mine.units], timeUnits: [...mine.timeUnits], travel: [...mine.travel], terrains: [...mine.terrains], grids: [...mine.grids] };
+	const added: string[] = [];
+	let skipped = 0;
+	for (const { key } of SECTIONS) {
+		const list = result[key] as Definition[];
+		for (const item of theirs[key]) {
+			const here = list.find((m) => nameOf(m) === nameOf(item));
+			if (here && sameItem(withoutFormerNames(here), withoutFormerNames(item))) {
+				skipped++;
+				continue;
+			}
+			const name = importedName(item.name, (n) => taken(key, n) || list.some((m) => m.name.toLowerCase() === n.toLowerCase()));
+			const copy = withoutFormerNames(item) as Definition;
+			copy.name = name;
+			if (name !== item.name && "plural" in copy) Object.assign(copy, { plural: "", symbol: "" });
+			list.push(copy);
+			added.push(name);
+		}
+	}
+	return { definitions: result, added, skipped };
 }

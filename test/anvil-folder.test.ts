@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freePath, movedPath, nested } from "../src/anvil-folder";
+import { freePath, movedPath, nested } from "../src/kit/paths";
 
 describe("moving with the Anvil folder", () => {
 	it("maps paths inside the folder", () => {

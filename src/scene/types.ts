@@ -4,7 +4,7 @@
  * its top-left corner: x to the right, y down.
  */
 
-import type { LabelLook, Look, PinSize } from "../look";
+import type { LabelLook, Look, PinShape, PinSize } from "../look";
 
 export interface Point {
 	x: number;
@@ -131,6 +131,12 @@ export interface BlockLandmark {
 	color: string;
 	/** Its pin's size, or null for the scene's. */
 	size: PinSize | null;
+	/** Its pin's outline, or none for the scene's. */
+	pinShape?: PinShape | null;
+	/** Inside its pin, behind the icon, or none for the scene's. */
+	pinBackground?: string;
+	/** Its icon's color (a drawn icon's, not an emoji's or a picture's), or none for the scene's. */
+	iconColor?: string;
 	/** Its label's own settings (when it shows, where, color, background, font, size), over the scene's; none when it has none. */
 	labelLook?: LabelLook | null;
 	/** In a review: still to deal with, or dealt with; null when it isn't in one. */
@@ -228,6 +234,11 @@ export interface Scene {
 	units: string;
 	/** Travel modes offered, by name, as defined in settings. */
 	travel: string[];
+	/**
+	 * The calendar, by name, that measured journeys date their arrival in, with
+	 * Anvil-Chronicles. Left out for its default calendar.
+	 */
+	calendar?: string;
 	/** How big it shows in a note, or null to take the picture's shape. */
 	viewSize: ViewSize | null;
 	/** Where it sits in a note when it's narrower than the note. */

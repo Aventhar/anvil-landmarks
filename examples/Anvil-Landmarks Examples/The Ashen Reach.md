@@ -115,7 +115,7 @@ views:
 ## Halloway Bay
 
 A second scene in the same note: a sea chart of the bay between Port Halloway and
-Lantern Rock. It's named `harbor` with `id:` (**Name for links** in the editor), so
+Lantern Rock. It's named `harbor` with `id:` (**Multi-scene link identifier** in the editor), so
 links can pick it out with a #: `[[The Ashen Reach#harbor]]`. A link without a # still
 means the map above.
 

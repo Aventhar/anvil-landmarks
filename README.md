@@ -53,6 +53,7 @@ route's length, the ground it crosses, and how long each way of traveling takes.
   - [Measure a distance or an area](#measure-a-distance-or-an-area)
   - [Add your own units](#add-your-own-units)
   - [See travel times](#see-travel-times)
+  - [Arrival dates, with Anvil-Chronicles](#arrival-dates-with-anvil-chronicles)
   - [Make some ground slower or faster](#make-some-ground-slower-or-faster)
 - [Exploring, teaching and reviewing](#exploring-teaching-and-reviewing)
   - [Test yourself with study mode](#test-yourself-with-study-mode)
@@ -68,16 +69,16 @@ route's length, the ground it crosses, and how long each way of traveling takes.
   - [Choose an icon](#choose-an-icon)
   - [Use your saved colors](#use-your-saved-colors)
 - [Settings](#settings)
-  - [Viewing](#viewing)
-  - [Editor](#editor)
-  - [Samples](#samples)
-  - [Look](#look)
+  - [Viewing and editing](#viewing-and-editing)
+  - [Style](#style)
   - [Box](#box)
   - [Colors](#colors)
-  - [Measuring](#measuring)
+  - [Units](#units)
   - [Travel](#travel)
-  - [Grids](#grids)
-  - [Import and export](#import-and-export)
+  - [Terrains](#terrains)
+  - [Grid presets](#grid-presets)
+  - [Note properties](#note-properties)
+  - [Samples](#samples)
   - [Files](#files)
 - [Commands](#commands)
 - [Using it with the other Anvil plugins](#using-it-with-the-other-anvil-plugins)
@@ -177,15 +178,18 @@ photo, anything. Steps 5 to 9 use the scene editor, which is on desktop only.
 
    The first line starts the block and says it's a scene. The middle line names the
    picture. The last line ends the block.
+
+   Or, with the cursor where the scene should go, run **Anvil-Landmarks: Insert scene**
+   from the command palette and choose the picture: the command writes the block for you.
 4. **See the scene.** Move the cursor out of the block, or switch to reading view. The
    picture appears in a box with a row of buttons over it, called the toolbar. Drag the
    picture to pan, and use the **Zoom in** and **Zoom out** buttons.
-5. **Open the editor.** Select the pencil button on the toolbar, **Edit scene**. The
+5. **Open the editor.** Select the pencil button on the toolbar, **Edit**. The
    scene editor opens.
 6. **Place a landmark.** Above the picture on the right, select **Add a point** (the
    pin with a plus). Click a spot on the picture. A pin appears there.
-7. **Name it and link it.** On the left, under **Landmark settings**, type a name in
-   **Label**. In **Link**, type the name of a note in double square brackets, such as
+7. **Name it and link it.** On the left, under **Landmark**, type a name in
+   **Pin label text**. In **Link to**, type the name of a note in double square brackets, such as
    `[[Harbor]]`. The note doesn't have to exist yet.
 8. **Save.** Select **Save** at the top. The editor writes your landmark into the
    block, and the scene in your note shows it.
@@ -208,9 +212,9 @@ It follows the note as you resize it.
 Move around a scene to look closely at part of it.
 
 1. Drag the picture to pan. Panning stops at the picture's edges.
-2. Zoom with the toolbar: **Zoom out**, **Zoom in**, or **Fit the whole picture**. The
-   zoom percentage between them is a button too: select it to show the picture at
-   100%.
+2. Zoom with the toolbar: **Zoom out**, **Zoom in**, or **Fit** to see the whole picture,
+   fitted exactly to the viewer. A scene never zooms out past that fit. The zoom
+   percentage between them is a button too: select it to show the picture at 100%.
 3. With a mouse, hold Ctrl (Cmd on a Mac) and turn the wheel to zoom. In a scene's own
    tab, the wheel zooms without Ctrl.
 4. On a touch screen, pinch to zoom and drag to pan.
@@ -219,26 +223,27 @@ Tips:
 
 - **Settings → Anvil-Landmarks → Viewing** has options for where the toolbar sits,
   whether the wheel zooms without Ctrl, and what the middle and right mouse buttons
-  do. See [Viewing settings](#viewing).
+  do. See [Viewing and editing settings](#viewing-and-editing).
 - When the toolbar sits in a strip above or below the picture, the strip also shows
   the pointer's position in picture pixels. That's handy when you type positions by
   hand.
 - Put the toolbar's buttons in the order you like: drag a button onto another. Or
   right-click a button for **Move left**, **Move right** and **Reset toolbar order**,
   or press Alt and an arrow key. Every scene's toolbar follows the same order. The
-  editor's canvas tools and drawing tools can be reordered the same way.
+  editor's picture tools and drawing tools can be reordered the same way.
 
 ### Open a scene in its own tab
 
 A tab of its own gives a scene the whole pane.
 
-1. On the scene's toolbar, select **Open in its own tab** (the arrow out of a box).
+1. On the scene's toolbar, select **Open in tab** (the arrow out of a box).
 
 Or put the cursor inside the scene's block and run **Anvil-Landmarks: Open scene in
 its own tab** from the command palette.
 
-The tab's **More options** menu (the three dots at the top right) has **Edit scene**,
-**Scene sidebar**, **Export scene** and **Export to Canvas**.
+In its own tab, the toolbar's **More** button (the three dots) has **Show scene in
+sidebar**, **Export scene** and **Export scene to Canvas**. The tab's **More options** menu (the three
+dots at the top right) has the same, and **Edit scene**.
 
 ### Open a landmark
 
@@ -264,7 +269,7 @@ A landmark link opens the scene in its own tab, zoomed in on the landmark and ri
 It works in any note, and outside Obsidian too, such as in a chat or a to-do app.
 
 1. Open the landmark's popup, then select the link button (the chain) at its top. In
-   the editor, select the landmark and use **Copy link** under **Link to it**.
+   the editor, select the landmark and use **Copy to clipboard** under **Copy link**.
 2. Paste the link where you want it. In a note, you can give it your own words:
    `[The old mill](obsidian://anvil-landmarks?…)`.
 
@@ -280,7 +285,7 @@ Obsidian's right sidebar. It's the **Landmarks** section of the Anvil sidebar, t
 the Anvil plugins share, and it follows the note you're reading.
 
 1. Select the anvil tab at the top of the right sidebar: it's there whenever an Anvil
-   plugin is installed. Or run **Anvil-Landmarks: Show scene sidebar**, or select the
+   plugin is installed. Or run **Anvil-Landmarks: Show scene in sidebar**, or select the
    anvil button in the left ribbon.
 2. If the note has more than one scene, choose one from **Scene** at the top.
 
@@ -293,12 +298,15 @@ With Anvil-Layouts or Anvil-Tools installed, their sections sit below Scene: see
 
 The Landmarks section's parts are:
 
+- **Landmarks**, first: type in **Find a landmark…** to find one by name; select it to
+  open its popup. The scene glides to center it, or stays put if it's already well in
+  view. For [review comments](#pin-review-comments), it counts open and resolved ones
+  and can hide the resolved ones.
 - **View**: switch between the scene's [views](#make-views). **Save as a view** keeps
   what's shown now under a name. **Default view** sets what the scene goes back to;
-  **Go back** returns to it. **Undo** takes back the last change made from the
-  sidebar, while Obsidian is open.
+  **Go back** returns to it.
 - **Layers**: show, hide, lock and reorder layers, change a layer's opacity, a grid's
-  settings, or fog's color and soft edges, **Remove the layer**, and **Add a grid** from
+  settings, or fog's color and soft edges, **Delete the layer**, and **Add a grid** from
   a preset. Below them, show, hide and lock the scene's overlays, and set their size and
   turn. While a view is shown, settings changed here are that view's own; **Change every
   view** at the top changes the scene's own instead. See
@@ -307,19 +315,18 @@ The Landmarks section's parts are:
   or a radius.
 - **Study**: start [study mode](#test-yourself-with-study-mode).
 - **Tours**: take one of the scene's [tours](#take-and-make-tours).
-- **Landmarks**: type in **Find a landmark…** to find one by name; select it to open
-  its popup. The scene glides to center it, or stays put if it's already well in view. For [review comments](#pin-review-comments), it counts open and
-  resolved ones and can hide the resolved ones.
 
-Changes made in the sidebar are written straight into the note. The sidebar also has
-**Open in its own tab** and, on desktop, **Edit scene** at the top.
+Changes made in the sidebar are written straight into the note. At the top, **Undo**
+(the curved arrow) takes back the last change made from the sidebar, while Obsidian is
+open; its tooltip names the change. Beside it are **Open in its own tab** and, on
+desktop, **Edit scene**.
 
 ## Making and editing scenes
 
 Everything about a scene is kept as plain text in its block. You can change it in the
 scene editor, which is Desktop only, or by typing in the block yourself.
 
-![The scene editor: scene settings on the left, the map on its canvas on the right](docs/scene-editor.jpg)
+![The scene editor: scene settings on the left, the map on the right](docs/scene-editor.jpg)
 
 ### Write a scene block
 
@@ -337,7 +344,9 @@ landmarks:
 ```
 ````
 
-- `picture:` the picture to show, by its name or its full path in the vault.
+- `picture:` the picture to show, by its name or its full path in the vault. To start a
+  block without typing, run **Anvil-Landmarks: Insert scene** and choose a picture: it
+  writes the first three lines at the cursor.
 - `landmarks:` the list of landmarks follows.
 - `- at: 1240, 860` starts one landmark, a point 1240 pixels from the picture's left
   edge and 860 down from its top.
@@ -354,29 +363,34 @@ under it (see [Troubleshooting](#troubleshooting)).
 
 The scene editor is where you place, draw and arrange everything. Desktop only.
 
-1. On the scene's toolbar, select **Edit scene** (the pencil). Or put the cursor in
+1. On the scene's toolbar, select **Edit** (the pencil). Or put the cursor in
    the block, or open the scene's tab, and run **Anvil-Landmarks: Edit scene**.
 2. The editor opens as a dialog over Obsidian. To open it as a separate window or a
    tab instead, change **Open the scene editor as** in
-   [Settings](#editor).
+   [Settings](#viewing-and-editing).
 
 The editor has four parts:
 
 - **At the top left**: the note's name, with **Open the note**, then **Undo**,
   **Redo**, **Revert** and **Save**.
-- **Scene** (the list): **Picture** first, then **Layers**, **Overlays**, **Views**,
-  **Tours** and **Landmarks**. Select anything in the list to change it. Select
-  **Picture** for the scene's own settings.
-- **Settings** for what's selected: **Scene settings**, **Layer settings**,
-  **Landmark settings**, and so on.
-- **Canvas**: the scene itself, with its tools above it.
+- **Scene** (the list): **Scene settings** first, then **Layers**, **Overlays**,
+  **Views**, **Tours** and **Landmarks**. Layers are listed top layer first, as they're
+  drawn, the same as in the scene sidebar, and landmarks under their layers in the same
+  order. Select anything in the list to change it.
+- **Settings** for what's selected, headed **Scene**, **Layer**, **Landmark**, and so
+  on. The scene's start with its **Picture** (type a name,
+  or select the picture button to choose one), its size and how it shows in a note,
+  then **Measuring**, **Travel**, **Style** and **Box**. A landmark's start with its
+  pin (colors, size, shape and icon), then its label, then where it is, then its link,
+  **Copy link**, **Create note**, its review and its other names.
+- **Picture**: the scene itself, with its tools above it.
 
 ### Add points, areas and paths
 
 A landmark is a point (a pin), an area (any outline: a room, a bed, a country), or a
 path (a line through points: a route, a wire).
 
-1. In the editor, above the canvas, choose a tool:
+1. In the editor, above the picture, choose a tool:
    - **Add a point**: click the picture where the pin goes.
    - **Add an area**: click each corner. To finish, click the first corner again,
      double-click, or press Enter.
@@ -396,26 +410,32 @@ To change landmarks you've placed, choose **Select** (the arrow):
 
 ### Change a landmark
 
-Select a landmark in the editor to see its **Landmark settings**:
+Select a landmark in the editor to see its settings, under **Landmark**:
 
-- **Label**: its name, shown beside it. Study mode uses it as the answer.
-- **Also known as**: other names, separated by commas. Study mode counts these as
-  right too.
-- **Link**: a note, such as `[[Port Halloway]]`, or a web address.
-- **Make it a note**: see [Turn a landmark into a note](#turn-a-landmark-into-a-note).
+- **Primary color**: its own color, for its pin and an area's or path's outline, in
+  place of the scene's.
+- **Background color**, **Size** and **Shape**: its pin's own, in place of the scene's.
+  Make a capital bigger than the villages, for example.
 - **Icon**: the icon on its pin. Select the smiley button beside it to choose one. See
   [Choose an icon](#choose-an-icon).
-- **Review**: for [review comments](#pin-review-comments).
-- **Layer**: the layer it belongs to. It shows and hides with that layer.
-- **Place**: where it is. For an area or a path, its measurements.
-- **Terrain** and **Road width**, for areas and paths: see
+- **Icon color**: its icon's own color. Emoji and pictures keep their colors.
+- **Line width**, for a road: see
   [Make some ground slower or faster](#make-some-ground-slower-or-faster).
-- **Shown at zoom**: see [Show something only at some zooms](#show-something-only-at-some-zooms).
-- **Color** and **Pin size**: its own color and pin size, in place of the scene's.
-  Make a capital bigger than the villages, for example.
-- **Label**: a heading with this landmark's own label settings: when it shows, where it
-  sits, its color, background, font and size. Anything you leave empty follows the
-  scene.
+- **Pin label text**: its name, shown beside it. Study mode uses it as the answer.
+- **Label text font**, **Label text color**, **Label text size**, **Label background
+  color**, **Show label** and **Label placement**: its label's own settings. Anything
+  you leave empty follows the scene.
+- **On layer**: the layer it belongs to. It shows and hides with that layer.
+- **Position**: where it is. For an area or a path, its measurements.
+- **Zoom visibility**: see [Show something only at some zooms](#show-something-only-at-some-zooms).
+- **Terrain**, for areas and paths: see
+  [Make some ground slower or faster](#make-some-ground-slower-or-faster).
+- **Link to**: a note, such as `[[Port Halloway]]`, or a web address.
+- **Copy link**: see [Link to a landmark](#link-to-a-landmark).
+- **Create note**: see [Turn a landmark into a note](#turn-a-landmark-into-a-note).
+- **Review**: for [review comments](#pin-review-comments).
+- **Other landmark names**: other names, separated by commas. Study mode counts these
+  as right too.
 
 In a block, these are keys such as `color:`, `size:` (small, medium or large), and
 `label-position:`. The full list is in the [reference](docs/REFERENCE.md#seeing-a-scene).
@@ -426,7 +446,7 @@ A landmark or a layer can show only at some zooms, so small street names appear 
 zoom in and region names fade as you zoom out.
 
 1. In the editor, select the landmark or the layer.
-2. In **Shown at zoom**, type a range, such as `from 150%`, `up to 80%`, or
+2. In **Zoom visibility**, type a range, such as `from 150%`, `up to 80%`, or
    `150% to 400%`.
 3. Leave it empty to show it at every zoom.
 
@@ -434,18 +454,20 @@ A layer's landmarks come and go with it.
 
 ### Change how a scene's landmarks look
 
-Every scene takes its look from **Settings → Anvil-Landmarks → Look** (see
-[Look](#look)). To change one scene only:
+Every scene takes its style from **Settings → Anvil-Landmarks → Style** (see
+[Style](#style)). To change one scene only:
 
-1. In the editor, select **Picture** at the top of the list.
-2. In **Scene settings**, under **Look**, change any of: **Pin size**, **Color**,
-   **Labels** (when labels show), **Label position**, **Lift when pointed at**,
-   **Label color**, **Label background**, **Label font** and **Label size**.
-3. Leave a setting as it is to follow your vault's look. The round arrow beside a
+1. In the editor, select **Scene settings** at the top of the list.
+2. Under **Style**, change any of the scene's defaults for its
+   landmarks: **Scene default primary color**, **background color**, **pin size**,
+   **pin shape**, **icon color**, **lift when pointed at**, **label text font**,
+   **label text color**, **label text size**, **label background color**, **label
+   shadow**, **label visibility** and **label placement**.
+3. Leave a setting as it is to follow your vault's style. The round arrow beside a
    setting you've changed, **Back to the vault's**, returns it to the vault's.
 4. Select **Save**.
 
-Fonts you've imported with Anvil-Tools are offered first under **Label font**.
+Fonts you've imported with Anvil-Tools are offered first under **Scene default label text font**.
 
 ### Frame a scene in a box
 
@@ -453,8 +475,8 @@ A scene shows in a box, which can have a border, rounded corners, a shadow, a ma
 (space between the border and the picture) and a background. The border can even be a
 picture: an ornate frame, a photo mount or a torn edge.
 
-1. In the editor, select **Picture**.
-2. In **Scene settings**, under **Box**, set **Border**, **Border style**, **Border
+1. In the editor, select **Scene settings**.
+2. Under **Box**, set **Border**, **Border style**, **Border
    color**, **Corner radius**, **Shadow**, **Matte** and **Background**.
 3. For a picture frame, select **Choose…** beside **Border picture** and pick the
    picture. **Border picture's corners** says how far in its corners go, and
@@ -470,11 +492,11 @@ To set the box for every scene, use **Settings → Anvil-Landmarks → Box**.
 By default a scene takes its picture's shape, as large as the note allows. To give it
 a fixed size:
 
-1. In the editor, select **Picture**.
-2. In **View size**, type a width and a height, such as `800 x 500`. It keeps that
+1. In the editor, select **Scene settings**.
+2. In **Viewer size**, type a width and a height, such as `800 x 500`. It keeps that
    shape and shrinks for a narrower note. `100% x 500` is the note's full width and
    500 pixels tall.
-3. In **Align**, choose where a scene narrower than the note sits: left, center or
+3. In **Viewer alignment**, choose where a scene narrower than the note sits: left, center or
    right.
 
 In a block, these are `view-size:` and `align:`.
@@ -484,8 +506,8 @@ In a block, these are `view-size:` and `align:`.
 A note can hold several scene blocks, such as a region map and a close-up of its
 harbor. Links mean the note's first scene. To link to another one, give it a name:
 
-1. In the editor, select **Picture**.
-2. In **Name for links**, type a short name, such as `harbor`.
+1. In the editor, select **Scene settings**.
+2. In **Multi-scene link identifier**, type a short name, such as `harbor`.
 3. Select **Save**.
 
 Then add a # and that name to the note's link: windows use
@@ -523,7 +545,7 @@ wiring plan.
 1. In the editor, beside **Layers**, select **Add a picture layer, a drawing or fog**
    and choose **A picture layer…**.
 2. Pick the picture.
-3. In **Layer settings**, give it a **Name**, and set its **Opacity** if you want it
+3. Under **Layer**, give it a **Name**, and set its **Opacity** if you want it
    see-through.
 4. To draw it over the areas and paths (but still under the pins), turn on **On top**.
    To stretch it over the whole picture, turn on **Stretch over the picture**. Together
@@ -538,7 +560,7 @@ A drawing layer lets you draw lines, shapes and text over a scene. Desktop only.
 
 1. In the editor, beside **Layers**, select **Add a picture layer, a drawing or fog**
    and choose **A drawing**.
-2. With the drawing layer selected, choose a drawing tool above the canvas:
+2. With the drawing layer selected, choose a drawing tool above the picture:
    - **Draw lines**: click each point. Click the first again to close the shape.
    - **Draw freehand**: drag to draw.
    - **Draw a rectangle**, **Draw an ellipse**, **Draw a triangle**, **Draw a
@@ -562,7 +584,7 @@ printed on the picture.
 
 1. In the editor, beside **Layers**, select **Add a grid** and choose a preset. Or, in
    the scene sidebar, use **Add a grid**.
-2. In **Layer settings**, change the grid:
+2. Under **Layer**, change the grid:
    - **Cells**: squares, hexes or triangles. **Hexes point** chooses flat or pointy
      hexes.
    - **Drawn as**: lines, or dots at the corners: dot paper for squares, isometric dot
@@ -575,7 +597,7 @@ printed on the picture.
    - **Heavier lines every** (or **Bigger dots every**) few cells.
    - **Measuring on it**: how distance counts on the grid. See below.
    - **Coordinates**: labels each cell, such as A1, or 0101 for hexes.
-3. To line it up by eye, drag the two handles on the canvas: the first moves the grid,
+3. To line it up by eye, drag the two handles on the picture: the first moves the grid,
    the second sizes it to the next cell.
 4. **Save as a preset** keeps this grid to add to other scenes.
 
@@ -583,7 +605,7 @@ printed on the picture.
 diagonals (one, then two), or hex by hex. Measurements then count the grid's cells.
 
 Eight grid presets are built in, isometric dot paper among them. Add and manage your own in
-[Settings → Grids](#grids).
+[Settings → Grid presets](#grid-presets).
 
 ### Add a compass, a legend or a scale bar
 
@@ -592,7 +614,7 @@ Overlays stay put over the view as you zoom and pan.
 1. In the editor, beside **Overlays**, select **Add an overlay**.
 2. Choose **A picture…** (a compass rose, a legend) or **The scale bar**. The scale bar
    picks a round length for the zoom, and shows once the scene has a scale.
-3. Drag the overlay into place on the canvas. It keeps its place from the nearest
+3. Drag the overlay into place on the picture. It keeps its place from the nearest
    corner. Drag a picture's handle to resize it, or the scale bar's handle to set how
    long it can grow.
 4. To turn a picture, such as a compass rose for a map that isn't drawn north up, drag
@@ -718,7 +740,7 @@ anv-landmark-icon: lucide:sprout
 
 For an area or a path, use `anv-landmark-area` or `anv-landmark-path` instead of
 `anv-landmark-at`. Other optional properties include `anv-landmark-icon`, `anv-landmark-layer`,
-`anv-landmark-label`, `anv-landmark-zoom`, `anv-landmark-color` and `anv-landmark-size`. The full list
+`anv-landmark-label`, `anv-landmark-zoom`, `anv-landmark-color`, `anv-landmark-size`, `anv-landmark-pin-shape`, `anv-landmark-pin-background` and `anv-landmark-icon-color`. The full list
 is in the [reference](docs/REFERENCE.md#notes-windows-and-bases).
 
 **Notes from before 1.5.0.** Every property an Anvil plugin reads starts with `anv-`,
@@ -738,10 +760,10 @@ them under their own.
 Tips:
 
 - Placing by numbers is fiddly. It's easier to place the landmark in the editor, then
-  use **Make it a note** (next section). In the editor, you can then drag note
+  use **Create note** (next section). In the editor, you can then drag note
   landmarks like any other; saving writes their new places to their properties.
 - To choose a note's icon without typing, open the note and run
-  **Anvil-Landmarks: Choose this note's landmark icon**.
+  **Anvil-Landmarks: Choose landmark icon**.
 - To take a note off a scene, select it in the editor and use **Take it off the
   scene**. The note stays; only its `anv-landmark-` properties are removed.
 
@@ -771,7 +793,7 @@ it off that scene only.
 Give a landmark a note of its own, to write about it.
 
 1. In the editor, select the landmark.
-2. Under **Make it a note**, select **Make it a note**.
+2. Under **Create note**, select **Create associated note**.
 3. Select **Save**.
 
 A new note is made beside the scene's note. Its name is the landmark's label, its link
@@ -820,7 +842,7 @@ not yet visited.
      Left empty, each note's own.
    - **Show the scene's own landmarks**: also show the landmarks in the block.
 4. Drag a note's landmark to move it. Its `anv-landmark-at` property is rewritten.
-5. To add a note, select **Add a landmark note** on the toolbar, then click where it
+5. To add a note, select **Add note** on the toolbar (the pin with a plus), then click where it
    goes. The new note is already placed on the scene.
 
 ## Measuring and travel
@@ -830,13 +852,13 @@ not yet visited.
 Measurements need a scale: how many pixels make a real length. You set it by drawing a
 line along something you know. Desktop only.
 
-1. In the editor, select **Picture**.
-2. In **Scene settings**, under **Measuring**, select **Calibrate…** beside **Scale**.
-3. On the canvas, draw a line along something whose length you know: a wall, a map's
+1. In the editor, select **Scene settings**.
+2. Under **Measuring**, select **Calibrate…** beside **Scale**.
+3. On the picture, draw a line along something whose length you know: a wall, a map's
    scale bar.
 4. In **How long is this line?**, type its **Length** with a unit, such as `25 m` or
    `36 ft`, and select **Calibrate**.
-5. Optionally, in **Show in**, choose the unit measurements are shown in.
+5. Optionally, in **Measurement units**, choose the unit measurements are shown in.
 6. Select **Save**.
 
 In a block, the scale is a line such as `scale: 50 px = 1 m`.
@@ -858,13 +880,13 @@ Area and path landmarks show their own length, area and perimeter in their popup
 
 Units from millimeters to nautical miles are built in and convert to one another.
 
-1. Open **Settings → Anvil-Landmarks → Measuring**.
-2. Select **Add…** beside **Add a unit** for a unit of length, such as a league of 3 mi,
-   or a unit of its own for an invented world.
-3. Select **Add…** beside **Add a unit of time** for a watch of 4 hours, a turn of 10
+1. Open **Settings → Anvil-Landmarks → Units**.
+2. Select **+** beside **Units** for a unit of length, such as a league of 3 mi, or a
+   unit of its own for an invented world.
+3. Select **Add…** beside **New unit of time** for a watch of 4 hours, a turn of 10
    minutes, or a tenday.
 4. To rename the built-in units (metre for meter, for example) or leave some out of the
-   menus, select **Change…** beside **Built-in units**.
+   menus, select **Edit…** beside **Built-in units**.
 
 ### See travel times
 
@@ -873,21 +895,39 @@ days · Horse 1 day 5 h".
 
 1. Travel modes are kept in **Settings → Anvil-Landmarks → Travel**. Three come with the
    plugin: On foot (3 mph, 8 hours a day), Horse (30 mi a day) and Riverboat (5 knots).
-   Select **Add…** beside **Add a travel mode** to add your own, with a speed in any
-   units and the hours of travel in a day.
-2. In the editor, select **Picture**. Under **Travel** in **Scene settings**, turn on
+   Select **+** beside **Travel** to add your own, with a speed in any units and the
+   hours of travel in a day.
+2. In the editor, select **Scene settings**. Under **Travel**, turn on
    the modes this scene uses. You can give a mode a different speed in this scene.
 3. Select **Save**. Now measure a line or a path, and the panel shows the travel times.
 
 The scene needs a scale for travel times.
 
+### Arrival dates, with Anvil-Chronicles
+
+With Anvil-Chronicles installed, a measured journey can say when you'd arrive, in one
+of your vault's calendars.
+
+1. Measure a line or a path on a scene with travel times.
+2. Under the travel times, **Leaving** starts at today in the calendar. Type another
+   day in any way the calendar writes dates.
+3. **Arriving** gives the day each travel mode gets there. **Copy the figures**
+   includes both.
+
+The day you leave is the first day of travel, and part of a day counts as a whole
+one: a journey of 2 days 3 h arrives on the third day, and a day or less arrives the
+same day. A day of travel is the mode's hours of travel in a day. Dates are in
+Anvil-Chronicles' default calendar. To use another for a scene, in the editor select
+**Scene settings** and choose its **Scene default calendar** under **Travel** (`calendar: Harptos`
+in the block).
+
 ### Make some ground slower or faster
 
 Terrains make travel slower or faster: forest ×2, a road ×0.5, water impassable.
 
-1. Terrains are kept in **Settings → Anvil-Landmarks → Travel**. Six come with the
-   plugin: Road, Forest, Hills, Swamp, Mountains and Water. Select **Add…** beside
-   **Add a terrain** to add your own. A terrain can cost a travel mode differently: a
+1. Terrains are kept in **Settings → Anvil-Landmarks → Terrains**. Six come with the
+   plugin: Road, Forest, Hills, Swamp, Mountains and Water. Select **+** beside
+   **Terrains** to add your own. A terrain can cost a travel mode differently: a
    horse can't cross a swamp, a riverboat moves freely on water.
 2. In the editor, select an area and choose its **Terrain**. Or select a path, choose a
    terrain and a **Road width** to make it a road.
@@ -916,7 +956,7 @@ anatomy.
    **Start**.
 4. At the end, see your score, and go again on the ones you missed.
 
-Only landmarks with labels can be studied. Names under **Also known as** count as right
+Only landmarks with labels can be studied. Names under **Other landmark names** count as right
 too.
 
 ### Take and make tours
@@ -926,7 +966,7 @@ story's journey.
 
 To take a tour:
 
-1. On the scene's toolbar, select **Take a tour of the scene** (the route button), or
+1. On the scene's toolbar, select **Tour** (the route button), or
    select a tour in the scene sidebar.
 2. Each stop glides into view, ringed, with its words beside it. Use **Back** and
    **Next**, or the left and right arrow keys.
@@ -1012,7 +1052,7 @@ Pin numbered comments to a screenshot or a mockup, and mark them resolved as the
 dealt with.
 
 1. In the editor, add a point where the comment applies, and type the comment in its
-   **Label**.
+   **Pin label text**.
 2. Under **Review**, choose **Open**, and type a number to show on its pin.
 3. Select **Save**.
 4. Later, click the comment and select **Resolve** in its popup. Resolved comments fade.
@@ -1030,8 +1070,8 @@ can list the open ones.
 Pack a scene into one file to send to someone, or to move it to another vault.
 
 1. Put the cursor in the scene's block, or open its tab, and run
-   **Anvil-Landmarks: Export scene**. Or use **Export scene** in the tab's
-   **More options** menu.
+   **Anvil-Landmarks: Export scene**. Or, in the scene's tab, use **Export scene** in
+   the toolbar's **More** menu.
 2. Give it a **Name**. Choose whether to include **The rest of the note** and its
    landmark notes. Select **Export**.
 3. A `.scene.json` file is saved to the `Exports` folder inside the Anvil folder. It
@@ -1051,8 +1091,8 @@ one with the same name but different contents gets a new name.
 
 Turn a scene into an Obsidian canvas, to plan around it.
 
-1. Run **Anvil-Landmarks: Export scene to Canvas**, or use **Export to Canvas** in the
-   scene tab's **More options** menu.
+1. Run **Anvil-Landmarks: Export scene to Canvas**, or, in the scene's tab, use
+   **Export scene to Canvas** in the toolbar's **More** menu.
 2. Give it a **Name**. Choose whether to bring the **Layers** shown now and the
    **Tours** (as arrows from stop to stop), and whether to **Open it**. Select
    **Export**.
@@ -1066,8 +1106,7 @@ landmark's card is its note. Landmarks on hidden layers are left out.
 Lay a canvas out over a map, then turn it into a scene.
 
 1. Open the canvas and run **Anvil-Landmarks: Import scene from Canvas**. Or
-   right-click the canvas in the file list and choose **Make a scene from this
-   canvas**.
+   right-click the canvas in the file list and choose **Import scene from Canvas**.
 2. A new note with the scene is made beside the canvas, and opens.
 
 The biggest picture becomes the scene's picture. Other pictures become layers, groups
@@ -1087,7 +1126,7 @@ BMP).
 
 You can also type an icon: `lucide:anchor` for one of Obsidian's icons, an emoji, or
 `image:Icons/tower.png` for a picture in your vault. The glyph picker also opens from a
-travel mode's icon in Settings, and from **Choose this note's landmark icon** on a note
+travel mode's icon in Settings, and from **Choose landmark icon** on a note
 landmark.
 
 ### Use your saved colors
@@ -1095,23 +1134,31 @@ landmark.
 Every color field offers the named colors you keep, the same palette shared by every
 Anvil plugin.
 
-1. Add colors in **Settings → Anvil-Landmarks → Colors** with **Add color**, and name
-   them.
-2. In any color field (a landmark's color, the look, a grid), pick a named color from
+1. Add colors in **Settings → Anvil-Landmarks → Colors** with **+**, and name them.
+2. In any color field (a landmark's color, the style, a grid), pick a named color from
    the top of the picker.
 3. Change the color in Settings later, and every scene using it follows.
 
 A scene keeps the color itself too, so it still looks right if copied to another vault.
-Deleting a color from the palette keeps every scene's look as it was.
+Deleting a color from the palette keeps every scene's style as it was.
+
+To take your named colors to another vault, select **Export** beside **Export and
+import colors**, at the end of the Colors list. A file is saved in the `Exports` folder.
+In the other vault, select **Import…** there and choose it. Importing adds the colors
+that vault lacks; one whose name it uses for another color comes in as "Name
+(imported)", so nothing there changes.
 
 ## Settings
 
 Open **Settings → Anvil-Landmarks**. Settings are grouped as below, in the order they
-appear.
+appear. The lists of things you make (units, travel modes, terrains and grid presets)
+each end with their own **Export and import** row, and each of their rows has icon
+buttons: the pencil edits it, the copy duplicates it, and the trash can deletes it,
+after asking.
 
-### Viewing
+### Viewing and editing
 
-- **Toolbar**: where a scene's zoom buttons sit. **Over the picture** takes no room;
+- **Toolbar**: where a scene's toolbar sits. **Over the picture** takes no room;
   **In a strip above it** or **In a strip below it** never covers the picture and also
   shows the pointer's position. Default: Over the picture.
 - **Wheel in notes**: in a note, whether the mouse wheel zooms only with Ctrl or Cmd
@@ -1121,39 +1168,39 @@ appear.
   middle click fits the whole picture, or nothing. Default: Pan.
 - **Right mouse button**: dragging with the right button pans the picture, in place of
   the right-click menu, or nothing. Default: Nothing.
-
-### Editor
-
 - **Open the scene editor as**: Desktop only. **A dialog over Obsidian** closes when
   you're done; **A separate window** can sit beside the note; **A tab** sits among
   your notes. Default: A dialog over Obsidian.
 
-### Samples
-
-- **Sample scenes**: **Install…** downloads five finished scenes, with their notes,
-  into a folder you choose. See [Try the sample scenes](#try-the-sample-scenes).
-
-### Look
+### Style
 
 How landmarks look in every scene. Each one left empty follows your theme. A scene can
 change any of these for itself in the editor, and a landmark can have its own.
 
+- **Primary color**: pins, dots, and the outlines of areas and paths. Default: your
+  theme's accent color.
+- **Background color**: inside pins, behind their icons. Default: your theme's
+  background.
 - **Pin size**: pins and their icons, the same size on screen at any zoom. Default:
   Medium.
-- **Color**: pins, dots, and the outlines of areas and paths. Default: your theme's
-  accent color.
-- **Labels**: when labels show: Always, When pointed at, When clicked, or Never.
-  Popups always show the name. Default: Always.
-- **Label position**: where labels sit around their pins: Bottom, or any other side or
-  corner. Default: Bottom.
+- **Pin shape**: round, a map pin, square, diamond, or a triangle pointing up or down.
+  Default: Round.
+- **Icon color**: pins' drawn icons. Emoji and pictures keep their own colors.
+  Default: your theme's text color.
 - **Lift when pointed at**: pins grow a little and cast a deeper shadow when pointed
   at. Default: on.
-- **Label color**: the labels' text. Default: your theme's text color.
-- **Label background**: behind labels, or none, so they sit on the picture with a faint
-  halo. Default: your theme's background.
-- **Label font**: fonts from Anvil-Tools' Import fonts tool come first. Default: your
-  theme's interface font.
-- **Label size**: in pixels. Default: your theme's small text size.
+- **Label text font**: fonts from Anvil-Tools' Import fonts tool come first. Default:
+  your theme's interface font.
+- **Label text color**: the labels' text. Default: your theme's text color.
+- **Label text size**: in pixels. Default: your theme's small text size.
+- **Label background color**: behind labels, or none, so they sit on the picture with
+  a faint halo. Default: your theme's background.
+- **Label shadow**: a soft shadow under labels, or a faint halo with no background.
+  Default: on.
+- **Label visibility**: when labels show: Always, When pointed at, When clicked, or
+  Never. Popups always show the name. Default: Always.
+- **Label placement**: where labels sit around their pins: Bottom, or any other side or
+  corner. Default: Bottom.
 
 ### Box
 
@@ -1177,40 +1224,66 @@ these for itself in the editor.
 
 ### Colors
 
-- Your named colors, shared by every Anvil plugin. **Add color** adds one. Change a
-  color or its name here, and everything using it follows. Deleting one asks first, and
-  keeps every look as it was.
+- Your named colors, shared by every Anvil plugin. **+** adds one. Change a color or
+  its name here, and everything using it follows. Deleting one asks first, and keeps
+  every scene's style as it was.
+- **Export and import colors**: **Export** saves your named colors to a file in the
+  `Exports` folder; **Import…** adds a file's colors to yours, keeping your own.
 
-### Measuring
+### Units
 
+- **+** adds a unit of length, such as a league of 3 mi, or a unit of its own for an
+  invented world.
 - **Decimal places**: how exactly measurements are written. Automatic shows fewer the
   bigger the number: 3.25 m, 42.6 m, 1,200 km. Default: Automatic.
-- **Built-in units**: the units of length that come with the plugin. **Change…** lets
+- **Built-in units**: the units of length that come with the plugin. **Edit…** lets
   you rename them or leave some out of the menus.
 - Your own units, each with buttons to edit or delete it.
-- **Add a unit**: **Add…** adds a unit of length, such as a league of 3 mi.
-- **Built-in units of time**: **Change…** works as for lengths.
+- **Built-in units of time**: **Edit…** works as for lengths.
 - Your own units of time.
-- **Add a unit of time**: **Add…** adds one, such as a watch of 4 h.
+- **New unit of time**: **Add…** adds one, such as a watch of 4 h.
+- **Export and import units**: **Export** saves your own units and units of time to a
+  file in the `Exports` folder; **Import…** adds a file's units to yours.
+
+Renaming a unit keeps the name, plural and symbol it had working: scenes and speeds
+written with them still find it, and your units defined from it follow it.
 
 ### Travel
 
-- Your travel modes, each with its speed and hours of travel a day, and buttons to edit
-  or delete it. Default: On foot, Horse and Riverboat.
-- **Add a travel mode**: **Add…** adds one, with a speed in any units, such as 3 mph,
-  30 mi per day or 5 knots.
-- Your terrains, each with its cost, and buttons to edit or delete it. Default: Road,
-  Forest, Hills, Swamp, Mountains and Water.
-- **Add a terrain**: **Add…** adds one: ground that slows or speeds travel, or that a
-  mode can't cross.
+- Your travel modes, each with its speed and hours of travel a day. **+** adds one,
+  with a speed in any units, such as 3 mph, 30 mi per day or 5 knots. Default: On foot,
+  Horse and Riverboat.
+- **Export and import travel modes**: **Export** saves them to a file in the `Exports`
+  folder; **Import…** adds a file's travel modes to yours.
 
-### Grids
+Renaming a travel mode keeps its old name working in the scenes that list it, and the
+terrains' costs for it follow it.
 
-- **Built-in presets**: lists the eight built-in grids (squares, graph paper, dot paper, isometric dot paper
-  and hexes in a few sizes).
-- Your own grid presets, each with buttons to edit or delete it.
-- **Add a grid preset**: **Add…** keeps a grid's cells, size and style under a name.
-  You can also save a scene's grid as a preset from the editor.
+### Terrains
+
+- Your terrains, each with its cost. **+** adds one: ground that slows or speeds
+  travel, or that a mode can't cross. Default: Road, Forest, Hills, Swamp, Mountains
+  and Water.
+- **Export and import terrains**: **Export** saves them to a file in the `Exports`
+  folder; **Import…** adds a file's terrains to yours.
+
+Renaming a terrain keeps its old name working for the areas, roads and notes that use
+it.
+
+### Grid presets
+
+- **+** keeps a grid's cells, size and style under a name. You can also save a scene's
+  grid as a preset from the editor.
+- **Built-in presets**: lists the eight built-in grids (squares, graph paper, dot
+  paper, isometric dot paper and hexes in a few sizes).
+- Your own grid presets.
+- **Export and import grid presets**: **Export** saves your own to a file in the
+  `Exports` folder; **Import…** adds a file's grid presets to yours.
+
+Importing never changes what you have: a thing you have already is skipped, and one
+whose name you use for something else comes in as "Name (imported)". Files exported by
+versions before 1.8.0, which held several lists in one `.units.json` file, still
+import: each list's **Import…** takes its own part of the file.
 
 ### Note properties
 
@@ -1219,15 +1292,13 @@ these for itself in the editor.
 - **On**, **At**, **Area**, **Path** and the rest: each property's own name. Left
   empty, it's the prefix and its name, such as `anv-landmark-on`. Changed, the name it
   had still works in your notes, until **Rename old landmark properties** updates
-  them. A name another property has, or one with spaces, quotes or `: # [ ] { } ,`,
-  isn't taken.
+  them. A name is taken when you leave the field. A name another property has, or one
+  with spaces, quotes or `: # [ ] { } ,`, isn't taken, and the row says why.
 
-### Import and export
+### Samples
 
-- **Units, travel modes, terrains and grids**: **Export…** saves some or all of your
-  units, units of time, travel modes, terrains and grid presets to a file in the
-  `Exports` folder. **Import…** reads one. Importing never replaces yours without
-  asking.
+- **Sample scenes**: **Install…** downloads five finished scenes, with their notes,
+  into a folder you choose. See [Try the sample scenes](#try-the-sample-scenes).
 
 ### Files
 
@@ -1237,7 +1308,8 @@ these for itself in the editor.
   Anvil-Tools isn't installed or is off. Default: on.
 - **Anvil folder**: where Anvil-Landmarks keeps drawings (`Drawings`), exports
   (`Exports`) and samples (`Samples`), and reads icon pictures (`Vectors` and
-  `Raster`). Changing it moves the drawings and samples. Default: `Anvil`.
+  `Raster`). It's taken when you leave the field. Changing it moves the drawings and
+  samples. Default: `Anvil`.
 
 ## Commands
 
@@ -1247,13 +1319,14 @@ block.
 
 | Command | What it does |
 |---|---|
-| Anvil-Landmarks: Show scene sidebar | Opens the scene sidebar for the note you're reading. |
+| Anvil-Landmarks: Show scene in sidebar | Opens the Anvil sidebar's Landmarks section, on the scene the cursor is in or the scene in the open tab. |
 | Show Anvil sidebar | Opens the Anvil sidebar. It's offered by one Anvil plugin at a time, so its name starts with whichever that is. Also the anvil button in the left ribbon. |
+| Anvil-Landmarks: Insert scene | Asks for a picture, then writes a scene block for it where the cursor is. |
 | Anvil-Landmarks: Open scene in its own tab | Opens the scene the cursor is in, in a tab of its own. |
 | Anvil-Landmarks: Edit scene | Opens the scene editor on the scene the cursor is in, or the scene in the open tab. Desktop only. |
 | Anvil-Landmarks: Export scene | Saves the scene, with its pictures and drawings, as one file you can share. |
 | Anvil-Landmarks: Export scene to Canvas | Makes a canvas from the scene. |
-| Anvil-Landmarks: Choose this note's landmark icon | Opens the glyph picker for a note that's placed on a scene. |
+| Anvil-Landmarks: Choose landmark icon | Opens the glyph picker for a note that's placed on a scene. |
 | Anvil-Landmarks: Rename old landmark properties | Gives notes from before 1.5.0 the new `anv-landmark-` property names, and updates bases that name the old ones. Asks first. |
 | Anvil-Landmarks: Import scene from Canvas | Makes a scene from the open canvas, or one you choose. |
 | Anvil-Landmarks: Import scene | Brings in a scene file someone sent you. |
@@ -1336,7 +1409,7 @@ leaves skipped parts out, and asks first.
 **The scene says its landmarks may sit in the wrong places.**
 The picture's size has changed since the scene was made (for example, you replaced it
 with a bigger copy). Positions are in picture pixels, so they no longer match. Use the
-original picture, or in the editor, select **Picture** and use **Use the picture's
+original picture, or in the editor, select **Scene settings** and use **Use the picture's
 size**, then move the landmarks.
 
 **My note doesn't show up on the scene.**
@@ -1347,7 +1420,7 @@ notes name the scene but can't be placed, and why.
 
 **A landmark doesn't show.**
 It may be on a hidden layer, under fog, set to show only at some zooms, or outside the
-picture. Check its **Layer** and **Shown at zoom** in the editor, and the scene's view.
+picture. Check its **On layer** and **Zoom visibility** in the editor, and the scene's view.
 
 **A window says "there's no such note" or "it has no scene".**
 The note after `show:` must exist and hold a scene. Use its exact name in double square
@@ -1390,11 +1463,11 @@ Anvil-Landmarks changes your notes only when you ask it to:
 - **Changes in the scene sidebar** (views, layers, the default view) are written into
   the scene's block.
 - **Moving a note landmark in a base** rewrites its `anv-landmark-at`.
-- **Choose this note's landmark icon** writes that note's `anv-landmark-icon`.
+- **Choose landmark icon** writes that note's `anv-landmark-icon`.
 - **Rename old landmark properties** renames notes' `landmark-` properties to
   `anv-landmark-`, and the same names in your bases, after asking. Writing to a note
   for any of the reasons above also renames its old properties.
-- **Import scene**, **Import scene from Canvas**, **Make it a note** and installing the
+- **Import scene**, **Import scene from Canvas**, **Create note** and installing the
   samples add new notes. A file already there is never replaced.
 
 It creates files in the Anvil folder, `Anvil` unless you change it:

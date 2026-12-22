@@ -1,5 +1,5 @@
 /**
- * Writing an edited scene back into its note, and asking about unsaved changes.
+ * Writing an edited scene back into its note.
  *
  * The block is rewritten through anvil-kit's processNote, so typing not yet saved in
  * the note survives and Obsidian's undo works. Before writing, the block is checked
@@ -8,7 +8,7 @@
  */
 
 import { settled } from "../scene/view-settings";
-import { App, MarkdownView, Modal, Setting, TFile } from "obsidian";
+import { App, MarkdownView, TFile } from "obsidian";
 import { processNote } from "../kit/notes";
 import { SceneFence, findSceneFences } from "../scene/fences";
 import { Scene } from "../scene/types";
@@ -84,94 +84,4 @@ export async function writeSceneToNote(
 		return replaceFence(text, fence, source);
 	});
 	return result;
-}
-
-export type UnsavedChoice = "save" | "discard" | "keep";
-
-/**
- * Save, Discard or Keep editing. Closing the question any other way (Escape, a click
- * outside) keeps editing: nothing is lost by asking again.
- */
-export function askUnsaved(app: App, message: string): Promise<UnsavedChoice> {
-	return new Promise((resolve) => new UnsavedModal(app, message, resolve).open());
-}
-
-class UnsavedModal extends Modal {
-	private choice: UnsavedChoice = "keep";
-
-	constructor(
-		app: App,
-		private message: string,
-		private resolve: (choice: UnsavedChoice) => void
-	) {
-		super(app);
-	}
-
-	onOpen(): void {
-		this.titleEl.setText("Unsaved changes");
-		this.contentEl.createEl("p", { text: this.message });
-		const pick = (choice: UnsavedChoice): void => {
-			this.choice = choice;
-			this.close();
-		};
-		new Setting(this.contentEl)
-			.addButton((b) => b.setButtonText("Keep editing").onClick(() => pick("keep")))
-			.addButton((b) => b.setButtonText("Discard").setDestructive().onClick(() => pick("discard")))
-			.addButton((b) => b.setButtonText("Save").setCta().onClick(() => pick("save")));
-	}
-
-	onClose(): void {
-		this.contentEl.empty();
-		this.resolve(this.choice);
-	}
-}
-
-export interface Question {
-	title: string;
-	message: string;
-	/** The button that goes ahead: "Save anyway", "Discard". */
-	yes: string;
-	/** Going ahead throws something away, so the button says so. */
-	destructive?: boolean;
-}
-
-/**
- * A yes or no question, as an Obsidian dialog in the window in use. Unlike the
- * system's, it doesn't stop Obsidian while it waits. Closing it any other way
- * (Escape, a click outside, Cancel) is no.
- */
-export function ask(app: App, question: Question): Promise<boolean> {
-	return new Promise((resolve) => new QuestionModal(app, question, resolve).open());
-}
-
-class QuestionModal extends Modal {
-	private answer = false;
-
-	constructor(
-		app: App,
-		private question: Question,
-		private resolve: (yes: boolean) => void
-	) {
-		super(app);
-	}
-
-	onOpen(): void {
-		this.titleEl.setText(this.question.title);
-		this.contentEl.createEl("p", { text: this.question.message });
-		new Setting(this.contentEl)
-			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
-			.addButton((b) => {
-				b.setButtonText(this.question.yes).onClick(() => {
-					this.answer = true;
-					this.close();
-				});
-				if (this.question.destructive) b.setDestructive().setCta();
-				else b.setCta();
-			});
-	}
-
-	onClose(): void {
-		this.contentEl.empty();
-		this.resolve(this.answer);
-	}
 }

@@ -37,6 +37,8 @@ export function bakeColorIn(look: Look, presets: GridPreset[], color: PaletteCol
 		return next;
 	};
 	look.color = bake(look.color);
+	look.pinBackground = bake(look.pinBackground);
+	look.iconColor = bake(look.iconColor);
 	look.labelColor = bake(look.labelColor);
 	look.labelBackground = bake(look.labelBackground);
 	for (const preset of presets) preset.color = bake(preset.color);

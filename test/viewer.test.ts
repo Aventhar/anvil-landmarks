@@ -57,10 +57,10 @@ describe("the camera", () => {
 	const picture = { width: 2000, height: 1000 };
 	const view = { width: 800, height: 600 };
 
-	it("fits the whole picture, centered, with a margin", () => {
+	it("fits the whole picture exactly, centered", () => {
 		const camera = fit(picture, view);
-		expect(camera.zoom).toBeCloseTo(768 / 2000);
-		expect(camera.x).toBeCloseTo(16);
+		expect(camera.zoom).toBeCloseTo(800 / 2000);
+		expect(camera.x).toBeCloseTo(0);
 		expect(camera.y).toBeCloseTo((600 - 1000 * camera.zoom) / 2);
 	});
 
@@ -80,14 +80,14 @@ describe("the camera", () => {
 		expect(toPicture(after, at).y).toBeCloseTo(before.y);
 	});
 
-	it("limits zoom: out to half the fitted size, in to 800% or more for a tiny picture", () => {
+	it("limits zoom: out to the exact fit and no further, in to 800% or more for a tiny picture", () => {
 		const limits = zoomLimits(picture, view);
-		expect(limits.min).toBeCloseTo(fit(picture, view).zoom / 2);
+		expect(limits.min).toBeCloseTo(fit(picture, view).zoom);
 		expect(limits.max).toBe(8);
 		expect(clampZoom(20, limits)).toBe(8);
 		expect(clampZoom(0.001, limits)).toBeCloseTo(limits.min);
 		const tiny = zoomLimits({ width: 20, height: 20 }, view);
-		expect(tiny.min).toBe(0.5);
+		expect(tiny.min).toBeCloseTo(fit({ width: 20, height: 20 }, view).zoom);
 		expect(tiny.max).toBeCloseTo(fit({ width: 20, height: 20 }, view).zoom * 2);
 	});
 

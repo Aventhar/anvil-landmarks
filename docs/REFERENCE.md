@@ -46,6 +46,7 @@ pinned where they apply.</td>
    ```
    ````
 
+   (Or run **Insert scene** and choose the picture: it writes the block at the cursor.)
    That's a scene: zoom with the toolbar (or Ctrl or ⌘ and the wheel) and drag to
    pan. **Open scene in its own tab** gives it the whole pane.
 3. **Mark it up.** On desktop, the toolbar's pencil (or the command **Edit scene**)
@@ -53,7 +54,7 @@ pinned where they apply.</td>
    views and tours there, and **Save** writes them into the block. Or write them in
    the block yourself: everything the editor makes is plain text you can read.
 4. **Use it.** The toolbar measures, quizzes you on the landmarks, takes tours,
-   compares two views and clears fog; **Show scene sidebar** puts the scene's views,
+   compares two views and clears fog; **Show scene in sidebar** puts the scene's views,
    layers and landmarks beside it.
 
 On phones and tablets, scenes are for viewing and using: zoom, pan, popups, views,
@@ -80,20 +81,23 @@ editor and drawing are desktop only.
   a font you've imported with Anvil-Tools, or your own picture
   (`image:Icons/tower.png`: SVG, PNG, JPEG, GIF, WebP, AVIF or BMP). Type one, or
   choose it in the glyph picker: the smiley button beside the editor's Icon field, a
-  travel mode's Icon, or the command **Choose this note's landmark icon** on a note
+  travel mode's Icon, or the command **Choose landmark icon** on a note
   landmark. Click or
   tap one, or press Enter on it, for its popup: its name, other names, and its link
   to a note or a web page.
 - **Areas and paths**: an area is any outline (a room, a country, a face), a path a
   line through points (a route, a wire). Pointing at one lights it up, and its label
   sits in its middle or halfway along.
-- **Look**: pin size and color, when labels show (always, when pointed at, when
-  clicked, or never), where labels sit (below the pin, or any side or corner), the
-  lift when pointed at, and labels' color, background, font and size, with the fonts
+- **Look**: pin size, shape (round, a map pin's teardrop with its tip on the spot,
+  square, diamond, or a triangle pointing up or down: `pin-shape:`), color and
+  background, icon color, when labels show (always,
+  when pointed at, when clicked, or never), where labels sit (below the pin, or any
+  side or corner), the lift when pointed at, and labels' color, background, shadow
+  (`label-shadow: false` for none), font and size, with the fonts
   from Anvil-Tools' Import fonts tool offered. Set for every scene in Settings,
   changed for one scene in the editor (`look:` in its block, such as
   `label-position: top-right`), and any landmark can have its own: a color and pin
-  size (`color:` and `size:` small, medium or large), and its label's own settings
+  size (`color:` and `size:` small, medium or large), a pin shape (`pin-shape:`), a pin background and icon color (`pin-background:`, `icon-color:`), and its label's own settings
   under Label in the editor (`label-shown`, `label-position`, `label-color`,
   `label-background`, `label-font`, `label-size`). On a note, each is the same name
   with `anv-landmark-` in front: `anv-landmark-color`, `anv-landmark-label-position` and so on.
@@ -126,7 +130,7 @@ editor and drawing are desktop only.
   area** and **Add a path** trace new ones point by point; a selected area or path has
   handles to drag its points, add more, or Alt-click one away. Note
   landmarks move and change the same way, written to their properties on Save, and
-  **Make it a note** turns a block landmark into a note of its own.
+  **Create note** turns a block landmark into a note of its own.
 - **Drawing layers** (desktop, in the editor): add a drawing from the Layers heading,
   then draw on it with lines (click point by point; click the first again to close),
   freehand, rectangles, ellipses, triangles and hexagons (Shift for even sides), and
@@ -203,7 +207,7 @@ editor and drawing are desktop only.
   `anv-landmark-on: "[[My map]]"` and `anv-landmark-at: [1240, 860]` (or `anv-landmark-area`,
   `anv-landmark-path`; and optionally
   `anv-landmark-icon`, `anv-landmark-layer`, `anv-landmark-label`, `anv-landmark-zoom`,
-  `anv-landmark-color`, `anv-landmark-size`, `anv-landmark-label-shown`, `anv-landmark-label-position`,
+  `anv-landmark-color`, `anv-landmark-size`, `anv-landmark-pin-shape`, `anv-landmark-pin-background`, `anv-landmark-icon-color`, `anv-landmark-label-shown`, `anv-landmark-label-position`,
   `anv-landmark-label-color`, `anv-landmark-label-background`, `anv-landmark-label-font`,
   `anv-landmark-label-size`, `anv-landmark-status`, `anv-landmark-number`). It shows like any landmark,
   and its popup shows the note. Bases, search and the graph see them as ordinary
@@ -211,8 +215,8 @@ editor and drawing are desktop only.
   `"[[My map#harbor]]"`. On several scenes, `anv-landmark-on` and `anv-landmark-at` (or
   `anv-landmark-area`, `anv-landmark-path`) are lists matched by order, one entry per scene;
   the other properties are shared by all of them.
-- **Several scenes in one note**: a scene block can have an `id` (**Name for links**
-  in the editor), named after a # in links: `show: "[[Saltmarsh#harbor]]"`. A link
+- **Several scenes in one note**: a scene block can have an `id` (**Multi-scene link
+  identifier** in the editor), named after a # in links: `show: "[[Saltmarsh#harbor]]"`. A link
   without a # means the note's first scene.
 - **Links to a landmark**: **Copy link** in a landmark's popup (the chain button) or
   in the editor copies an `obsidian://anvil-landmarks?…` link. It opens the scene in
@@ -262,6 +266,10 @@ editor and drawing are desktop only.
   of time (a watch of 4 h). A scene picks its modes, and measured lines and paths say
   how long each takes: "On foot 2 days · Horse 1 day 5 h". Share units, modes,
   terrains and grids with Settings → Import and export.
+- **Arrival dates**: with Anvil-Chronicles installed, the measure panel takes a day to
+  leave on (today, to begin with) and says the day each mode arrives, in the
+  default calendar or the scene's own (`calendar:`, under Travel in Scene settings).
+  The day you leave counts as the first, and part of a day as a whole one.
 - **Terrain costs**: terrains in Settings (forest ×2, a road ×0.5, water impassable,
   with a travel mode's own cost where it differs). Give an area a terrain, or a path
   one and a width to make it a road, and a measured route counts each stretch at its
@@ -445,7 +453,7 @@ It writes to notes only when you ask it to:
   the note.
 - **Clearing fog** writes the layer's `cleared:` list, and brushing writes its strokes
   file.
-- **Choose this note's landmark icon** writes that note's `anv-landmark-icon`.
+- **Choose landmark icon** writes that note's `anv-landmark-icon`.
 - **Rename old landmark properties** renames notes' `landmark-` properties (from before
   1.5.0) to `anv-landmark-`, and the same names in bases, after asking. Old names are
   read either way, and a note's are renamed whenever Anvil-Landmarks writes to it.

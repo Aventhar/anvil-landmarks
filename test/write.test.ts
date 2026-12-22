@@ -4,7 +4,7 @@ import { join } from "path";
 import { findSceneFences } from "../src/scene/fences";
 import { readSceneBlock } from "../src/scene/read";
 import { Scene } from "../src/scene/types";
-import { replaceFence, writeScene, yamlString } from "../src/scene/write";
+import { newSceneBlock, replaceFence, writeScene, yamlString } from "../src/scene/write";
 
 const scene = (source: string): Scene => {
 	const { block, problems } = readSceneBlock(source);
@@ -45,6 +45,7 @@ describe("writeScene", () => {
 			"grid: hex 70 offset 10,5",
 			"units: mi",
 			"travel: [On foot, \"Cart, laden\"]",
+			"calendar: Harptos",
 			"view-size: 800 x 400",
 			"align: left",
 			"layers:",
@@ -115,5 +116,19 @@ describe("replaceFence", () => {
 	it("closes a block left open", () => {
 		const note = "```anvil-landmarks\npicture: a.png";
 		expect(replaceFence(note, findSceneFences(note)[0], "picture: b.png\n")).toBe("```anvil-landmarks\npicture: b.png\n```");
+	});
+});
+
+describe("a new scene block", () => {
+	it("names the picture, and reads back as a scene of it", () => {
+		const text = newSceneBlock("Maps/Saltmarsh: harbor.png", { line: 3, ch: 0 });
+		expect(text).toBe('```anvil-landmarks\npicture: "Maps/Saltmarsh: harbor.png"\n```\n');
+		const [fence] = findSceneFences(text);
+		expect(scene(fence.source).picture).toBe("Maps/Saltmarsh: harbor.png");
+	});
+
+	it("starts on a line of its own", () => {
+		expect(newSceneBlock("map.png", { line: 2, ch: 5 }).startsWith("\n\n```")).toBe(true);
+		expect(newSceneBlock("map.png", { line: 0, ch: 0 }).startsWith("\n```")).toBe(true);
 	});
 });

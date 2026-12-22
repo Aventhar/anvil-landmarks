@@ -10,7 +10,7 @@ import { fontFamilyCss } from "../kit/glyphs";
 import { BlockLandmark, LandmarkIcon, LandmarkShape, Point } from "../scene/types";
 import { anchorOf, pointsAttr } from "./shapes";
 import { landmarkName } from "../editor/draft";
-import { PIN_PIXELS, labelLookCss } from "../look";
+import { PIN_PIXELS, labelLookCss, pinShapeClasses } from "../look";
 
 /** The icon a landmark without one is drawn with, and one whose icon can't be found. */
 export const DEFAULT_ICON = "map-pin";
@@ -76,6 +76,13 @@ export function drawMark(parent: HTMLElement, landmark: BlockLandmark, key: stri
 	placeMark(mark, anchorOf(shape));
 	if (landmark.color) mark.setCssProps({ "--lm-mark-color": landmark.color });
 	if (landmark.size) mark.setCssProps({ "--lm-mark-pin": `${PIN_PIXELS[landmark.size].pin}px`, "--lm-mark-icon": `${PIN_PIXELS[landmark.size].icon}px` });
+	if (landmark.pinBackground) mark.setCssProps({ "--lm-mark-pin-background": landmark.pinBackground });
+	if (landmark.iconColor) mark.setCssProps({ "--lm-mark-icon-color": landmark.iconColor });
+	// Its own pin shape, over the scene's.
+	if (landmark.pinShape) {
+		mark.addClass("has-pin-shape");
+		for (const [cls, on] of Object.entries(pinShapeClasses("is-pin", landmark.pinShape))) mark.toggleClass(cls, on);
+	}
 	const point = shape.kind === "point";
 	if (point || landmark.icon) {
 		const pin = mark.createDiv({ cls: "lm-mark-pin", attr: { "aria-hidden": "true" } });

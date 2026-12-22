@@ -4,8 +4,12 @@
  * format and every choice about where things go are in scene-package.ts.
  */
 
-import { App, FuzzySuggestModal, Modal, Notice, Setting, TFile, normalizePath } from "obsidian";
-import { freePath } from "../anvil-folder";
+import { App, ButtonComponent, Modal, Notice, Setting, TFile, normalizePath } from "obsidian";
+import { freePath } from "../kit/paths";
+import { plural } from "../kit/text";
+import { ensureFolder } from "../kit/vault-files";
+import { FolderSuggest, VaultFileModal } from "../kit/ui/pickers";
+import { enterSubmits, focusFirst } from "../kit/ui/windows";
 import { Definitions, applyImport, planImport } from "../measure/exchange";
 import { findSceneFences } from "../scene/fences";
 import { NOTE_PROPERTIES, keepOnlyPlace, renameOldProperties, withDefaultNames } from "../scene/note-landmark";
@@ -47,13 +51,6 @@ export interface SceneExchangeHost {
 	definitions(): Definitions;
 	/** Saves the units and travel modes after an import added some. */
 	applyDefinitions(definitions: Definitions): Promise<void>;
-}
-
-export async function ensureFolder(app: App, folder: string): Promise<void> {
-	if (!folder || app.vault.getFolderByPath(folder)) return;
-	const slash = folder.lastIndexOf("/");
-	if (slash > 0) await ensureFolder(app, folder.slice(0, slash));
-	await app.vault.createFolder(folder);
 }
 
 const fileName = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
@@ -166,8 +163,8 @@ export async function importScene(host: SceneExchangeHost, file: TFile, folder: 
 	const written = planned.filter((p) => !p.reused).length;
 	const reused = planned.filter((p) => p.reused).length;
 	const renamed = planned.filter((p) => p.renamed);
-	if (written) lines.push(`Added ${written === 1 ? "1 file" : `${written} files`}.`);
-	if (reused) lines.push(`Used ${reused === 1 ? "1 file" : `${reused} files`} already in the vault, the same to the byte.`);
+	if (written) lines.push(`Added ${plural(written, "file")}.`);
+	if (reused) lines.push(`Used ${plural(reused, "file")} already in the vault, the same to the byte.`);
 	for (const r of renamed) lines.push(`Saved ${fileName(r.path)} under that name, as another file had its own.`);
 
 	const source = writeScene(repointScene(sceneRead, map));
@@ -195,7 +192,7 @@ export async function importScene(host: SceneExchangeHost, file: TFile, folder: 
 		});
 		notesMade++;
 	}
-	if (notesMade) lines.push(`Made ${notesMade === 1 ? "1 landmark note" : `${notesMade} landmark notes`} beside it.`);
+	if (notesMade) lines.push(`Made ${plural(notesMade, "landmark note")} beside it.`);
 
 	const defs: PackedDefinitions = pkg.definitions;
 	const mine = host.definitions();
@@ -237,13 +234,16 @@ export class ExportSceneModal extends Modal {
 		this.contentEl.createEl("p", {
 			text: `Writes one file to ${this.host.exportsFolder()} with the scene and everything it shows, to import into any vault.`,
 		});
-		new Setting(this.contentEl).setName("Name").addText((t) => t.setValue(choices.name).onChange((v) => (choices.name = v.trim())));
+		new Setting(this.contentEl).setName("Name").addText((t) => {
+			t.setValue(choices.name).onChange((v) => (choices.name = v.trim()));
+			focusFirst(t.inputEl);
+		});
 		new Setting(this.contentEl)
 			.setName("The rest of the note")
 			.setDesc("Off, just the scene's block goes.")
 			.addToggle((t) => t.setValue(choices.wholeNote).onChange((on) => (choices.wholeNote = on)));
 		new Setting(this.contentEl)
-			.setName(notes === 1 ? "Include its landmark note" : `Include ${notes} landmark notes`)
+			.setName(notes === 1 ? "Include its landmark note" : `Include ${plural(notes, "landmark note")}`)
 			.setDesc(notes ? "Notes placed on the scene by their properties. Left out, the scene shows its own landmarks only." : "It has none.")
 			.addToggle((t) =>
 				t
@@ -251,23 +251,27 @@ export class ExportSceneModal extends Modal {
 					.setDisabled(notes === 0)
 					.onChange((on) => (choices.notes = on))
 			);
+		let exportButton: ButtonComponent | null = null;
+		const run = async (): Promise<void> => {
+			if (!exportButton || exportButton.disabled) return;
+			exportButton.setDisabled(true);
+			const result = await exportScene(this.host, this.file, this.index, choices);
+			if ("problem" in result) new Notice(`Couldn't export: ${result.problem}`);
+			else {
+				const missing = result.missing.length ? ` Not found, so not carried: ${result.missing.join(", ")}.` : "";
+				new Notice(`Exported to ${result.path}.${missing}`);
+			}
+			this.close();
+		};
 		new Setting(this.contentEl)
 			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
-			.addButton((b) =>
-				b
-					.setButtonText("Export")
+			.addButton((b) => {
+				exportButton = b;
+				b.setButtonText("Export")
 					.setCta()
-					.onClick(async () => {
-						b.setDisabled(true);
-						const result = await exportScene(this.host, this.file, this.index, choices);
-						if ("problem" in result) new Notice(result.problem);
-						else {
-							const missing = result.missing.length ? ` Not found, so not carried: ${result.missing.join(", ")}.` : "";
-							new Notice(`Exported to ${result.path}.${missing}`);
-						}
-						this.close();
-					})
-			);
+					.onClick(() => void run());
+			});
+		enterSubmits(this, () => void run());
 	}
 
 	onClose(): void {
@@ -275,27 +279,16 @@ export class ExportSceneModal extends Modal {
 	}
 }
 
-/** Choosing a `.scene.json` file in the vault to import. */
-export class SceneFileModal extends FuzzySuggestModal<TFile> {
-	constructor(
-		app: App,
-		private chosen: (file: TFile) => void
-	) {
-		super(app);
-		this.setPlaceholder("Import a scene from…");
-		this.emptyStateText = "No .scene.json files in the vault. Scene exports from Anvil-Landmarks end in .scene.json.";
-	}
-
-	getItems(): TFile[] {
-		return this.app.vault.getFiles().filter((f) => f.name.endsWith(".scene.json"));
-	}
-
-	getItemText(file: TFile): string {
-		return file.path;
-	}
-
-	onChooseItem(file: TFile): void {
-		this.chosen(file);
+/** Choosing a `.scene.json` file in the vault to import: those in the Exports folder first, when given. */
+export class SceneFileModal extends VaultFileModal {
+	constructor(app: App, chosen: (file: TFile) => void, exportsFolder?: string) {
+		super(app, {
+			match: (f) => f.name.endsWith(".scene.json"),
+			placeholder: "Find a scene to import (.scene.json)",
+			firstFolder: exportsFolder,
+			empty: "No .scene.json files in the vault. Scene exports from Anvil-Landmarks end in .scene.json.",
+			onPick: chosen,
+		});
 	}
 }
 
@@ -318,33 +311,46 @@ export class ImportSceneModal extends Modal {
 		new Setting(this.contentEl)
 			.setName("Folder")
 			.setDesc("Made if it isn't there. Empty for the vault's top.")
-			.addText((t) => t.setValue(folder).setPlaceholder("Scenes").onChange((v) => (folder = v.trim())));
+			.addText((t) => {
+				t.setValue(folder).setPlaceholder("Scenes").onChange((v) => (folder = v.trim()));
+				new FolderSuggest(this.app, t.inputEl);
+				focusFirst(t.inputEl);
+			});
+		let importButton: ButtonComponent | null = null;
+		let done = false;
+		const run = async (): Promise<void> => {
+			if (done || !importButton || importButton.disabled) return;
+			importButton.setDisabled(true);
+			const result = await importScene(this.host, this.file, folder);
+			done = true;
+			this.contentEl.empty();
+			if ("problem" in result) {
+				this.contentEl.createEl("p", { text: `Couldn't import: ${result.problem}` });
+				new Setting(this.contentEl).addButton((close) => close.setButtonText("Close").onClick(() => this.close()));
+			} else {
+				for (const line of result.lines) this.contentEl.createEl("p", { text: line });
+				new Setting(this.contentEl)
+					.addButton((close) => close.setButtonText("Close").onClick(() => this.close()))
+					.addButton((open) => {
+						open.setButtonText("Open it")
+							.setCta()
+							.onClick(() => {
+								void this.app.workspace.openLinkText(result.note, "", false);
+								this.close();
+							});
+						open.buttonEl.win.setTimeout(() => open.buttonEl.focus(), 0);
+					});
+			}
+		};
 		new Setting(this.contentEl)
 			.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
-			.addButton((b) =>
-				b
-					.setButtonText("Import")
+			.addButton((b) => {
+				importButton = b;
+				b.setButtonText("Import")
 					.setCta()
-					.onClick(async () => {
-						b.setDisabled(true);
-						const result = await importScene(this.host, this.file, folder);
-						this.contentEl.empty();
-						if ("problem" in result) {
-							this.contentEl.createEl("p", { text: result.problem });
-						} else {
-							for (const line of result.lines) this.contentEl.createEl("p", { text: line });
-							new Setting(this.contentEl).addButton((open) =>
-								open
-									.setButtonText("Open it")
-									.setCta()
-									.onClick(() => {
-										void this.app.workspace.openLinkText(result.note, "", false);
-										this.close();
-									})
-							);
-						}
-					})
-			);
+					.onClick(() => void run());
+			});
+		enterSubmits(this, () => void run());
 	}
 
 	onClose(): void {

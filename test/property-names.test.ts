@@ -91,7 +91,7 @@ describe("the property prefix", () => {
 		expect(setNotePrefix(data, "")).toBeNull();
 		apply(data);
 		expect(NOTE_PROPERTIES.on).toBe("landmark-on");
-		expect(setNotePrefix(data, "a b")).toMatch(/can't be/);
+		expect(setNotePrefix(data, "a b")).toMatch(/can't start a property name/);
 	});
 
 	it("reads label settings under the prefix", () => {

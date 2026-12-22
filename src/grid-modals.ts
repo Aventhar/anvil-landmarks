@@ -4,11 +4,12 @@
  */
 
 import { sameValue } from "./kit/same";
-import { guardUnsaved } from "./kit/ui/unsaved";
-import { App, Menu, Modal, Setting, ButtonComponent } from "obsidian";
+import { App, Menu, Modal, Setting } from "obsidian";
+import { EditForm, editForm } from "./kit/ui/windows";
 import { GridPreset, allPresets, presetLayer, presetNameTaken } from "./grid-presets";
 import { gridFields, GridTarget } from "./grid-fields";
 import { gridText } from "./scene/write";
+import { descriptionsAsHelp } from "./kit/ui/fields";
 
 /** Adding or changing one of your own grid presets: its name, cells and style. */
 export class GridPresetModal extends Modal {
@@ -24,6 +25,7 @@ export class GridPresetModal extends Modal {
 	}
 
 	onOpen(): void {
+		descriptionsAsHelp(this.contentEl);
 		this.titleEl.setText(this.preset ? `Edit ${this.preset.name}` : "New grid preset");
 		const from = this.preset ?? this.start ?? { name: "", grid: "square 5 ft", color: "", weight: 1, opacity: 0.4, major: null, labels: false, rule: "straight" as const };
 		let name = from.name;
@@ -31,74 +33,59 @@ export class GridPresetModal extends Modal {
 		if (layer.content.kind !== "grid") return;
 		const target: GridTarget = { grid: layer.content.grid, style: layer.content.style, opacity: layer.opacity };
 
-		const problemEl = this.contentEl.createDiv({ cls: "lm-unit-problem" });
-		let save: ((enabled: boolean) => void) | null = null;
-		const check = (): void => {
-			const text = !name ? "Give it a name." : presetNameTaken(name, this.own, this.preset ?? undefined) ? `There's already a preset called ${name}.` : "";
-			problemEl.setText(text);
-			save?.(text === "");
-		};
+		const problem = (): string =>
+			!name ? "Give it a name." : presetNameTaken(name, this.own, this.preset ?? undefined) ? `There's already a preset called ${name}.` : "";
+		let form: EditForm | null = null;
+		const check = (): void => form?.edited();
+		let first: HTMLInputElement | null = null;
 
 		new Setting(this.contentEl)
 			.setName("Name")
 			.setDesc("As the list of grids shows it: Wilderness hexes, Dungeon squares.")
-			.addText((t) =>
-				t
-					.setValue(name)
+			.addText((t) => {
+				first = t.inputEl;
+				t.setValue(name)
 					.setPlaceholder("Wilderness hexes")
 					.onChange((v) => {
 						name = v.trim();
 						check();
-					})
-			);
+					});
+			});
 		const fieldsEl = this.contentEl.createDiv();
 		const drawFields = (): void => {
 			fieldsEl.empty();
-			gridFields(fieldsEl, target, { app: this.app, offset: false, changed: (redraw) => redraw && drawFields() });
+			gridFields(fieldsEl, target, {
+				app: this.app,
+				offset: false,
+				changed: (redraw) => {
+					check();
+					if (redraw) drawFields();
+				},
+			});
 		};
 		drawFields();
-		this.contentEl.append(problemEl);
-
-		// Closed by its X, Escape or a click outside with changes: asks first.
 		const state = (): unknown => ({ name, target });
 		const started = JSON.parse(JSON.stringify(state())) as unknown;
-		let saveButton: ButtonComponent | null = null;
-		const guard = guardUnsaved(this, {
+		form = editForm(this, {
+			problem,
 			changed: () => !sameValue(JSON.parse(JSON.stringify(state())), started),
-			save: () => saveButton?.buttonEl.click(),
 			message: this.preset ? `${this.preset.name} has changes that aren't saved.` : "This new grid preset isn't saved.",
+			primary: this.preset ? "Save" : "Add",
+			first,
+			save: () => {
+				const { grid, style, opacity } = target;
+				this.done({
+					name,
+					grid: gridText({ ...grid, offset: { x: 0, y: 0 }, angle: 0 }),
+					color: style.color,
+					weight: style.weight,
+					opacity,
+					major: style.major,
+					labels: style.labels,
+					rule: style.rule,
+				});
+			},
 		});
-		new Setting(this.contentEl)
-			.addButton((b) =>
-				b.setButtonText("Cancel").onClick(() => {
-					guard.leave();
-					this.close();
-				})
-			)
-			.addButton((b) => {
-				saveButton = b;
-				b.setButtonText(this.preset ? "Save" : "Add")
-					.setCta()
-					.onClick(() => {
-						const { grid, style, opacity } = target;
-						this.done({
-							name,
-							grid: gridText({ ...grid, offset: { x: 0, y: 0 }, angle: 0 }),
-							color: style.color,
-							weight: style.weight,
-							opacity,
-							major: style.major,
-							labels: style.labels,
-							rule: style.rule,
-						});
-						guard.leave();
-						this.close();
-					});
-				save = (enabled) => {
-					b.setDisabled(!enabled);
-				};
-			});
-		check();
 	}
 
 	onClose(): void {

@@ -4,6 +4,7 @@
  * With more than one tour, the panel first lists them.
  */
 
+import { plural } from "../kit/text";
 import { setIcon } from "obsidian";
 import { Scene, Tour } from "../scene/types";
 import { LandmarkRef, SceneNoteList } from "../view/landmarks";
@@ -104,7 +105,7 @@ export class TourPanel {
 				const b = list.createEl("button", { cls: "lm-study-mode", attr: { role: "listitem" } });
 				setIcon(b.createSpan(), "route");
 				b.createSpan({ text: t.name });
-				b.createSpan({ cls: "lm-tour-count", text: t.stops.length === 1 ? "1 stop" : `${t.stops.length} stops` });
+				b.createSpan({ cls: "lm-tour-count", text: plural(t.stops.length, "stop") });
 				b.addEventListener("click", () => this.start(t));
 			}
 			return;

@@ -159,6 +159,9 @@ function landmarkLines(landmark: BlockLandmark): string[] {
 	if (landmark.zoom) lines.push(`    zoom: ${yamlString(zoomRangeText(landmark.zoom))}`);
 	if (landmark.color) lines.push(`    color: ${yamlString(currentColor(landmark.color))}`);
 	if (landmark.size) lines.push(`    size: ${landmark.size}`);
+	if (landmark.pinShape) lines.push(`    pin-shape: ${landmark.pinShape}`);
+	if (landmark.pinBackground) lines.push(`    pin-background: ${yamlString(currentColor(landmark.pinBackground))}`);
+	if (landmark.iconColor) lines.push(`    icon-color: ${yamlString(currentColor(landmark.iconColor))}`);
 	for (const [key, value] of labelLookEntries(landmark.labelLook)) lines.push(`    ${key}: ${typeof value === "string" ? yamlString(value) : num(value)}`);
 	if (landmark.status) lines.push(`    status: ${landmark.status}`);
 	if (landmark.number) lines.push(`    number: ${yamlString(landmark.number)}`);
@@ -189,6 +192,7 @@ export function writeScene(scene: Scene): string {
 	if (scene.calibrated) lines.push(`calibrated: ${calibration(scene.calibrated)}`);
 	if (scene.units) lines.push(`units: ${yamlString(scene.units)}`);
 	if (scene.travel.length) lines.push(`travel: ${list(scene.travel)}`);
+	if (scene.calendar) lines.push(`calendar: ${yamlString(scene.calendar)}`);
 	if (scene.viewSize) lines.push(`view-size: ${viewSizeText(scene.viewSize)}`);
 	if (scene.align !== "center") lines.push(`align: ${scene.align}`);
 	lines.push(...lookLines(scene.look, yamlString));
@@ -278,4 +282,15 @@ function tourLines(tour: Tour): string[] {
 		if (stop.zoom !== null) lines.push(`        zoom: ${zoomLevelText(stop.zoom)}`);
 	}
 	return lines;
+}
+
+/**
+ * A new scene block for a picture, as the Insert scene command puts it at the cursor:
+ * on a line of its own, with a blank line before it when the cursor is partway along
+ * one, and a line before it at the very top of a note, where Live Preview would
+ * otherwise show the block raw with the cursor inside it.
+ */
+export function newSceneBlock(picture: string, cursor: { line: number; ch: number }): string {
+	const before = cursor.ch > 0 ? "\n\n" : cursor.line === 0 ? "\n" : "";
+	return `${before}\`\`\`anvil-landmarks\npicture: ${yamlString(picture)}\n\`\`\`\n`;
 }

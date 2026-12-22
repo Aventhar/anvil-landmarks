@@ -4,11 +4,12 @@
  */
 
 import { sameValue } from "./kit/same";
-import { guardUnsaved } from "./kit/ui/unsaved";
-import { App, Modal, Setting, ButtonComponent } from "obsidian";
+import { App, Modal, Setting } from "obsidian";
+import { EditForm, editForm } from "./kit/ui/windows";
 import { Cost, TerrainDef, costText, readCost } from "./measure/terrain";
 import { TravelModeDef } from "./measure/travel";
 import { addColorSwatch } from "./color-field";
+import { descriptionsAsHelp } from "./kit/ui/fields";
 
 export class TerrainModal extends Modal {
 	constructor(
@@ -22,13 +23,13 @@ export class TerrainModal extends Modal {
 	}
 
 	onOpen(): void {
+		descriptionsAsHelp(this.contentEl);
 		this.titleEl.setText(this.terrain ? `Edit ${this.terrain.name}` : "New terrain");
 		const draft: TerrainDef = this.terrain
 			? { ...this.terrain, modes: { ...this.terrain.modes } }
 			: { name: "", cost: 1, color: "", modes: {} };
 		let costWritten = this.terrain ? costText(this.terrain.cost) : "";
 		const modeWritten = new Map(this.modes.map((m) => [m.name, ownCost(draft, m.name)]));
-		const problemEl = this.contentEl.createDiv({ cls: "lm-unit-problem" });
 		const problem = (): string => {
 			if (!draft.name) return "Give it a name.";
 			if (this.others.some((t) => t.name.toLowerCase() === draft.name.toLowerCase())) return `There's already a terrain called ${draft.name}.`;
@@ -42,24 +43,25 @@ export class TerrainModal extends Modal {
 			}
 			return "";
 		};
-		let save: ((enabled: boolean) => void) | null = null;
-		const check = (): void => {
-			const text = problem();
-			problemEl.setText(text);
-			save?.(text === "");
-		};
+		let form: EditForm | null = null;
+		const check = (): void => form?.edited();
+		let first: HTMLInputElement | null = null;
 		new Setting(this.contentEl)
 			.setName("Name")
-			.setDesc("As areas and roads name it: Forest, Swamp, Road.")
-			.addText((t) =>
-				t
-					.setValue(draft.name)
+			.setDesc(
+				this.terrain
+					? "As areas and roads name it: Forest, Swamp, Road. Those that name it by a name it had still find it."
+					: "As areas and roads name it: Forest, Swamp, Road."
+			)
+			.addText((t) => {
+				first = t.inputEl;
+				t.setValue(draft.name)
 					.setPlaceholder("Forest")
 					.onChange((v) => {
 						draft.name = v.trim();
 						check();
-					})
-			);
+					});
+			});
 		new Setting(this.contentEl)
 			.setName("Cost")
 			.setDesc("How many times longer it takes than open ground: ×2 for forest, ×0.5 for a road. Or impassable, for what can't be crossed.")
@@ -81,7 +83,10 @@ export class TerrainModal extends Modal {
 					title: "Terrain color",
 					value: draft.color,
 					unset: "var(--interactive-accent)",
-					pick: (value) => (draft.color = value),
+					pick: (value) => {
+						draft.color = value;
+						check();
+					},
 				})
 			);
 		if (this.modes.length) {
@@ -98,48 +103,29 @@ export class TerrainModal extends Modal {
 				);
 			}
 		}
-		// Closed by its X, Escape or a click outside with changes: asks first.
 		const state = (): unknown => ({ draft, costWritten, modeWritten: [...modeWritten] });
 		const started = JSON.parse(JSON.stringify(state())) as unknown;
-		let saveButton: ButtonComponent | null = null;
-		const guard = guardUnsaved(this, {
+		form = editForm(this, {
+			problem,
 			changed: () => !sameValue(JSON.parse(JSON.stringify(state())), started),
-			save: () => saveButton?.buttonEl.click(),
 			message: this.terrain ? `${this.terrain.name} has changes that aren't saved.` : "This new terrain isn't saved.",
+			primary: this.terrain ? "Save" : "Add",
+			first,
+			save: () => {
+				const read = readCost(costWritten);
+				if ("cost" in read) draft.cost = read.cost;
+				// Modes not in settings keep their costs; the ones shown take what's written.
+				const modes: Record<string, Cost> = {};
+				for (const [name, cost] of Object.entries(draft.modes)) {
+					if (!this.modes.some((m) => m.name.toLowerCase() === name.toLowerCase())) modes[name] = cost;
+				}
+				for (const [name, written] of modeWritten) {
+					const own = written ? readCost(written) : null;
+					if (own && "cost" in own) modes[name] = own.cost;
+				}
+				this.done({ ...draft, modes });
+			},
 		});
-		new Setting(this.contentEl)
-			.addButton((b) =>
-				b.setButtonText("Cancel").onClick(() => {
-					guard.leave();
-					this.close();
-				})
-			)
-			.addButton((b) => {
-				saveButton = b;
-				b.setButtonText(this.terrain ? "Save" : "Add")
-					.setCta()
-					.onClick(() => {
-						if (problem()) return check();
-						const read = readCost(costWritten);
-						if ("cost" in read) draft.cost = read.cost;
-						// Modes not in settings keep their costs; the ones shown take what's written.
-						const modes: Record<string, Cost> = {};
-						for (const [name, cost] of Object.entries(draft.modes)) {
-							if (!this.modes.some((m) => m.name.toLowerCase() === name.toLowerCase())) modes[name] = cost;
-						}
-						for (const [name, written] of modeWritten) {
-							const own = written ? readCost(written) : null;
-							if (own && "cost" in own) modes[name] = own.cost;
-						}
-						this.done({ ...draft, modes });
-						guard.leave();
-						this.close();
-					});
-				save = (enabled) => {
-					b.setDisabled(!enabled);
-				};
-			});
-		check();
 	}
 
 	onClose(): void {

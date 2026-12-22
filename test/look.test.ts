@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { blankLook, boxBorderCss, fontCss, isBlankLook, labelLookCss, labelOffset, lookCss, lookLines, mergeLooks, readLabelPosition, readLook, readLookValue, readSavedLook } from "../src/look";
+import { readPinShape } from "../src/scene/values";
+import { blankLook, boxBorderCss, fontCss, isBlankLook, labelLookCss, labelOffset, lookCss, lookLines, mergeLooks, pinShapeClasses, readLabelPosition, readLook, readLookValue, readSavedLook } from "../src/look";
 import { readSceneBlock } from "../src/scene/read";
 import { writeScene } from "../src/scene/write";
 import { noteProperties, readNoteLandmark } from "../src/scene/note-landmark";
@@ -34,8 +35,46 @@ describe("the look", () => {
 		expect(props["--lm-look-color"]).toBe("");
 		expect(props["--lm-look-label-background"]).toBe("transparent");
 		expect(props["--lm-look-label-font"]).toBe("var(--font-text)");
-		expect(classes).toEqual({ "is-labels-pointed": false, "is-labels-clicked": false, "is-labels-never": true, "is-no-lift": false, "is-labels-bare": true });
+		expect(classes).toMatchObject({ "is-labels-pointed": false, "is-labels-clicked": false, "is-labels-never": true, "is-no-lift": false, "is-labels-bare": true, "is-no-label-shadow": false });
+		expect(Object.entries(classes).filter(([cls, on]) => cls.startsWith("is-pins-") && on)).toEqual([]);
 		expect(fontCss('Old "Map"')).toBe('"Old Map", var(--font-interface)');
+	});
+
+	it("reads pin shapes, as written and in other words", () => {
+		expect(["round", "Circle", "teardrop", "map pin", "Square", "rhombus", "triangle", "Triangle up", "triangle-down", "down triangle", "pointing down"].map(readPinShape)).toEqual([
+			"round",
+			"round",
+			"teardrop",
+			"teardrop",
+			"square",
+			"diamond",
+			"triangle",
+			"triangle",
+			"triangle-down",
+			"triangle-down",
+			null,
+		]);
+		expect(readPinShape("hexagon")).toBeNull();
+		expect(readPinShape("down square")).toBeNull();
+		const look = readLook({ "pin-shape": "Diamond" }, () => undefined);
+		expect(look?.pinShape).toBe("diamond");
+		expect(lookCss(look ?? blankLook()).classes).toMatchObject({ "is-pins-diamond": true, "is-pins-square": false, "is-pins-teardrop": false });
+		expect(lookLines(look, (s) => s)).toEqual(["look:", "  pin-shape: diamond"]);
+		expect(pinShapeClasses("is-pin", "round")).toMatchObject({ "is-pin-round": true, "is-pin-triangle": false });
+	});
+
+	it("reads, draws and writes pins' background, icons' color and labels' shadow", () => {
+		const warnings: string[] = [];
+		const look = readLook({ "pin-background": "#1e1e1e", "icon-color": "gold", "label-shadow": "no" }, (where, message) => warnings.push(`${where}: ${message}`));
+		expect(warnings).toEqual([]);
+		expect(look).toEqual({ ...blankLook(), pinBackground: "#1e1e1e", iconColor: "gold", labelShadow: false });
+		const { props, classes } = lookCss(look ?? blankLook());
+		expect(props["--lm-look-pin-background"]).toBe("#1e1e1e");
+		expect(props["--lm-look-icon-color"]).toBe("gold");
+		expect(classes["is-no-label-shadow"]).toBe(true);
+		expect(lookLines(look, (s) => s)).toEqual(["look:", "  pin-background: #1e1e1e", "  icon-color: gold", "  label-shadow: false"]);
+		expect(readSavedLook({ pinBackground: "white", labelShadow: false })).toEqual({ ...blankLook(), pinBackground: "white", labelShadow: false });
+		expect(mergeLooks({ ...blankLook(), labelShadow: false }, { ...blankLook(), labelShadow: true }).labelShadow).toBe(true);
 	});
 
 	it("reads the box a scene shows in", () => {

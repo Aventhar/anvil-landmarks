@@ -19,14 +19,9 @@ export interface ZoomLimits {
 	max: number;
 }
 
-/** Room left around a fitted picture, in screen pixels. */
-export const FIT_MARGIN = 16;
-
-/** The camera that shows the whole picture, centered. */
-export function fit(picture: Size, view: Size, margin = FIT_MARGIN): Camera {
-	const width = Math.max(view.width - 2 * margin, 1);
-	const height = Math.max(view.height - 2 * margin, 1);
-	const zoom = Math.min(width / picture.width, height / picture.height);
+/** The camera that shows the whole picture, centered, fitted exactly: it meets the viewer's edges along one side. */
+export function fit(picture: Size, view: Size): Camera {
+	const zoom = Math.min(Math.max(view.width, 1) / picture.width, Math.max(view.height, 1) / picture.height);
 	return centered(picture, view, zoom);
 }
 
@@ -40,13 +35,13 @@ export function centered(picture: Size, view: Size, zoom: number): Camera {
 }
 
 /**
- * How far out and in the view goes: out to half the fitted size (or half of 100%, for
- * a picture smaller than the view), in to 800%, or twice the fitted size for a tiny
- * picture.
+ * How far out and in the view goes: out to the exact fit and never past it, so the
+ * picture is never smaller than the viewer; in to 800%, or twice the fitted size for a
+ * tiny picture.
  */
 export function zoomLimits(picture: Size, view: Size): ZoomLimits {
 	const fitted = fit(picture, view).zoom;
-	return { min: Math.min(fitted, 1) / 2, max: Math.max(8, fitted * 2) };
+	return { min: fitted, max: Math.max(8, fitted * 2) };
 }
 
 export function clampZoom(zoom: number, limits: ZoomLimits): number {

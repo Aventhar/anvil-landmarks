@@ -5,14 +5,14 @@
  */
 
 import { App, Notice, TFile, normalizePath } from "obsidian";
-import { freePath } from "../anvil-folder";
-import { ensureFolder } from "../exchange/scene-exchange";
+import { freePath } from "../kit/paths";
+import { ensureFolder } from "../kit/vault-files";
 import { changeScene } from "../sidebar/changes";
 import { findSceneFences } from "../scene/fences";
 import { readSceneBlock } from "../scene/read";
 import { FogContent } from "../scene/types";
 import { findPicture } from "../view/picture";
-import { FogHost } from "../view/viewer";
+import { FogHost } from "../view/viewer-types";
 import { fogFileName, fogFileSvg } from "./fog";
 
 /** The fog host for a scene: its note, which scene in it, and where drawings go. */

@@ -23,10 +23,13 @@ import {
 	LabelsShown,
 	Look,
 	PIN_NAMES,
+	PIN_SHAPE_NAMES,
+	PinShape,
 	PinSize,
 	readLookValue,
 } from "./look";
-import { PictureFileModal } from "./picture-modal";
+import { PictureFileModal } from "./kit/ui/pickers";
+import { addResetButton } from "./kit/ui/fields";
 
 export interface LookRow {
 	name: string;
@@ -51,6 +54,8 @@ export interface LookFieldsOptions {
 /** What the theme gives for each color left unset all the way down, as CSS draws it. */
 const THEME_CSS = {
 	color: "var(--interactive-accent)",
+	pinBackground: "var(--background-primary)",
+	iconColor: "var(--text-normal)",
 	labelColor: "var(--text-normal)",
 	labelBackground: "var(--background-primary)",
 	boxBorderColor: "var(--background-modifier-border)",
@@ -59,19 +64,51 @@ const THEME_CSS = {
 
 const LABEL_NAMES: Record<LabelsShown, string> = { always: "Always", pointed: "When pointed at", clicked: "When clicked", never: "Never" };
 
-/** The label rows' names, shorter under a landmark's Label heading. */
-const LABEL_ROW_NAMES: Record<string, string> = {
-	Labels: "Shows",
-	"Label position": "Position",
-	"Label color": "Color",
-	"Label background": "Background",
-	"Label font": "Font",
-	"Label size": "Size",
+type LandmarkRowKey =
+	| "color"
+	| "pinBackground"
+	| "pin"
+	| "pinShape"
+	| "iconColor"
+	| "lift"
+	| "labelFont"
+	| "labelColor"
+	| "labelSize"
+	| "labelBackground"
+	| "labelShadow"
+	| "labels"
+	| "labelPosition";
+
+/**
+ * The landmark style rows' names, in the order they're listed: the pin, then its label.
+ * A scene's are its landmarks' defaults ("Scene default primary color"); the vault's
+ * are as written here.
+ */
+const ROW_NAMES: Record<LandmarkRowKey, string> = {
+	color: "Primary color",
+	pinBackground: "Background color",
+	pin: "Pin size",
+	pinShape: "Pin shape",
+	iconColor: "Icon color",
+	lift: "Lift when pointed at",
+	labelFont: "Label text font",
+	labelColor: "Label text color",
+	labelSize: "Label text size",
+	labelBackground: "Label background color",
+	labelShadow: "Label shadow",
+	labels: "Label visibility",
+	labelPosition: "Label placement",
 };
+
+/** One landmark's own label rows, in the landmark pane's order, with the names that differ there. */
+const LABEL_ROWS: LandmarkRowKey[] = ["labelFont", "labelColor", "labelSize", "labelBackground", "labels", "labelPosition"];
+const LABEL_ROW_NAMES: Partial<Record<LandmarkRowKey, string>> = { labels: "Show label" };
 
 /** What the theme gives, for each field left unset all the way down. */
 const THEME = {
 	color: "the theme's accent color",
+	pinBackground: "the theme's background",
+	iconColor: "the theme's text color",
 	labelColor: "the theme's text color",
 	labelBackground: "the theme's background",
 	labelFont: "the theme's interface font",
@@ -103,38 +140,31 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" |
 	/** What an unset field follows, in words. */
 	const follows = (field: keyof typeof THEME, describe: (value: string) => string = (v) => v): string => {
 		const value = under?.[field];
-		if (value !== undefined && value !== null && value !== "") return `the ${underName} look: ${describe(String(value))}`;
+		if (value !== undefined && value !== null && value !== "") return `the ${underName} style: ${describe(String(value))}`;
 		return THEME[field];
 	};
 	const inherited = (value: string): string => (scene ? `${underName.charAt(0).toUpperCase()}${underName.slice(1)} (${value})` : value);
 
 	const reset = (setting: Setting, isSet: boolean, clear: () => void): void => {
-		setting.addExtraButton((b) =>
-			b
-				.setIcon("rotate-ccw")
-				.setTooltip(back)
-				.setDisabled(!isSet)
-				.onClick(() => {
-					clear();
-					changed(true);
-				})
-		);
+		addResetButton(setting, back, !!isSet, () => { clear(); changed(true); });
 	};
 
 	if (part === "box") return boxRows();
-	if (part === "landmarks") return landmarkRows();
-	return landmarkRows()
-		.filter((row) => row.name in LABEL_ROW_NAMES)
-		.map((row) => ({ ...row, name: LABEL_ROW_NAMES[row.name] }));
+	const rows = landmarkRows();
+	if (one) return LABEL_ROWS.map((key) => ({ ...rows[key], name: LABEL_ROW_NAMES[key] ?? ROW_NAMES[key] }));
+	return (Object.keys(ROW_NAMES) as LandmarkRowKey[]).map((key) => ({
+		...rows[key],
+		name: scene ? `Scene default ${ROW_NAMES[key].charAt(0).toLowerCase()}${ROW_NAMES[key].slice(1)}` : ROW_NAMES[key],
+	}));
 
-	function landmarkRows(): LookRow[] {
-		const colorRow = (field: "color" | "labelColor", name: string, what: string): LookRow => ({
-			name,
+	function landmarkRows(): Record<LandmarkRowKey, LookRow> {
+		const colorRow = (field: "color" | "pinBackground" | "iconColor" | "labelColor", what: string): LookRow => ({
+			name: ROW_NAMES[field],
 			desc: look[field] ? `${what} ${colorName(look[field])}.` : `${what} following ${follows(field, colorName)}.`,
 			render: (setting) => {
 				addColorSwatch(setting, {
 					app: options.app,
-					title: name,
+					title: ROW_NAMES[field],
 					value: look[field],
 					unset: under?.[field] || THEME_CSS[field],
 					pick: (value) => {
@@ -142,23 +172,42 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" |
 						changed(true);
 					},
 				});
-				setting.addExtraButton((b) =>
-					b
-						.setIcon("rotate-ccw")
-						.setTooltip(back)
-						.setDisabled(!look[field])
-						.onClick(() => {
-							look[field] = "";
-							changed(true);
+				addResetButton(setting, back, !!look[field], () => { look[field] = ""; changed(true); });
+			},
+		});
+
+		/** A setting on unless turned off: a toggle for the vault's look, and for a scene's, on, off or the vault's. */
+		const onOffRow = (field: "lift" | "labelShadow", desc: string): LookRow => ({
+			name: ROW_NAMES[field],
+			desc,
+			render: (setting) => {
+				if (!scene) {
+					setting.addToggle((t) =>
+						t.setValue(look[field] !== false).onChange((on) => {
+							look[field] = on ? null : false;
+							changed(false);
 						})
-				);
+					);
+					return;
+				}
+				setting.addDropdown((d) => {
+					d.addOption("", inherited(under?.[field] === false ? "Off" : "On"));
+					d.addOption("on", "On");
+					d.addOption("off", "Off");
+					d.setValue(look[field] === null ? "" : look[field] ? "on" : "off").onChange((value) => {
+						look[field] = value === "" ? null : value === "on";
+						changed(false);
+					});
+				});
 			},
 		});
 
 		const background = look.labelBackground;
-		return [
-			{
-				name: "Pin size",
+		return {
+			color: colorRow("color", "Pins, dots, and areas' and paths' outlines:"),
+			pinBackground: colorRow("pinBackground", "Inside pins, behind their icons:"),
+			pin: {
+				name: ROW_NAMES.pin,
 				desc: "Pins and their icons, the same size on screen at any zoom.",
 				render: (setting) => {
 					setting.addDropdown((d) => {
@@ -171,109 +220,25 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" |
 					});
 				},
 			},
-			colorRow("color", "Color", "Pins, dots, and areas' and paths' outlines:"),
-			{
-				name: "Labels",
-				desc: one
-					? "When this label shows. When pointed at also covers focused, selected and open; when clicked, only while its popup is open or it's selected."
-					: "When labels show. When pointed at also covers focused, selected and open; when clicked, only while open or selected. Popups always show the name.",
+			pinShape: {
+				name: ROW_NAMES.pinShape,
+				desc: "Pins' outline. A landmark can have its own.",
 				render: (setting) => {
 					setting.addDropdown((d) => {
-						if (scene) d.addOption("", inherited(LABEL_NAMES[under?.labels ?? "always"]));
-						for (const [key, label] of Object.entries(LABEL_NAMES)) d.addOption(key, label);
-						d.setValue(look.labels ?? (scene ? "" : "always")).onChange((value) => {
-							look.labels = (value || null) as LabelsShown | null;
+						if (scene) d.addOption("", inherited(PIN_SHAPE_NAMES[under?.pinShape ?? "round"]));
+						for (const [key, label] of Object.entries(PIN_SHAPE_NAMES)) d.addOption(key, label);
+						d.setValue(look.pinShape ?? (scene ? "" : "round")).onChange((value) => {
+							// Round is what pins are unless told, so the vault's look keeps it unset.
+							look.pinShape = (value && (scene || value !== "round") ? value : null) as PinShape | null;
 							changed(false);
 						});
 					});
 				},
 			},
-			{
-				name: "Label position",
-				desc: one
-					? "Where this label sits around its pin. With no icon, an area's or path's label sits on its middle unless set here."
-					: "Where labels sit around their pins. An area's or path's label with no icon stays on its middle unless the landmark sets its own.",
-				render: (setting) => {
-					setting.addDropdown((d) => {
-						d.addOption("", inherited(under?.labelPosition ? LABEL_POSITION_NAMES[under.labelPosition] : "Bottom"));
-						if (!scene) d.selectEl.options[0].text = "Bottom";
-						for (const [key, label] of Object.entries(LABEL_POSITION_NAMES)) if (scene || key !== "bottom") d.addOption(key, label);
-						d.setValue(look.labelPosition ?? "").onChange((value) => {
-							look.labelPosition = (value || null) as LabelPosition | null;
-							changed(false);
-						});
-					});
-				},
-			},
-			{
-				name: "Lift when pointed at",
-				desc: "Pins grow a little and cast a deeper shadow when pointed at.",
-				render: (setting) => {
-					if (!scene) {
-						setting.addToggle((t) =>
-							t.setValue(look.lift !== false).onChange((on) => {
-								look.lift = on ? null : false;
-								changed(false);
-							})
-						);
-						return;
-					}
-					setting.addDropdown((d) => {
-						d.addOption("", inherited(under?.lift === false ? "Off" : "On"));
-						d.addOption("on", "On");
-						d.addOption("off", "Off");
-						d.setValue(look.lift === null ? "" : look.lift ? "on" : "off").onChange((value) => {
-							look.lift = value === "" ? null : value === "on";
-							changed(false);
-						});
-					});
-				},
-			},
-			colorRow("labelColor", "Label color", one ? "Its text:" : "Labels' text:"),
-			{
-				name: "Label background",
-				desc:
-					background === "none"
-						? `None: ${one ? "it sits" : "labels sit"} straight on the picture, with a faint halo to read by.`
-						: background
-							? `Behind ${one ? "it" : "labels"}: ${colorName(background)}.`
-							: `Behind ${one ? "it" : "labels"}: following ${follows("labelBackground", (v) => (v === "none" ? "none" : colorName(v)))}.`,
-				render: (setting) => {
-					const underBackground = under?.labelBackground;
-					addColorSwatch(setting, {
-						app: options.app,
-						title: "Label background",
-						value: background === "none" ? "" : background,
-						unset: background === "none" || underBackground === "none" ? "transparent" : underBackground || THEME_CSS.labelBackground,
-						pick: (value) => {
-							look.labelBackground = value;
-							changed(true);
-						},
-					});
-					setting.addExtraButton((b) =>
-						b
-							.setIcon("ban")
-							.setTooltip("No background")
-							.setDisabled(background === "none")
-							.onClick(() => {
-								look.labelBackground = "none";
-								changed(true);
-							})
-					);
-					setting.addExtraButton((b) =>
-						b
-							.setIcon("rotate-ccw")
-							.setTooltip(back)
-							.setDisabled(!background)
-							.onClick(() => {
-								look.labelBackground = "";
-								changed(true);
-							})
-					);
-				},
-			},
-			{
-				name: "Label font",
+			iconColor: colorRow("iconColor", "Pins' icons (not emoji or pictures, which keep their own colors):"),
+			lift: onOffRow("lift", "Pins grow a little and cast a deeper shadow when pointed at."),
+			labelFont: {
+				name: ROW_NAMES.labelFont,
 				desc: look.labelFont
 					? `${fontLabel(look.labelFont)}. Fonts from Anvil-Tools' Import fonts tool come first.`
 					: `Following ${follows("labelFont", fontLabel)}. Fonts from Anvil-Tools' Import fonts tool come first.`,
@@ -286,20 +251,12 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" |
 							}).open();
 						})
 					);
-					setting.addExtraButton((b) =>
-						b
-							.setIcon("rotate-ccw")
-							.setTooltip(back)
-							.setDisabled(!look.labelFont)
-							.onClick(() => {
-								look.labelFont = "";
-								changed(true);
-							})
-					);
+					addResetButton(setting, back, !!look.labelFont, () => { look.labelFont = ""; changed(true); });
 				},
 			},
-			{
-				name: "Label size",
+			labelColor: colorRow("labelColor", one ? "Its text:" : "Labels' text:"),
+			labelSize: {
+				name: ROW_NAMES.labelSize,
 				desc: `In pixels, from ${LABEL_SIZE_MIN} to ${LABEL_SIZE_MAX}. Empty follows ${follows("labelSize", (v) => `${v} px`)}.`,
 				render: (setting) => {
 					setting.addText((t) => {
@@ -329,7 +286,74 @@ export function lookRows(options: LookFieldsOptions, part: "landmarks" | "box" |
 					});
 				},
 			},
-		];
+			labelBackground: {
+				name: ROW_NAMES.labelBackground,
+				desc:
+					background === "none"
+						? `None: ${one ? "it sits" : "labels sit"} straight on the picture, with a faint halo to read by.`
+						: background
+							? `Behind ${one ? "it" : "labels"}: ${colorName(background)}.`
+							: `Behind ${one ? "it" : "labels"}: following ${follows("labelBackground", (v) => (v === "none" ? "none" : colorName(v)))}.`,
+				render: (setting) => {
+					const underBackground = under?.labelBackground;
+					addColorSwatch(setting, {
+						app: options.app,
+						title: ROW_NAMES.labelBackground,
+						value: background === "none" ? "" : background,
+						unset: background === "none" || underBackground === "none" ? "transparent" : underBackground || THEME_CSS.labelBackground,
+						pick: (value) => {
+							look.labelBackground = value;
+							changed(true);
+						},
+					});
+					setting.addExtraButton((b) =>
+						b
+							.setIcon("ban")
+							.setTooltip("No background")
+							.setDisabled(background === "none")
+							.onClick(() => {
+								look.labelBackground = "none";
+								changed(true);
+							})
+					);
+					addResetButton(setting, back, !!background, () => { look.labelBackground = ""; changed(true); });
+				},
+			},
+			labelShadow: onOffRow("labelShadow", "A soft shadow under labels, or with no background, a faint halo to read them by. Off for flat text."),
+			labels: {
+				name: ROW_NAMES.labels,
+				desc: one
+					? "When this label shows. When pointed at also covers focused and open; when clicked, only while its popup is open."
+					: "When labels show. When pointed at also covers focused and open; when clicked, only while open. Popups always show the name.",
+				render: (setting) => {
+					setting.addDropdown((d) => {
+						if (scene) d.addOption("", inherited(LABEL_NAMES[under?.labels ?? "always"]));
+						for (const [key, label] of Object.entries(LABEL_NAMES)) d.addOption(key, label);
+						d.setValue(look.labels ?? (scene ? "" : "always")).onChange((value) => {
+							look.labels = (value || null) as LabelsShown | null;
+							changed(false);
+						});
+					});
+				},
+			},
+			labelPosition: {
+				name: ROW_NAMES.labelPosition,
+				desc: one
+					? "Where this label sits around its pin. With no icon, an area's or path's label sits on its middle unless set here."
+					: "Where labels sit around their pins. An area's or path's label with no icon stays on its middle unless the landmark sets its own.",
+				render: (setting) => {
+					setting.addDropdown((d) => {
+						d.addOption("", inherited(under?.labelPosition ? LABEL_POSITION_NAMES[under.labelPosition] : "Bottom"));
+						if (!scene) d.selectEl.options[0].text = "Bottom";
+						for (const [key, label] of Object.entries(LABEL_POSITION_NAMES)) if (scene || key !== "bottom") d.addOption(key, label);
+						d.setValue(look.labelPosition ?? "").onChange((value) => {
+							look.labelPosition = (value || null) as LabelPosition | null;
+							changed(false);
+						});
+					});
+				},
+			},
+		};
 	}
 
 	/** The box a scene shows in: its border, a line or a picture, corners, shadow, matte and background. */

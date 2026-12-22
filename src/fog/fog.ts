@@ -11,6 +11,7 @@
  * Plain code, no Obsidian, so it's tested on its own.
  */
 
+import { plural } from "../kit/text";
 import { FogContent, Layer, Point, Scene, Size } from "../scene/types";
 import { LandmarkRef, SceneNoteList, landmarkAt, sameRef } from "../view/landmarks";
 import { stopName } from "../tour/tour";
@@ -178,7 +179,7 @@ export const fogFileName = (noteName: string): string => `${noteName.replace(/\.
 /** "Fog: 2 areas cleared, and brushed": what a fog layer holds, in a word or two. */
 export function fogText(content: FogContent): string {
 	const areas = content.cleared.length;
-	const cleared = areas ? `${areas} ${areas === 1 ? "area" : "areas"} cleared` : "";
+	const cleared = areas ? `${plural(areas, "area")} cleared` : "";
 	if (cleared && content.file) return `Fog: ${cleared}, and brushed`;
 	if (cleared) return `Fog: ${cleared}`;
 	return content.file ? "Fog, brushed" : "Fog, all covered";

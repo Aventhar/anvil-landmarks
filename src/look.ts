@@ -1,20 +1,22 @@
 /**
- * How landmarks look: pin size and color, when labels show, the lift when pointed at,
- * and the labels' color, background, font and size; and the box a scene shows in, its
+ * How landmarks look: pin size, color and background, icon color, when labels show,
+ * the lift when pointed at, and the labels' color, background, shadow, font and size; and the box a scene shows in, its
  * border (a line or a picture), corners, shadow, matte and background. Settings hold the vault's look;
  * a scene's `look:` changes any of it for that scene, and a landmark's `color:` its
  * own pin and outline. What's left empty follows the theme. See DESIGN.md, step 10.
  * Plain code, no Obsidian.
  */
 
-import { isColor } from "./scene/values";
+import { isColor, readPinShape } from "./scene/values";
 import { currentColor } from "./palette-colors";
 import { FRAME_REPEATS, readFrameSlice } from "./kit/frames";
 
 export type PinSize = "small" | "medium" | "large";
+/** A pin's outline: round, a map pin's teardrop (its tip on the spot), a square, a diamond, or a triangle pointing up or down. */
+export type PinShape = "round" | "teardrop" | "square" | "diamond" | "triangle" | "triangle-down";
 /**
- * When labels show: always; when pointed at (also focused, selected or open); when
- * clicked (only while open, selected or focused); or never.
+ * When labels show: always; when pointed at (also focused or open); when clicked
+ * (only while open or focused); or never. The editor's selection doesn't count.
  */
 export type LabelsShown = "always" | "pointed" | "clicked" | "never";
 /** Where a label sits around its pin: one of its sides or corners. */
@@ -33,6 +35,16 @@ export const BOX_MATTE_MAX = 96;
 
 export const PIN_SIZES: PinSize[] = ["small", "medium", "large"];
 export const PIN_NAMES: Record<PinSize, string> = { small: "Small", medium: "Medium", large: "Large" };
+export const PIN_SHAPES: PinShape[] = ["round", "teardrop", "square", "diamond", "triangle", "triangle-down"];
+export const PIN_SHAPE_NAMES: Record<PinShape, string> = {
+	round: "Round",
+	teardrop: "Map pin (teardrop)",
+	square: "Square",
+	diamond: "Diamond",
+	triangle: "Triangle",
+	"triangle-down": "Triangle, pointing down",
+};
+
 export const LABELS_SHOWN: LabelsShown[] = ["always", "pointed", "clicked", "never"];
 export const LABEL_POSITIONS: LabelPosition[] = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"];
 export const LABEL_POSITION_NAMES: Record<LabelPosition, string> = {
@@ -68,8 +80,14 @@ export const LABEL_SIZE_MAX = 40;
 /** A look, the vault's or a scene's. Null or "" is "not set": the vault's, or the theme's. */
 export interface Look {
 	pin: PinSize | null;
+	/** Pins' outline; round when unset. */
+	pinShape: PinShape | null;
 	/** Pins, dots, and areas' and paths' outlines. */
 	color: string;
+	/** Inside pins, behind their icons. */
+	pinBackground: string;
+	/** Pins' icons: drawn ones, not emoji or pictures. */
+	iconColor: string;
 	labels: LabelsShown | null;
 	/** Where labels sit around their pins; bottom when unset. */
 	labelPosition: LabelPosition | null;
@@ -78,6 +96,8 @@ export interface Look {
 	labelColor: string;
 	/** A color, or "none" for labels with no background. */
 	labelBackground: string;
+	/** Labels cast a shadow (or, with no background, a halo); false for none. */
+	labelShadow: boolean | null;
 	/** A family, or var(--font-…) for one of Obsidian's font settings. */
 	labelFont: string;
 	/** In pixels. */
@@ -104,12 +124,16 @@ export interface Look {
 export function blankLook(): Look {
 	return {
 		pin: null,
+		pinShape: null,
 		color: "",
+		pinBackground: "",
+		iconColor: "",
 		labels: null,
 		labelPosition: null,
 		lift: null,
 		labelColor: "",
 		labelBackground: "",
+		labelShadow: null,
 		labelFont: "",
 		labelSize: null,
 		boxBorder: null,
@@ -156,6 +180,8 @@ export function lookCss(look: Look): { props: Record<string, string>; classes: R
 			"--lm-look-pin": `${pin.pin}px`,
 			"--lm-look-icon": `${pin.icon}px`,
 			"--lm-look-color": look.color,
+			"--lm-look-pin-background": look.pinBackground,
+			"--lm-look-icon-color": look.iconColor,
 			"--lm-look-label-color": look.labelColor,
 			"--lm-look-label-background": look.labelBackground === "none" ? "transparent" : look.labelBackground,
 			"--lm-look-label-font": fontCss(look.labelFont),
@@ -173,8 +199,18 @@ export function lookCss(look: Look): { props: Record<string, string>; classes: R
 			"is-labels-never": look.labels === "never",
 			"is-no-lift": look.lift === false,
 			"is-labels-bare": look.labelBackground === "none",
+			"is-no-label-shadow": look.labelShadow === false,
+			...pinShapeClasses("is-pins", look.pinShape),
 		},
 	};
+}
+
+/** Classes for a pin shape, `${prefix}-square` and so on: none for round, which pins are unless told. */
+export function pinShapeClasses(prefix: string, shape: PinShape | null | undefined): Record<string, boolean> {
+	const classes: Record<string, boolean> = {};
+	for (const s of PIN_SHAPES) if (s !== "round") classes[`${prefix}-${s}`] = shape === s;
+	if (prefix === "is-pin") classes["is-pin-round"] = shape === "round";
+	return classes;
 }
 
 const BOX_SHADOW_CSS: Record<BoxShadow, string> = { none: "none", soft: "var(--shadow-s)", strong: "var(--shadow-l)" };
@@ -198,12 +234,16 @@ const text = (value: unknown): string => (typeof value === "string" ? value.trim
 /** The keys of a block's `look:`, as written, and the field each sets. */
 export const LOOK_KEYS: Record<string, keyof Look> = {
 	pin: "pin",
+	"pin-shape": "pinShape",
 	color: "color",
+	"pin-background": "pinBackground",
+	"icon-color": "iconColor",
 	labels: "labels",
 	"label-position": "labelPosition",
 	lift: "lift",
 	"label-color": "labelColor",
 	"label-background": "labelBackground",
+	"label-shadow": "labelShadow",
 	"label-font": "labelFont",
 	"label-size": "labelSize",
 	border: "boxBorder",
@@ -231,7 +271,7 @@ export function readLook(value: unknown, warn: (key: string, message: string) =>
 	for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
 		const field = LOOK_KEYS[key];
 		if (!field) {
-			warn(`look, ${key}`, "isn't a look setting Landmarks knows, so it's ignored.");
+			warn(`look, ${key}`, "isn't a style setting Landmarks knows, so it's ignored.");
 			continue;
 		}
 		if (raw === null || raw === undefined || raw === "") continue;
@@ -250,6 +290,10 @@ export function readLookValue(field: keyof Look, raw: unknown): Read<unknown> {
 			const size = value.toLowerCase();
 			return PIN_SIZES.includes(size as PinSize) ? { value: size } : { problem: "should be small, medium or large." };
 		}
+		case "pinShape": {
+			const shape = readPinShape(value);
+			return shape ? { value: shape } : { problem: "should be round, teardrop, square, diamond, triangle or triangle-down." };
+		}
 		case "labels": {
 			const shown = value
 				.toLowerCase()
@@ -265,7 +309,8 @@ export function readLookValue(field: keyof Look, raw: unknown): Read<unknown> {
 			const position = readLabelPosition(value);
 			return position ? { value: position } : { problem: "should be top, bottom, left, right, top-left, top-right, bottom-left or bottom-right." };
 		}
-		case "lift": {
+		case "lift":
+		case "labelShadow": {
 			if (typeof raw === "boolean") return { value: raw };
 			if (/^(yes|true)$/i.test(value)) return { value: true };
 			if (/^(no|false)$/i.test(value)) return { value: false };
@@ -281,6 +326,8 @@ export function readLookValue(field: keyof Look, raw: unknown): Read<unknown> {
 			if (value.toLowerCase() === "none") return { value: "none" };
 			return isColor(value) ? { value } : { problem: "should be a color, such as #1e1e1e or white, or none." };
 		case "color":
+		case "pinBackground":
+		case "iconColor":
 		case "labelColor":
 			return isColor(value) ? { value } : { problem: "should be a color, such as #c0392b or teal." };
 		case "labelFont":
@@ -332,7 +379,7 @@ export function readSavedLook(saved: unknown): Look {
 }
 
 /** The look's fields that hold a color, brought up to date with the palette as they're written. */
-const COLOR_FIELDS = new Set<keyof Look>(["color", "labelColor", "labelBackground", "boxBorderColor", "boxBackground"]);
+const COLOR_FIELDS = new Set<keyof Look>(["color", "pinBackground", "iconColor", "labelColor", "labelBackground", "boxBorderColor", "boxBackground"]);
 
 /** A block's `look:` lines, or none for a look that sets nothing. */
 export function lookLines(look: Look | null, quote: (s: string) => string): string[] {

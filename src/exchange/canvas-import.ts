@@ -21,7 +21,7 @@
 import { BlockLandmark, Layer, Point, ReviewStatus, Scene, Size, Tour } from "../scene/types";
 import { readSceneBlock } from "../scene/read";
 import { yamlString } from "../scene/write";
-import { isPicture } from "../kit";
+import { isPicture } from "../kit/pictures";
 
 /** The parts of a canvas read here; anything else in the file is ignored. */
 export interface ReadCanvasNode {

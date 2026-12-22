@@ -25,11 +25,12 @@
  * Its other landmark- properties are the same on every scene.
  */
 
+import { SUITE_PREFIX } from "../kit/properties";
 import { BlockLandmark, LandmarkShape, Point, ReviewStatus, ZoomRange } from "./types";
 import { currentColor } from "../palette-colors";
-import { isColor, readIcon, readPinSize, readPoint, readPoints, readStatus, readZoomRange } from "./values";
+import { isColor, readIcon, readPinShape, readPinSize, readPoint, readPoints, readStatus, readZoomRange } from "./values";
 import { LABEL_LOOK_KEYS, labelLookEntries, readLabelLook } from "../look";
-import type { LabelLook, PinSize } from "../look";
+import type { LabelLook, PinShape, PinSize } from "../look";
 import { iconText, num, zoomRangeText } from "./write";
 
 /** A note's zoom range, or null when it has none or it can't be read: the note still shows. */
@@ -52,8 +53,8 @@ function widthOf(value: unknown): number | null {
 	return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** The prefix the suite starts every property it owns with. Each plugin's settings can change it. */
-export const SUITE_PREFIX = "anv-";
+/** The prefix the suite starts every property it owns with (anvil-kit). Each plugin's settings can change it. */
+export { SUITE_PREFIX };
 
 /** Each property's name after the prefix. */
 export const NOTE_PROPERTY_ENDS = {
@@ -67,6 +68,9 @@ export const NOTE_PROPERTY_ENDS = {
 	zoom: "landmark-zoom",
 	color: "landmark-color",
 	size: "landmark-size",
+	pinShape: "landmark-pin-shape",
+	pinBackground: "landmark-pin-background",
+	iconColor: "landmark-icon-color",
 	labelShown: "landmark-label-shown",
 	labelPosition: "landmark-label-position",
 	labelColor: "landmark-label-color",
@@ -295,6 +299,9 @@ export function readNoteLandmark(given: Record<string, unknown>, note: { path: s
 			zoom: zoomOf(frontmatter[P.zoom]),
 			color: colorProperty(frontmatter[P.color]),
 			size: sizeOf(frontmatter[P.size]),
+			...pinShapeOf(frontmatter[P.pinShape]),
+			...(colorProperty(frontmatter[P.pinBackground]) ? { pinBackground: colorProperty(frontmatter[P.pinBackground]) } : {}),
+			...(colorProperty(frontmatter[P.iconColor]) ? { iconColor: colorProperty(frontmatter[P.iconColor]) } : {}),
 			status: statusOf(frontmatter[P.status]),
 			number: text(frontmatter[P.number]),
 			terrain: shape.kind === "point" ? "" : text(frontmatter[P.terrain]),
@@ -330,6 +337,9 @@ export function noteProperties(landmark: BlockLandmark, onScene: string, basenam
 		[P.zoom]: landmark.zoom ? zoomRangeText(landmark.zoom) : undefined,
 		[P.color]: landmark.color ? currentColor(landmark.color) : undefined,
 		[P.size]: landmark.size ?? undefined,
+		[P.pinShape]: landmark.pinShape ?? undefined,
+		[P.pinBackground]: landmark.pinBackground ? currentColor(landmark.pinBackground) : undefined,
+		[P.iconColor]: landmark.iconColor ? currentColor(landmark.iconColor) : undefined,
 		...labelProperties(landmark.labelLook),
 		[P.status]: landmark.status ?? undefined,
 		[P.number]: landmark.number || undefined,
@@ -349,6 +359,12 @@ export function noteNameFor(label: string): string {
 		.replace(/^[.\s-]+|[\s.-]+$/g, "")
 		.trim();
 	return name || "Landmark";
+}
+
+/** A note landmark's own pin shape, kept off it when it has none or it isn't one. */
+function pinShapeOf(value: unknown): { pinShape?: PinShape } {
+	const shape = readPinShape(value);
+	return shape ? { pinShape: shape } : {};
 }
 
 /** A note landmark's pin size, or null when it has none or it isn't one. */

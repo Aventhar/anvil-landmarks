@@ -24,7 +24,7 @@ import { DEFAULT_OVERLAY_WIDTH, DEFAULT_SCALE_BAR_WIDTH } from "../overlays";
 import { gridText } from "../scene/write";
 import { NoteLandmarkIndex } from "../view/note-index";
 import { SCENE_VIEW_TYPE, SceneView } from "../view/scene-view";
-import { hidesResolved, setHideResolved, viewersOf } from "../view/viewer";
+import { hidesResolved, setHideResolved, viewersOf } from "../view/viewer-shared";
 import { STATUS_NAMES, reviewCount, reviewText } from "../review";
 import { LandmarkRef } from "../view/landmarks";
 import { MeasureKind } from "../measure/measure";
@@ -42,6 +42,7 @@ import { zoomField } from "../zoom-field";
 import { Change, changeScene, copyLayers, revertToDefault, showView, undoChange } from "./changes";
 import { deleteView, freeViewName, saveView, shownView } from "../scene/views";
 import { lockedFields } from "../locked-fields";
+import { plural } from "../kit/text";
 
 /** The scene sidebar's own view, before it moved into the Anvil sidebar: kept so a saved workspace still opens. */
 export const SIDEBAR_VIEW_TYPE = "anvil-landmarks-sidebar";
@@ -322,11 +323,17 @@ export class ScenePanel extends Component {
 		if (this.problem) el.createDiv({ cls: "lm-viewer-notice", text: this.problem });
 		const context = this.problem ? null : this.context();
 		const actions = head.createDiv({ cls: "lm-sidebar-actions" });
-		const action = (icon: string, label: string, run: () => void): void => {
+		const action = (icon: string, label: string, run: () => void, disabled = false): void => {
 			const b = actions.createEl("button", { cls: "clickable-icon", attr: { "aria-label": label } });
 			setIcon(b, icon);
+			b.disabled = disabled;
 			b.addEventListener("click", run);
 		};
+		// Undo for changes made from here, the last one named in its tooltip.
+		if (context) {
+			const last = context.undoable[context.undoable.length - 1];
+			action("undo-2", last ? `Undo: ${last.label}` : "Undo: nothing changed from here yet", () => void context.undo(), !last);
+		}
 		action("external-link", "Open in its own tab", () => void this.plugin.openInTab(file, this.index));
 		const edit = this.plugin.editScene;
 		if (edit) action("pencil", "Edit scene", () => edit(file, this.index));
@@ -438,11 +445,6 @@ const viewSection: SidebarSection = {
 					.setDisabled(!scene.defaultLayers)
 					.onClick(() => void context.change("Go back to the default view", revertToDefault))
 			);
-		const last = context.undoable[context.undoable.length - 1];
-		new Setting(el)
-			.setName("Undo")
-			.setDesc(last ? `Last change from here: ${last.label}.` : "Changes made from here can be undone, while Obsidian is open.")
-			.addButton((b) => b.setButtonText("Undo").setDisabled(!last).onClick(() => void context.undo()));
 	},
 };
 
@@ -736,11 +738,11 @@ function drawLayerSettings(el: HTMLElement, layer: Layer, context: SectionContex
 	zoomField(el, "layer", layer.zoom, (range) => void context.change(`Change ${name}`, onLayer(name, (l) => (l.zoom = range))));
 	new Setting(el).addButton((b) =>
 		b
-			.setButtonText("Remove the layer")
+			.setButtonText("Delete the layer")
 			.setDestructive()
 			.setDisabled(layer.locked)
 			.onClick(() =>
-				void context.change(`Remove ${name}`, (s) => {
+				void context.change(`Delete ${name}`, (s) => {
 					s.layers = s.layers.filter((l) => l.name !== name);
 					for (const [view, names] of Object.entries(s.views)) s.views[view] = names.filter((n) => n !== name);
 					for (const landmark of s.landmarks) if (landmark.layer === name) landmark.layer = "";
@@ -819,7 +821,7 @@ const toursSection: SidebarSection = {
 			const row = list.createDiv({ cls: "lm-tree-row", attr: { role: "listitem", tabindex: "0" } });
 			setIcon(row.createSpan({ cls: "lm-tree-icon" }), "route");
 			row.createSpan({ cls: "lm-tree-name", text: tour.name });
-			const stops = `${places.length} ${places.length === 1 ? "stop" : "stops"}`;
+			const stops = plural(places.length, "stop");
 			row.createSpan({ cls: `lm-tree-label${missing.length ? " lm-sidebar-missing" : ""}`, text: missing.length ? `${stops} · ${missing.length} not found` : stops });
 			row.setAttr("aria-label", `Take the tour: ${tour.name}${missing.length ? `. ${missingText(missing)}` : ""}`);
 			const take = (): void => {
@@ -852,6 +854,14 @@ const landmarksSection: SidebarSection = {
 			el.createDiv({ cls: "lm-sidebar-empty", text: "No landmarks yet." });
 			return;
 		}
+		// The search first: finding a landmark is what this section is for.
+		const input = el.createEl("input", {
+			cls: "lm-sidebar-search",
+			attr: { type: "search", placeholder: "Find a landmark…", "aria-label": "Find a landmark", spellcheck: "false" },
+		});
+		input.value = context.search.text;
+		const list = el.createDiv({ cls: "lm-sidebar-list", attr: { role: "list" } });
+		// A review's count and its switch, under the list.
 		const count = reviewCount(all.map((a) => a.landmark));
 		if (count.open || count.resolved) {
 			new Setting(el)
@@ -865,12 +875,6 @@ const landmarksSection: SidebarSection = {
 				)
 				.then((s) => s.controlEl.prepend(createSpan({ cls: "lm-sidebar-toggle-label", text: "Hide resolved" })));
 		}
-		const input = el.createEl("input", {
-			cls: "lm-sidebar-search",
-			attr: { type: "search", placeholder: "Find a landmark…", "aria-label": "Find a landmark", spellcheck: "false" },
-		});
-		input.value = context.search.text;
-		const list = el.createDiv({ cls: "lm-sidebar-list", attr: { role: "list" } });
 		const fill = (): void => {
 			list.empty();
 			const words = context.search.text.toLowerCase().split(/\s+/).filter(Boolean);
@@ -909,8 +913,8 @@ const landmarksSection: SidebarSection = {
 	},
 };
 
-/** The sections, in order. */
-export const SIDEBAR_SECTIONS: SidebarSection[] = [viewSection, layersSection, measureSection, studySection, toursSection, landmarksSection];
+/** The sections, in order: finding a landmark first, as it's what the sidebar is used for most. */
+export const SIDEBAR_SECTIONS: SidebarSection[] = [landmarksSection, viewSection, layersSection, measureSection, studySection, toursSection];
 
 /**
  * The Landmarks section of the Anvil sidebar. Each panel draws its own ScenePanel, kept in

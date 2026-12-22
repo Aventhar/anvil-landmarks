@@ -5,11 +5,14 @@
  * Plain code, no Obsidian.
  */
 
-import { NOTE_PROPERTY_KEYS, NotePropertyKey, SUITE_PREFIX, notePropertyName } from "./scene/note-landmark";
+import { NOTE_PROPERTY_KEYS, NotePropertyKey, notePropertyName } from "./scene/note-landmark";
+import { SUITE_PREFIX, prefixProblem } from "./kit/properties";
+import { TOOLBAR_PLACES, ToolbarPlace } from "./kit/ui/toolbar";
+import { formerNamesAfter, readFormerNames } from "./measure/renames";
 import { RECENT_COLORS } from "./drawing/model";
 import { DEFAULT_ANVIL_FOLDER, cleanAnvilFolder } from "./kit/folders";
 import { DECIMALS, Decimals } from "./measure/measure";
-import { BUILT_IN_UNITS, OLD_BUILT_IN_NAMES, UnitDef, UnitTweaks, builtInTimes } from "./measure/units";
+import { BUILT_IN_UNITS, OLD_BUILT_IN_NAMES, UnitDef, UnitTweaks, builtInTimes, pluralOf } from "./measure/units";
 import { TravelModeDef, defaultTravelModes } from "./measure/travel";
 import { Cost, TerrainDef, defaultTerrains, readSavedCost } from "./measure/terrain";
 import { GridPreset, readGridPreset } from "./grid-presets";
@@ -20,10 +23,8 @@ export type EditorMode = "modal" | "window" | "tab";
 
 const EDITOR_MODES: EditorMode[] = ["modal", "window", "tab"];
 
-/** Where a scene's toolbar sits: over the picture, or in a strip above or below it. */
-export type ToolbarPlace = "over" | "above" | "below";
-
-const TOOLBAR_PLACES: ToolbarPlace[] = ["over", "above", "below"];
+/** Where a scene's toolbar sits: over the picture, or in a strip above or below it (the kit's). */
+export type { ToolbarPlace };
 
 /** When the wheel zooms a scene in a note: with Ctrl or ⌘ held, so the note still scrolls, or always. In its own tab it always zooms. */
 export type WheelZoom = "modifier" | "always";
@@ -154,10 +155,8 @@ function nameProblem(name: string): string | null {
 	return /[:#[\]{},"'\s]/.test(name) || name.startsWith("-") ? `"${name}" can't be in a property name: no spaces, quotes, or : # [ ] { } ,` : null;
 }
 
-/** Why text can't start every property's name, or null when it can. Blank is allowed: names with no prefix. */
-export function prefixProblem(prefix: string): string | null {
-	return prefix ? nameProblem(prefix) : null;
-}
+/** Why text can't start every property's name, or null when it can: the suite's rule (anvil-kit). */
+export { prefixProblem };
 
 /** Keeps a name a property had, so notes that use it still work. */
 function keepFormer(data: LandmarksData, key: NotePropertyKey, was: string, now: string): void {
@@ -212,7 +211,10 @@ export function readUnitDef(saved: unknown): UnitDef | null {
 	const equals = record.equals as Record<string, unknown> | null | undefined;
 	const amount = typeof equals?.amount === "number" && equals.amount > 0 ? equals.amount : null;
 	const unit = text(equals?.unit);
-	return { name, plural: text(record.plural), symbol: text(record.symbol), equals: amount !== null && unit ? { amount, unit } : null };
+	const def: UnitDef = { name, plural: text(record.plural), symbol: text(record.symbol), equals: amount !== null && unit ? { amount, unit } : null };
+	const former = readFormerNames(record.formerNames, name);
+	if (former) def.formerNames = former;
+	return def;
 }
 
 /** A saved travel mode, or null for one without a name. */
@@ -230,6 +232,8 @@ export function readTravelMode(saved: unknown): TravelModeDef | null {
 	};
 	const ground = readSavedCost(record.ground);
 	if (ground !== null && ground !== 1) mode.ground = ground;
+	const former = readFormerNames(record.formerNames, name);
+	if (former) mode.formerNames = former;
 	return mode;
 }
 
@@ -247,7 +251,10 @@ export function readTerrain(saved: unknown): TerrainDef | null {
 			if (mode.trim() && own !== null) modes[mode.trim()] = own;
 		}
 	}
-	return { name, cost, color: text(record.color), modes };
+	const terrain: TerrainDef = { name, cost, color: text(record.color), modes };
+	const former = readFormerNames(record.formerNames, name);
+	if (former) terrain.formerNames = former;
+	return terrain;
 }
 
 /** Saved changes to built-in units: only for units that are built in, and only what changes something. */
@@ -264,4 +271,83 @@ export function readUnitTweaks(saved: unknown): UnitTweaks {
 		if (tweak.name || tweak.plural || tweak.hidden) tweaks[unit] = tweak;
 	}
 	return tweaks;
+}
+
+// ------------------------------------------------- units, travel modes, terrains
+
+/** The same name, whatever its case. */
+const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Puts an edited unit in the list in place of the one it was, or adds a new one. A
+ * renamed unit keeps the names, plural and symbol it had, so scenes, speeds and units
+ * written with them still find it, and units of yours defined from it follow it.
+ */
+export function putUnit(list: UnitDef[], before: UnitDef | null, after: UnitDef): UnitDef[] {
+	const unit = { ...after };
+	delete unit.formerNames;
+	if (before) {
+		const former = formerNamesAfter(before, [unit.name, pluralOf(unit), unit.symbol], [before.plural, before.symbol]);
+		if (former) unit.formerNames = former;
+	}
+	const index = before ? list.indexOf(before) : -1;
+	const next = list.map((u, i) => (i === index ? unit : u));
+	if (index < 0) next.push(unit);
+	if (!before) return next;
+	// What it was called that it isn't anymore: units equal to it in those words now name it as it is.
+	const now = [unit.name, pluralOf(unit), unit.symbol].filter(Boolean);
+	const gone = [before.name, pluralOf(before), before.symbol].filter((w) => w && !now.some((n) => sameName(n, w)));
+	return next.map((u) =>
+		u !== unit && u.equals && gone.some((w) => sameName(w, u.equals?.unit ?? "")) ? { ...u, equals: { ...u.equals, unit: unit.symbol || unit.name } } : u
+	);
+}
+
+/**
+ * Puts an edited travel mode in place of the one it was, or adds a new one. A renamed
+ * mode keeps the name it had, so scenes that list it still find it, and terrains'
+ * costs for it follow it.
+ */
+export function putTravelMode(data: Pick<LandmarksData, "travel" | "terrains">, before: TravelModeDef | null, after: TravelModeDef): void {
+	const mode = { ...after };
+	delete mode.formerNames;
+	if (before) {
+		const former = formerNamesAfter(before, [mode.name]);
+		if (former) mode.formerNames = former;
+		if (before.name !== mode.name) {
+			for (const terrain of data.terrains) {
+				const key = Object.keys(terrain.modes).find((k) => sameName(k, before.name));
+				if (key === undefined) continue;
+				const cost = terrain.modes[key];
+				delete terrain.modes[key];
+				terrain.modes[mode.name] = cost;
+			}
+		}
+	}
+	const index = before ? data.travel.indexOf(before) : -1;
+	if (index >= 0) data.travel[index] = mode;
+	else data.travel.push(mode);
+}
+
+/**
+ * Puts an edited terrain in place of the one it was, or adds a new one. A renamed
+ * terrain keeps the name it had, so areas, roads and notes that name it still find it.
+ */
+export function putTerrain(list: TerrainDef[], before: TerrainDef | null, after: TerrainDef): void {
+	const terrain = { ...after };
+	delete terrain.formerNames;
+	if (before) {
+		const former = formerNamesAfter(before, [terrain.name]);
+		if (former) terrain.formerNames = former;
+	}
+	const index = before ? list.indexOf(before) : -1;
+	if (index >= 0) list[index] = terrain;
+	else list.push(terrain);
+}
+
+/** A name for a copy that none in the list has: "Forest 2", "Forest 3". */
+export function copyName(name: string, taken: Array<{ name: string }>): string {
+	for (let n = 2; ; n++) {
+		const next = `${name} ${n}`;
+		if (!taken.some((t) => sameName(t.name, next))) return next;
+	}
 }

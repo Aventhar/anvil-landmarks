@@ -1,7 +1,8 @@
+// Generated from anvil-kit 1.15.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
- * Following the Anvil folder: where Anvil-Landmarks' own files go when it moves.
- * Plain code, so the tests can run it. The same as Anvil-Layouts' src/anvil-folder.ts:
- * a candidate for anvil-kit.
+ * Paths and names in the vault, as plain code so it's tested on its own: where a file
+ * goes when its folder moves, a path nothing is at yet, a name a file can have. Every
+ * Anvil plugin used to carry its own copy (src/anvil-folder.ts and others).
  */
 
 /**
@@ -32,4 +33,9 @@ export function freePath(path: string, taken: (path: string) => boolean): string
  */
 export function nested(a: string, b: string): boolean {
 	return a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+}
+
+/** A name made safe for a file: characters no file name can hold are dropped. */
+export function safeFileName(name: string, fallback: string): string {
+	return name.replace(/[\\/:*?"<>|#^[\]]/g, "").replace(/\s+/g, " ").trim() || fallback;
 }

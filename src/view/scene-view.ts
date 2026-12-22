@@ -12,7 +12,8 @@ import { viewed } from "../scene/view-settings";
 import { BlockLandmark, Corner, Point, ReviewStatus, Scene } from "../scene/types";
 import { LandmarkRef } from "./landmarks";
 import { Camera } from "./camera";
-import { FogHost, SceneViewer } from "./viewer";
+import { SceneViewer } from "./viewer";
+import { FogHost, ViewerAction } from "./viewer-types";
 import { NoteLandmarkIndex } from "./note-index";
 
 export const SCENE_VIEW_TYPE = "anvil-landmarks-scene";
@@ -51,15 +52,25 @@ export class SceneView extends ItemView {
 	/** The tab's own menu: the scene's actions, export among them. */
 	onPaneMenu(menu: Menu, source: string): void {
 		const file = this.app.vault.getFileByPath(this.state.note);
-		const { index } = this.state;
 		if (file) {
-			const { edit, sidebar, exportScene, exportCanvas } = this;
+			const { edit } = this;
+			const { index } = this.state;
 			if (edit) menu.addItem((item) => item.setSection("action").setTitle("Edit scene").setIcon("pencil").onClick(() => edit(file, index)));
-			if (sidebar) menu.addItem((item) => item.setSection("action").setTitle("Scene sidebar").setIcon("panel-right").onClick(() => sidebar(file, index)));
-			if (exportScene) menu.addItem((item) => item.setSection("action").setTitle("Export scene").setIcon("package").onClick(() => exportScene(file, index)));
-			if (exportCanvas) menu.addItem((item) => item.setSection("action").setTitle("Export to Canvas").setIcon("layout-dashboard").onClick(() => exportCanvas(file, index)));
+			for (const action of this.moreActions(file, index)) {
+				menu.addItem((item) => item.setSection("action").setTitle(action.title).setIcon(action.icon).onClick(() => action.run()));
+			}
 		}
 		super.onPaneMenu(menu, source);
+	}
+
+	/** What the toolbar's More menu and the tab's menu offer: the sidebar, and exporting. */
+	private moreActions(file: TFile, index: number): ViewerAction[] {
+		const { sidebar, exportScene, exportCanvas } = this;
+		const actions: ViewerAction[] = [];
+		if (sidebar) actions.push({ title: "Show scene in sidebar", icon: "panel-right", run: () => sidebar(file, index) });
+		if (exportScene) actions.push({ title: "Export scene", icon: "download", run: () => exportScene(file, index) });
+		if (exportCanvas) actions.push({ title: "Export scene to Canvas", icon: "layout-dashboard", run: () => exportCanvas(file, index) });
+		return actions;
 	}
 
 	getViewType(): string {
@@ -171,6 +182,7 @@ export class SceneView extends ItemView {
 				inTab: true,
 				camera,
 				edit: edit ? () => edit(file, index) : undefined,
+				more: this.moreActions(file, index),
 				notes,
 				start: focus ? { focus, zoom: null, study: null, closeUp: true } : undefined,
 				copyLink: this.copyLink ? (ref, landmark) => this.copyLink?.({ file, index }, ref, landmark) : undefined,

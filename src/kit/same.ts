@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.14.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.15.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Whether two plain values (what a window's draft and what it started from are) hold
  * the same thing: key order, and keys set to undefined, don't count. Plain code, no

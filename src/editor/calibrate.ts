@@ -6,6 +6,7 @@
 import { App, Modal, Setting } from "obsidian";
 import { Calibration, Point, Scale } from "../scene/types";
 import { Units, readEquals } from "../measure/units";
+import { descriptionsAsHelp } from "../kit/ui/fields";
 
 /** The scale a calibration gives: the line's length in pixels equals its real length. */
 export function scaleFrom(calibration: Calibration): Scale {
@@ -31,6 +32,7 @@ class LengthModal extends Modal {
 	}
 
 	onOpen(): void {
+		descriptionsAsHelp(this.contentEl);
 		this.titleEl.setText("How long is this line?");
 		this.contentEl.createEl("p", {
 			text: `The line is ${Math.round(this.pixels)} pixels long on the picture. Its real length gives the scene its scale.`,

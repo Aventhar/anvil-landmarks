@@ -216,6 +216,13 @@ How long a path takes, for each way of traveling the user defines.
   list the time for each of the scene's modes: "On foot: 2 days 3 h · Horse: 1 day".
 - Times are written in the largest sensible units ("2 days 3 h", not "51 h"), and
   respect custom time units when a mode's speed uses them.
+- **Arrival dates, with Anvil-Chronicles.** When it's installed, the measure panel
+  takes a day to leave on, read by its `parseDate` (today in the calendar, to begin
+  with), and gives the day each mode arrives with its `formatDay`. A day is the
+  mode's day of travel; the day of leaving is the first, and part of a day counts as
+  a whole one, so a day or less arrives "the same day". Dates are in its default
+  calendar, or the scene's own (`calendar: Harptos`). A date it can't read is a quiet
+  line in the panel; without Anvil-Chronicles, nothing shows. See src/measure/arrival.ts.
 - **Terrain costs.** See below.
 
 ### Terrain costs
@@ -250,15 +257,26 @@ stretch at its own pace.
 
 ### Units and travel modes live in settings
 
-Custom units, custom time units and travel modes are defined in settings, once, and
-every scene uses them. They can be shared:
+Custom units, custom time units, travel modes, terrains and grid presets are defined
+in settings, once, and every scene uses them. Each list can be shared on its own, as
+every list in the suite is (SUITE.md, Data):
 
-- **Export** writes some or all of them to a file, `<name>.units.json`, in the Anvil
-  folder's `Exports`: "Pathfinder travel", "Metric surveying", "My homebrew world".
-- **Import** adds what it holds. As across the suite, it never silently replaces
-  anything: a unit or mode with the same name and the same definition is skipped, and
-  one with the same name but a different definition is listed so the user chooses to
-  keep theirs, take the new one, or keep both under different names.
+- **Export**, in the list's "Export and import" row, writes the list to a file in the
+  Anvil folder's `Exports`, tagged with its kind (`anvil-landmarks/units`,
+  `…/travel-modes`, `…/terrains`, `…/grid-presets`; anvil-kit's exchange).
+- **Import…** adds what a file holds, the suite's way: one with the same name and the
+  same definition is skipped, and one whose name is taken comes in as "Name
+  (imported)", so nothing the user has changes. A renamed unit gives up its plural and
+  symbol, which are another unit's. Files from before 1.8.0, one `<name>.units.json`
+  holding any of the lists (`anvil-landmarks-units`), still import: each list takes
+  its own part.
+- **Renaming keeps the old name working.** Scenes and notes name units, modes and
+  terrains as text, and rewriting every note in the vault on a rename would be
+  invasive and easy to get wrong. So each keeps the names it had (`formerNames`, with
+  a unit's old plural and symbol), and lookups try the names in use first, then the
+  old ones (`src/measure/renames.ts`). A new one can take an old name; the name in use
+  wins. Within settings a rename follows at once: terrains' costs for a renamed mode,
+  and units defined from a renamed unit.
 - A scene that names a unit or mode the vault doesn't have still opens. It measures in
   pixels and says which definitions are missing, so they can be imported.
 - Scene exports carry the definitions their scene uses (see Exporting and importing
@@ -412,7 +430,10 @@ Tools: freehand, line and path, rectangle, ellipse, polygon, arrow, text, and er
 - Zoom with the wheel, trackpad or pinch. Pan by dragging; panning stops at the
   picture's edges, and a picture smaller than the view stays wholly inside it. The
   toolbar sits over the picture or in a strip above or below it (a setting, applied
-  to every scene on screen at once). Fit, 100% and zoom-to-
+  to every scene on screen at once). Its buttons are the kit's `toolButton`, each kept
+  under the id its order was saved by (its icon's name; `more` for the More menu,
+  which holds the sidebar and exporting, so the bar stays short), with short verb
+  tooltips. Fit, 100% and zoom-to-
   landmark commands. Settings choose whether the wheel zooms a scene in a note
   always or only with Ctrl or ⌘ (so the note still scrolls), and what the middle and
   right buttons do: pan from anywhere, even over a landmark, fit the picture, or
@@ -533,7 +554,7 @@ options for picking a note and properties.
 
 Canvas positions are pixels too, so scenes line up with it one to one.
 
-- **Export to Canvas**: the picture at its full size, each point landmark a text node
+- **Export scene to Canvas**: the picture at its full size, each point landmark a text node
   (block landmarks) or a file node (note landmarks) at its position, and each area a
   group. Good for planning around a scene: connecting landmarks, adding notes in the
   margins. The file goes in `Exports`. *Built (step 18).* Canvas draws every group
@@ -565,9 +586,9 @@ dialog over Obsidian by default, or in a separate window or a tab (a setting).
 | Pane | What it is for |
 |---|---|
 | **Header** (top left) | The scene's note, **New scene…** (the presets gallery), Duplicate, Save •, Revert, and the view switcher |
-| **Tree** (top right) | Picture, then layers in stacking order, each with show / hide and lock, then the landmarks on each. Note landmarks are marked as notes |
-| **Selected** (bottom left) | Every setting for what's selected. A landmark: label, aliases, link, icon (through the shared glyph picker), shape, layer. A layer: file, position, opacity. The scene: picture, calibration, units, travel modes, grid |
-| **Canvas** (bottom right) | The live scene, with tools: select, point, area, path, draw, ruler, calibrate. Clicking a landmark on the canvas selects it in the tree |
+| **Tree** (top right) | Scene settings, then layers top layer first (the order they're drawn in, and the scene sidebar's), each with show / hide and lock, then the landmarks on each, in the same order. Note landmarks are marked as notes |
+| **Selected** (bottom left) | Every setting for what's selected, in the order they're needed. A landmark: label, aliases and link; then where it is (layer, place, terrain, zooms); then how it looks (icon through the shared glyph picker, color, pin size, label style); then More (review, link to it, make it a note). A layer: file, position, opacity. The scene: picture (with the kit's picture picker) and size, view size and align, name for links; then measuring, travel, style and box |
+| **Picture** (bottom right) | The live scene, with tools: select, point, area, path, draw, ruler, calibrate. Clicking a landmark on it selects it in the tree. Called the canvas in the code; "Picture" in the interface, so it isn't taken for Obsidian's Canvas |
 
 Unlike Layouts' preview, the canvas is where most of the work happens: placing and
 dragging landmarks, tracing areas, drawing. The panes are for exact settings.
@@ -659,10 +680,14 @@ export. An exported file can be shared on its own: everything the scene needs is
 1. **Block format, parser and validator**, with tests. This document, made executable.
    *Done: `src/scene/`.*
 2. **Viewer**: zoom, pan, fit, the coordinate readout, in a note and in its own tab;
-   touch viewing on mobile. *Built: `src/view/`; tried in Obsidian 1.16.1 alongside Tools and Layouts.*
+   touch viewing on mobile. *Built: `src/view/`; tried in Obsidian 1.16.1 alongside Tools and Layouts.
+   `viewer.ts` holds the stage, camera, layers and marks; each other job is a part with
+   its own state in `viewer-*.ts` (toolbar, overlays, compare, fog, measure, sketch,
+   popup, input).*
 3. **Scene editor shell**: the four panes, Save and Revert, the close confirmation.
    Every step after this adds its part to the editor and to the view in a note.
-   *Built: `src/editor/`. Opens from the scene's toolbar (pencil) or **Edit scene**,
+   *Built: `src/editor/` (`editor.ts` the panes, draft, undo and saving; `editor-tree.ts`
+   the tree; `editor-*-fields.ts` the Selected pane; `editor-drawing.ts` drawing). Opens from the scene's toolbar (pencil) or **Edit scene**,
    as a dialog, a window or a tab (a setting). The tree lists the picture, layers
    (show / hide, lock, move, delete) and landmarks by layer (delete); Selected edits the
    scene's picture, size and height, a layer's name, file, opacity, hidden and locked,
@@ -677,7 +702,9 @@ export. An exported file can be shared on its own: everything the scene needs is
    drag to move (not on a locked layer), arrows nudge, Delete deletes, all undoable.*
 5. **Note landmarks**: properties, dragging writes them, Make it a note. *Built:
    `src/scene/note-landmark.ts` reads and writes the properties, `src/view/note-index.ts`
-   keeps which notes are on which scene from the metadata cache. A note is on the first
+   keeps which notes are on which scene from the metadata cache: every note once, then
+   only the note that changed, was renamed or deleted, and the notes naming a scene note
+   that came, went or moved (`src/view/note-table.ts` holds them note by note). A note is on the first
    scene in the note `anv-landmark-on` names. Its label is the note's name unless
    `anv-landmark-label` says otherwise; its other names are its `aliases`. Its popup shows
    the note (the Anvil-Layouts card comes later). In the editor, notes are listed with
@@ -758,7 +785,7 @@ export. An exported file can be shared on its own: everything the scene needs is
     layer. A block's old `frame:` is still read, as an image layer on top and
     stretched that every view shows (it's added to the views, in layer order), and
     written back the new way. The box around the scene took the frame's other job:
-    see **The box** under Look.*
+    see **The box** under Style (the `look:` key).*
     **The box** (0.20.0): the viewer's box styled like an Anvil-Layouts block, as
     part of the look (vault's in Settings → Box, a scene's under Box in the editor):
     `border` (pixels, 0 or none for no line), `border-style`, `border-color`,
@@ -786,10 +813,12 @@ export. An exported file can be shared on its own: everything the scene needs is
       it can become a sidebar for the whole suite later: one Anvil panel whose
       sections come from the plugins installed (a Layouts card's controls, a scene's,
       Anvil-Tools' hidden properties), changing with the focused note. *Built:
-      `src/sidebar/`, opened with the "Show scene sidebar" command. Sections: View
-      (views, the default view, undo), Layers (show and hide, order, grid and opacity
-      settings, add a grid), Measure, Study, Tours (each with its stops, and how many
-      aren't found; a row takes the tour), and Landmarks. Its changes are written to the
+      `src/sidebar/`, opened with the "Show scene in sidebar" command. Sections: Landmarks
+      first (the search, then the list, then a review's count), View (views, the
+      default view), Layers (show and hide, order, top layer first as in the editor,
+      grid and opacity settings, add a grid), Measure, Study and Tours (each with its
+      stops, and how many aren't found; a row takes the tour). Undo sits in the
+      panel's header, with Open in its own tab and Edit scene. Its changes are written to the
       note (see Open questions). Since kit 1.9.0 it's the Scene section of the Anvil
       sidebar, the panel the suite shares (anvil-kit's docs/SIDEBAR.md): a
       `ScenePanel` component per panel, which follows the scene in front itself and
@@ -837,18 +866,23 @@ export. An exported file can be shared on its own: everything the scene needs is
       new landmarks don't go on it. It can still be shown, hidden, renamed and
       moved in the stack. Overlays lock too (`locked: true`): not dragged, moved,
       changed or deleted. Locked from the editor's tree and panes, and the sidebar.
-    - **Look settings**, as in Anvil-Layouts' editor: pin size and color, when
+    - **Style settings** (the `look:` key), as in Anvil-Layouts' editor: pin size and color, when
       labels show (always, when pointed at or selected, when clicked, never), where
       they sit around their pins (eight ways), and the hover lift
       on or off. Labels' color, background, font and size, with the fonts imported
       by Anvil-Tools offered. *Built: `src/look.ts` reads and writes a look and
       turns it into `--lm-look-*` properties and classes on each viewer;
-      `src/look-fields.ts` draws its fields for Settings (the vault's look, a Look
-      card) and the editor (a scene's, under Look in its settings). A scene's
-      `look:` sets any of `pin` (small, medium, large), `color`, `labels` (always,
+      `src/look-fields.ts` draws its fields for Settings (the vault's look, a Style
+      card) and the editor (a scene's, under Style in its settings). A scene's
+      `look:` sets any of `pin` (small, medium, large), `pin-shape` (round, teardrop,
+      square, diamond, triangle, triangle-down; a landmark's own `pin-shape:`, or
+      `anv-landmark-pin-shape` on a note, wins), `color`, `pin-background` (a landmark's own `pin-background:`, or
+      `anv-landmark-pin-background` on a note, wins), `icon-color` (drawn
+      icons only, not emoji or pictures; a landmark's own `icon-color:`, or
+      `anv-landmark-icon-color` on a note, wins), `labels` (always,
       pointed, clicked, never), `label-position` (top, bottom, left, right or a
       corner: `--lm-look-label-x` and `-y`, -1, 0 or 1), `lift`, `label-color`, `label-background` (a color or none),
-      `label-font` and `label-size`; what it leaves out follows the vault's, and
+      `label-shadow` (false for no shadow or halo), `label-font` and `label-size`; what it leaves out follows the vault's, and
       what that leaves out, the theme. A landmark's own `color:` (`anv-landmark-color`
       on a note) colors its pin and outline, and its own `size:` (small, medium,
       large; `anv-landmark-size` on a note) sizes its pin and icon, set on the mark as
@@ -893,7 +927,7 @@ export. An exported file can be shared on its own: everything the scene needs is
     remembers the last font. A font's characters come from Anvil-Tools' `glyphsOf`;
     without it, the tab says why. The picker opens from a button beside the editor's
     Icon field (block and note landmarks alike), beside a travel mode's Icon, and from
-    the command "Choose this note's landmark icon", which writes `anv-landmark-icon`.*
+    the command "Choose landmark icon", which writes `anv-landmark-icon`.*
 14. **Drawing layers**, saved as SVG. Colors from a simple picker with the
     user's recent ones, line weight, fill and stroke; straight lines, freehand, and
     paths that close by snapping to their first point; circles, ellipses, squares,

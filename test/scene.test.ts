@@ -212,6 +212,38 @@ landmarks:
 		expect(problems.map((p) => p.where)).toEqual(["zooom", "landmarks, item 1, colour"]);
 	});
 
+	it("reads and writes a landmark's own pin shape", () => {
+		const { block, problems } = readSceneBlock(
+			["picture: Map.png", "landmarks:", "  - at: 10, 10", "    pin-shape: Diamond", "  - at: 20, 20", "    pin-shape: triangle down", "  - at: 30, 30", "    pin-shape: star", "  - at: 40, 40"].join("\n")
+		);
+		if (block?.kind !== "scene") throw new Error("no scene");
+		expect(block.landmarks.map((l) => l.pinShape)).toEqual(["diamond", "triangle-down", undefined, undefined]);
+		expect(problems.map((p) => p.message)).toEqual([expect.stringContaining("should be round, teardrop, square, diamond, triangle or triangle-down.")]);
+		const written = writeScene(block);
+		expect(written).toContain("    pin-shape: diamond\n");
+		expect(written).toContain("    pin-shape: triangle-down\n");
+		const again = readSceneBlock(written).block;
+		expect(again?.kind === "scene" && again.landmarks.map((l) => l.pinShape)).toEqual(["diamond", "triangle-down", undefined, undefined]);
+	});
+
+	it("reads and writes a landmark's own icon color", () => {
+		const { block, problems } = readSceneBlock(["picture: Map.png", "landmarks:", "  - at: 10, 10", "    icon-color: gold", "  - at: 20, 20", "    icon-color: \"#zz\"", "  - at: 30, 30"].join("\n"));
+		if (block?.kind !== "scene") throw new Error("no scene");
+		expect(block.landmarks.map((l) => l.iconColor)).toEqual(["gold", undefined, undefined]);
+		expect(problems.map((p) => p.where)).toEqual(["landmarks, item 2, icon-color"]);
+		const written = writeScene(block);
+		expect(written).toContain("    icon-color: gold\n");
+		const again = readSceneBlock(written).block;
+		expect(again?.kind === "scene" && again.landmarks.map((l) => l.iconColor)).toEqual(["gold", undefined, undefined]);
+	});
+
+	it("reads and writes a landmark's own pin background", () => {
+		const { block } = readSceneBlock(["picture: Map.png", "landmarks:", "  - at: 10, 10", "    pin-background: \"#1e1e1e\"", "    icon-color: gold"].join("\n"));
+		if (block?.kind !== "scene") throw new Error("no scene");
+		expect(block.landmarks[0]).toMatchObject({ pinBackground: "#1e1e1e", iconColor: "gold" });
+		expect(writeScene(block)).toContain('    pin-background: "#1e1e1e"\n    icon-color: gold\n');
+	});
+
 	it("reads and writes a landmark's own pin size", () => {
 		const { block, problems } = readSceneBlock(
 			["picture: Map.png", "landmarks:", "  - at: 10, 10", "    size: Large", "  - at: 20, 20", "    size: s", "  - at: 30, 30", "    size: huge"].join("\n")

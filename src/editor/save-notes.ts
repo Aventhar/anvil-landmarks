@@ -5,7 +5,7 @@
  */
 
 import { App, TFile, normalizePath } from "obsidian";
-import { freePath } from "../anvil-folder";
+import { freePath } from "../kit/paths";
 import { NOTE_PROPERTIES, noteNameFor, noteProperties, removePlace, renameOldProperties, writePlace } from "../scene/note-landmark";
 import { NoteDraft } from "./draft";
 

@@ -5,12 +5,14 @@
  */
 
 import { App, Modal, Setting, TFile, TextAreaComponent, normalizePath } from "obsidian";
-import { freePath } from "../anvil-folder";
+import { freePath } from "../kit/paths";
+import { plural } from "../kit/text";
 import { addColorSwatch } from "../color-field";
 import { DrawShape, DrawStyle, Drawing, TEXT_FONTS, TextFont, TextSpec, drawingSvg, isBoxKind, plainColor, readDrawing, sameDrawing } from "../drawing/model";
 import { Layer, Scene, Size } from "../scene/types";
 import { findPicture } from "../view/picture";
-import { SketchTool } from "../view/viewer";
+import { SketchTool } from "../view/viewer-types";
+import { descriptionsAsHelp } from "../kit/ui/fields";
 
 export const DRAW_TOOLS: Array<{ tool: SketchTool; icon: string; label: string; hint: string }> = [
 	{ tool: "pick", icon: "mouse-pointer-click", label: "Pick a shape", hint: "Click a shape to pick it; drag it to move it. Delete takes it away." },
@@ -143,8 +145,8 @@ export function drawingFields(el: HTMLElement, ctx: DrawingFieldsContext): void 
 		.setName(shape ? "The picked shape" : "New shapes")
 		.setDesc(
 			shape
-				? "The fields below change it. Drag it on the canvas to move it."
-				: `${count === 0 ? "No shapes yet" : count === 1 ? "1 shape" : `${count} shapes`}. Pick a drawing tool above the canvas; the fields below are how new shapes are drawn.`
+				? "The fields below change it. Drag it on the picture to move it."
+				: `${count === 0 ? "No shapes yet" : plural(count, "shape")}. Pick a drawing tool above the picture; the fields below are how new shapes are drawn.`
 		)
 		.addButton((b) => (shape ? b.setButtonText("Delete it").setDestructive().onClick(() => ctx.deletePicked()) : b.setButtonText("Draw").onClick(() => ctx.draw())));
 
@@ -338,6 +340,7 @@ export class TextModal extends Modal {
 	}
 
 	onOpen(): void {
+		descriptionsAsHelp(this.contentEl);
 		this.titleEl.setText("Add text");
 		let input: TextAreaComponent | null = null;
 		const add = (): void => {

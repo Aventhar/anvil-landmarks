@@ -3,8 +3,8 @@
  * tab in a window of its own).
  *
  * Unsaved changes are never closed away without asking. A dialog asks before it
- * closes: every way of closing it (Escape, its close button, a click outside) comes
- * through close(). A tab or window can't be stopped from closing, so it asks just
+ * closes, with the kit's guardUnsaved: every way of closing it (Escape, its close
+ * button, a click outside) comes through close(). A tab or window can't be stopped from closing, so it asks just
  * after: Save writes the changes to the note, Keep editing opens the editor again
  * with them, and only Discard lets them go.
  */
@@ -14,6 +14,7 @@ import type { LandmarkIcon } from "../scene/types";
 import { App, ItemView, Modal, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
 import { EditorState, SceneEditor } from "./editor";
 import { SceneTarget } from "./save";
+import { guardUnsaved } from "../kit/ui/unsaved";
 import { NoteLandmarkIndex } from "../view/note-index";
 import { GridPreset } from "../grid-presets";
 
@@ -118,8 +119,6 @@ export class SceneEditorView extends ItemView {
 
 export class SceneEditorModal extends Modal {
 	private editor: SceneEditor | null = null;
-	/** Set while asking about unsaved changes, so a second Escape doesn't ask twice. */
-	private asking = false;
 
 	constructor(
 		app: App,
@@ -127,6 +126,16 @@ export class SceneEditorModal extends Modal {
 		private start: SceneTarget | EditorState
 	) {
 		super(app);
+		// Every way of closing it (Escape, its X, a click outside) asks first, with changes not saved.
+		const guard = guardUnsaved(this, {
+			changed: () => this.editor?.isDirty ?? false,
+			save: async () => {
+				if (!(await this.editor?.save())) return;
+				guard.leave();
+				this.close();
+			},
+			message: "This scene has changes that aren't saved.",
+		});
 	}
 
 	async onOpen(): Promise<void> {
@@ -137,20 +146,6 @@ export class SceneEditorModal extends Modal {
 		editor.build();
 		if ("draft" in this.start) editor.restore(this.start);
 		else await editor.open(this.start);
-	}
-
-	close(): void {
-		const editor = this.editor;
-		if (!editor?.isDirty) {
-			super.close();
-			return;
-		}
-		if (this.asking) return;
-		this.asking = true;
-		void editor.settle().then((ok) => {
-			this.asking = false;
-			if (ok) super.close();
-		});
 	}
 
 	onClose(): void {

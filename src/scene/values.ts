@@ -5,7 +5,7 @@
  */
 
 import { PICTURE_EXTENSIONS, isPicture } from "../kit/pictures";
-import type { PinSize } from "../look";
+import type { PinShape, PinSize } from "../look";
 import { Calibration, Grid, LandmarkIcon, Point, ReviewStatus, Scale, Size, ViewerAlign, VIEWER_ALIGNS, ViewSize, ZoomRange } from "./types";
 
 export type Read<T> = { value: T } | { problem: string };
@@ -291,6 +291,38 @@ export function readPinSize(value: unknown): Read<PinSize> {
 	const word = typeof value === "string" ? value.trim().toLowerCase() : "";
 	const size = ({ s: "small", m: "medium", l: "large" } as Record<string, PinSize>)[word] ?? word;
 	return size === "small" || size === "medium" || size === "large" ? ok(size) : bad("should be small, medium or large.");
+}
+
+/** "circle", "map pin", "Triangle up", "down triangle", "rhombus": a pin shape, or null. */
+export function readPinShape(value: unknown): PinShape | null {
+	const words = typeof value === "string" ? value.trim().toLowerCase().split(/[\s_-]+/).filter(Boolean) : [];
+	const down = words.includes("down");
+	const word = words.filter((w) => w !== "up" && w !== "down" && w !== "pointing").join(" ");
+	const shape = (
+		{
+			round: "round",
+			circle: "round",
+			teardrop: "teardrop",
+			drop: "teardrop",
+			pin: "teardrop",
+			"map pin": "teardrop",
+			marker: "teardrop",
+			square: "square",
+			box: "square",
+			diamond: "diamond",
+			rhombus: "diamond",
+			triangle: "triangle",
+		} as Record<string, PinShape>
+	)[word];
+	if (!shape) return null;
+	if (shape === "triangle") return down ? "triangle-down" : "triangle";
+	return down ? null : shape;
+}
+
+/** A landmark's own pin shape: round, teardrop, square, diamond, triangle or triangle-down. */
+export function readLandmarkPinShape(value: unknown): Read<PinShape> {
+	const shape = readPinShape(value);
+	return shape ? ok(shape) : bad("should be round, teardrop, square, diamond, triangle or triangle-down.");
 }
 
 export function readStatus(value: unknown): Read<ReviewStatus> {

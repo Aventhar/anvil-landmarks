@@ -29,7 +29,7 @@ describe("frames", () => {
 	it("can't also be a picture or a grid", () => {
 		const { scene: s, problems } = scene(["layers:", "  - name: Both", "    frame: a.png", "    image: b.png"]);
 		expect(s.layers).toEqual([]);
-		expect(problems[0].message).toMatch(/more than one of an image, a frame/);
+		expect(problems[0].message).toMatch(/more than one of a picture \(image:\), a frame/);
 	});
 });
 
