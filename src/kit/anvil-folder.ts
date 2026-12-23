@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.17.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Following the Anvil folder: every Anvil plugin but Anvil-Tools uses Anvil-Tools' folder
  * unless the user turns that off, and moves its own files when it changes. Each plugin

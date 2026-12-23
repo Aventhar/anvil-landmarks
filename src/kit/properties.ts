@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.17.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Frontmatter properties the suite owns: each starts with a prefix, anv- unless the
  * person changes it, and each name can be changed (SUITE.md, Note properties). Plain

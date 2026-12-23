@@ -314,15 +314,32 @@ button.anvil-color-swatch:focus-visible {
 	margin-bottom: var(--anvil-space-4);
 }
 
-.anvil-sidebar .anvil-sidebar-heading {
-	justify-content: flex-start;
+/* A section's heading row: the heading that folds it, and its plugin's settings at the end. */
+.anvil-sidebar-head {
 	display: flex;
 	align-items: center;
 	gap: var(--anvil-space-2);
-	width: 100%;
+	margin-bottom: var(--anvil-space-3);
+}
+
+.anvil-sidebar .anvil-sidebar-settings {
+	flex: none;
+	color: var(--anvil-muted);
+}
+
+.anvil-sidebar .anvil-sidebar-settings:hover {
+	color: var(--text-normal);
+}
+
+.anvil-sidebar .anvil-sidebar-heading {
+	justify-content: flex-start;
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: var(--anvil-space-2);
+	min-width: 0;
 	height: auto;
 	padding: var(--anvil-space-1) 0;
-	margin-bottom: var(--anvil-space-3);
 	border: none;
 	background: none;
 	box-shadow: none;
@@ -375,7 +392,7 @@ button.anvil-color-swatch:focus-visible {
 	transform: rotate(-90deg);
 }
 
-.anvil-sidebar-section.is-folded .anvil-sidebar-heading {
+.anvil-sidebar-section.is-folded .anvil-sidebar-head {
 	margin-bottom: 0;
 }
 

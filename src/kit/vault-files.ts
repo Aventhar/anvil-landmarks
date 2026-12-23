@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.17.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Writing files in the vault the same way in every Anvil plugin: folders made as
  * needed, never written over, named safely. Each plugin used to carry its own

@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.17.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Exports and imports, as every Anvil plugin shows them: an export is a file in the
  * Exports folder inside the Anvil folder, and an import is chosen from the vault's

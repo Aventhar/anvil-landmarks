@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.17.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Buttons a person can put in their own order: a toolbar's, dragged one onto another.
  * Each button to move carries `data-anvil-item` with an id unique in its toolbar; other

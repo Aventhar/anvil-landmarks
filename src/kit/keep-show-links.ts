@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.17.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Windows follow the notes they show: `show:` lines rewritten when a note is renamed or
  * moved, which Obsidian doesn't do for links inside code blocks. The reading and

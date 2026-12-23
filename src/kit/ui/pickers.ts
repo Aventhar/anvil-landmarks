@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.17.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * Choosing things in the vault, the same way in every Anvil plugin: a file by its
  * kind (an export, a picture, a scene), a folder as its box is typed in, and a name

@@ -1,4 +1,4 @@
-// Generated from anvil-kit 1.16.0. Do not edit: change anvil-kit, then run its `npm run sync`.
+// Generated from anvil-kit 1.17.0. Do not edit: change anvil-kit, then run its `npm run sync`.
 /**
  * The Anvil sidebar's panel: a heading with the note followed, then each plugin's
  * section under a heading that folds, in the order the person drags them into. See ../sidebar.ts for who hosts it and how
@@ -6,6 +6,7 @@
  */
 
 import { App, FileView, ItemView, Menu, Plugin, WorkspaceLeaf, setIcon } from "obsidian";
+import { canOpenPluginSettings, openPluginSettings, pluginName } from "./settings";
 import {
 	ANVIL_SIDEBAR_VIEW_TYPE,
 	SidebarNote,
@@ -224,6 +225,15 @@ export class AnvilSidebarView extends ItemView {
 			menu.addItem((item) => item.setTitle("Move down").setIcon("arrow-down").onClick(() => this.step(section.id, 1)));
 			menu.addSeparator();
 			menu.addItem((item) => item.setTitle("Reset section order").setIcon("rotate-ccw").onClick(() => this.resetOrder()));
+			if (canOpenPluginSettings(this.app)) {
+				menu.addSeparator();
+				menu.addItem((item) =>
+					item
+						.setTitle(`Open ${pluginName(this.app, section.plugin)} settings`)
+						.setIcon("settings")
+						.onClick(() => openPluginSettings(this.app, section.plugin))
+				);
+			}
 			menu.showAtMouseEvent(evt);
 		});
 	}
@@ -231,9 +241,19 @@ export class AnvilSidebarView extends ItemView {
 	private mount(section: SidebarSection): Mounted {
 		const box = createDiv({ cls: "anvil-sidebar-section" });
 		box.dataset.section = section.id;
-		const heading = box.createEl("button", { cls: "anvil-sidebar-heading", attr: { "aria-expanded": "true" } });
+		// The heading folds the section; the gear beside it opens its plugin's settings.
+		const head = box.createDiv({ cls: "anvil-sidebar-head" });
+		const heading = head.createEl("button", { cls: "anvil-sidebar-heading", attr: { "aria-expanded": "true" } });
 		setIcon(heading.createSpan({ cls: "anvil-sidebar-chevron" }), "chevron-down");
 		heading.createSpan({ text: section.title });
+		if (canOpenPluginSettings(this.app)) {
+			const gear = head.createEl("button", {
+				cls: "clickable-icon anvil-sidebar-settings",
+				attr: { "aria-label": `Open ${pluginName(this.app, section.plugin)} settings` },
+			});
+			setIcon(gear, "settings");
+			gear.addEventListener("click", () => openPluginSettings(this.app, section.plugin));
+		}
 		const body = box.createDiv({ cls: "anvil-sidebar-body" });
 		const idle = box.createDiv({ cls: "anvil-sidebar-idle" });
 		const mounted: Mounted = { section, box, view: null, drawn: null, body, idle };

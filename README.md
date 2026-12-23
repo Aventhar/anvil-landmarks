@@ -292,7 +292,7 @@ the Anvil plugins share, and it follows the note you're reading.
 2. If the note has more than one scene, choose one from **Scene** at the top.
 
 With Anvil-Layouts or Anvil-Tools installed, their sections sit below Scene: see
-[the Anvil sidebar](#using-it-with-the-other-anvil-plugins). Select a section's heading to fold it.
+[the Anvil sidebar](#using-it-with-the-other-anvil-plugins). Select a section's heading to fold it. The gear at the right of a heading opens that plugin's settings.
 
 ![A note with a map and an encyclopedia layout, and the Anvil sidebar beside it: the Landmarks section folded, then Layouts with the layout the note uses, Tools (note) with its properties, hidden properties, lock and glyphs, and Tools (vault) with the last backup, the trash and the spelling list](docs/anvil-sidebar.jpg)
 
