@@ -890,30 +890,5 @@
 <polygon points="1592,925 1608,925 1604,880 1596,880" fill="#f2efe6" stroke="#3f3426" stroke-width="2"/>
 <rect x="1594" y="870" width="12" height="10" fill="#f5c542" stroke="#3f3426" stroke-width="2"/>
 <circle cx="1600" cy="875" r="22" fill="#f5c542" opacity="0.25"/>
-<circle cx="1810" cy="1180" r="70" fill="none" stroke="#3f5f6e" stroke-width="2"/>
-<polygon points="1820,1180 1810,1085 1810,1180" fill="#3f5f6e"/>
-<polygon points="1800,1180 1810,1085 1810,1180" fill="#e8ddbf" stroke="#3f5f6e" stroke-width="1.5"/>
-<polygon points="1810,1190 1880,1180 1810,1180" fill="#3f5f6e"/>
-<polygon points="1810,1170 1880,1180 1810,1180" fill="#e8ddbf" stroke="#3f5f6e" stroke-width="1.5"/>
-<polygon points="1800,1180 1810,1250 1810,1180" fill="#3f5f6e"/>
-<polygon points="1820,1180 1810,1250 1810,1180" fill="#e8ddbf" stroke="#3f5f6e" stroke-width="1.5"/>
-<polygon points="1810,1170 1740,1180 1810,1180" fill="#3f5f6e"/>
-<polygon points="1810,1190 1740,1180 1810,1180" fill="#e8ddbf" stroke="#3f5f6e" stroke-width="1.5"/>
-<polygon points="1817.1,1187.1 1841.8,1148.2 1810,1180" fill="#3f5f6e"/>
-<polygon points="1802.9,1172.9 1841.8,1148.2 1810,1180" fill="#e8ddbf" stroke="#3f5f6e" stroke-width="1.5"/>
-<polygon points="1802.9,1187.1 1841.8,1211.8 1810,1180" fill="#3f5f6e"/>
-<polygon points="1817.1,1172.9 1841.8,1211.8 1810,1180" fill="#e8ddbf" stroke="#3f5f6e" stroke-width="1.5"/>
-<polygon points="1802.9,1172.9 1778.2,1211.8 1810,1180" fill="#3f5f6e"/>
-<polygon points="1817.1,1187.1 1778.2,1211.8 1810,1180" fill="#e8ddbf" stroke="#3f5f6e" stroke-width="1.5"/>
-<polygon points="1817.1,1172.9 1778.2,1148.2 1810,1180" fill="#3f5f6e"/>
-<polygon points="1802.9,1187.1 1778.2,1148.2 1810,1180" fill="#e8ddbf" stroke="#3f5f6e" stroke-width="1.5"/>
-<text x="1810" y="1078" text-anchor="middle" font-family="Georgia, serif" font-size="30" fill="#3f5f6e">N</text>
-<rect x="1560" y="1330" width="50" height="10" fill="#3f3426" stroke="#3f3426" stroke-width="1.5"/>
-<rect x="1610" y="1330" width="50" height="10" fill="#e8ddbf" stroke="#3f3426" stroke-width="1.5"/>
-<rect x="1660" y="1330" width="50" height="10" fill="#3f3426" stroke="#3f3426" stroke-width="1.5"/>
-<rect x="1710" y="1330" width="50" height="10" fill="#e8ddbf" stroke="#3f3426" stroke-width="1.5"/>
-<text x="1560" y="1322" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#3f3426">0</text>
-<text x="1660" y="1322" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#3f3426">5</text>
-<text x="1760" y="1322" text-anchor="start" font-family="Georgia, serif" font-size="20" fill="#3f3426">10 miles</text>
 <text x="1560" y="1060" text-anchor="middle" font-family="Georgia, serif" font-size="56" font-style="italic" fill="#2f4f5e" opacity="0.85">The Ashen Reach</text>
 </svg>

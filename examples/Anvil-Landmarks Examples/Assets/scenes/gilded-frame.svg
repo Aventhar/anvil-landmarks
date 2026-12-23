@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <!-- A frame for a block: its corners are the outer 40 units, and its edges stretch between them. -->
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f3dc9a"/>
+      <stop offset="0.5" stop-color="#c79a45"/>
+      <stop offset="1" stop-color="#8a6420"/>
+    </linearGradient>
+  </defs>
+  <!-- The band: dark wood, under the middle's hole. -->
+  <path fill="#3a2410" fill-rule="evenodd" d="M0 0H120V120H0Z M40 40V80H80V40Z"/>
+  <!-- Gold lines all the way round: outer, middle and inner. -->
+  <rect x="3" y="3" width="114" height="114" fill="none" stroke="url(#gold)" stroke-width="3"/>
+  <rect x="10" y="10" width="100" height="100" fill="none" stroke="#c79a45" stroke-width="1"/>
+  <rect x="37" y="37" width="46" height="46" fill="none" stroke="url(#gold)" stroke-width="2.5"/>
+  <!-- A rosette in each corner. -->
+  <g fill="url(#gold)" stroke="#5c3d14" stroke-width="0.8">
+    <g id="rose">
+      <path d="M22 10 L30 22 L22 34 L14 22 Z"/>
+      <circle cx="22" cy="22" r="3.5" fill="#3a2410" stroke="#f3dc9a"/>
+    </g>
+    <use href="#rose" transform="translate(76 0)"/>
+    <use href="#rose" transform="translate(0 76)"/>
+    <use href="#rose" transform="translate(76 76)"/>
+  </g>
+</svg>

@@ -99,13 +99,13 @@ describe("the published samples", () => {
 		}
 	});
 
-	it("are six scenes and four windows, each read with nothing skipped", () => {
+	it("are five scenes and four windows, each read with nothing skipped", () => {
 		const kinds = scenes.map(({ note, fence }) => {
 			const { block, problems } = readSceneBlock(fence.source);
 			expect(problems, note.path).toEqual([]);
 			return block?.kind;
 		});
-		expect(kinds.filter((k) => k === "scene")).toHaveLength(6);
+		expect(kinds.filter((k) => k === "scene")).toHaveLength(5);
 		expect(kinds.filter((k) => k === "window")).toHaveLength(4);
 	});
 

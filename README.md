@@ -5,7 +5,7 @@ zoom and pan it, lay other pictures and drawings over it, measure it, and mark p
 it, called landmarks, that link to your notes. Use it for maps, floor plans, gardens,
 diagrams, photographs to study, design reviews and more.
 
-![A campaign map in its own tab: a route measured from Ashbury through the Thornwood and Greyford into Cinder Marsh, with its length, the terrain it crosses and the travel time for each mode](docs/measuring-travel.jpg)
+![The Ashen Reach in its gilded frame: a route measured from Port Halloway along the coast road to Ashbury, through the Thornwood and Greyford into Cinder Marsh, with its length, the terrain it crosses, the time for each way of traveling (the horse can't cross the swamp) and the arrival dates in the Reach's own calendar](docs/measuring-travel.jpg)
 
 *A map from the sample scenes, with a route measured across it. The panel shows the
 route's length, the ground it crosses, and how long each way of traveling takes.*
@@ -142,21 +142,25 @@ scenes, each with the notes around it.
 1. Open **Settings → Anvil-Landmarks**.
 2. Under **Samples**, find **Sample scenes** and select **Install…**.
 3. Choose a folder, or keep the one offered, and select **Install**.
-4. Open the new folder, `Anvil-Landmarks Examples`, and open any of its notes.
+4. Open the new folder, `Anvil/Samples/Landmarks` unless you chose another, and open any of its notes.
 
 The samples are:
 
-- **The Ashen Reach**: a campaign map with a scale, travel times, terrain, a hidden
-  game master's layer, fog over what the players haven't seen, a frame, a compass rose,
-  and a view onto it from Port Halloway's note. A second scene in the same note charts
-  Halloway Bay, and Lantern Rock's note sits on both.
-- **Willow Cottage**: a floor plan measured from one wall, with a wiring layer.
-- **Kitchen Garden**: a garden plan whose plants are notes, with a tour round it.
-- **Seas of the Moon**: a photograph of the Moon to study, with a self-test.
-- **Checkout Review**: comments pinned to a screenshot, with the revised screen to
-  compare.
+- **The Ashen Reach**: a campaign map in a gilded frame, with a scale, travel times
+  and arrival dates, terrain, fog over what the players haven't seen, a hidden GM
+  layer and a hex grid, a compass and a scale bar, and Player, GM and Handout views.
+  A second scene in the same note charts Halloway Bay. Port Halloway's note has
+  windows onto both, and Lantern Rock's note sits on both.
+- **Hollow Keep**: a castle plan calibrated from one wall, in feet, with dot and
+  square grids, a GM layer of secrets, and a tour of the way in. The Granary and the
+  West Gate are notes that place themselves on the plan.
+- **Halloway after the Fire**: the town's plan before the fire and after it was
+  rebuilt, compared either side of a divider, with numbered orders pinned to it, open
+  or resolved.
+- **The Sky over the Reach**: a star chart to learn in study mode, with a window that
+  opens as a self-test.
 
-The samples are downloaded from GitHub, about 1 MB. Nothing in your vault is replaced.
+The samples are downloaded from GitHub, about 450 KB. Nothing in your vault is replaced.
 
 ### Make your first scene
 
@@ -263,7 +267,7 @@ Each landmark has a popup with its details.
 Pointing at an area or a path lights it up. Its label sits in its middle, or halfway
 along a path.
 
-![A garden plan with the Rhubarb bed's popup open, showing the bed's area and its note](docs/note-popup.jpg)
+![The plan of Hollow Keep on a dot grid, with the Granary's popup open: its area and perimeter in feet, and its note](docs/note-popup.jpg)
 
 ### Link to a landmark
 
@@ -294,7 +298,7 @@ the Anvil plugins share, and it follows the note you're reading.
 With Anvil-Layouts or Anvil-Tools installed, their sections sit below Scene: see
 [the Anvil sidebar](#using-it-with-the-other-anvil-plugins). Select a section's heading to fold it. The gear at the right of a heading opens that plugin's settings.
 
-![A note with a map and an encyclopedia layout, and the Anvil sidebar beside it: the Landmarks section folded, then Layouts with the layout the note uses, Tools (note) with its properties, hidden properties, lock and glyphs, and Tools (vault) with the last backup, the trash and the spelling list](docs/anvil-sidebar.jpg)
+![A note with a map window and a gazetteer layout, and the Anvil sidebar beside it: Layouts with the layout the note uses, Landmarks and Chronicles folded, Tools (note) with its properties, hidden properties, lock and glyphs, and Tools (vault) with the last backup, the trash and the spelling list](docs/anvil-sidebar.jpg)
 
 *The Anvil sidebar with all three plugins installed. Landmarks is folded here; select its heading to open it.*
 
@@ -487,7 +491,7 @@ picture: an ornate frame, a photo mount or a torn edge.
 
 To set the box for every scene, use **Settings → Anvil-Landmarks → Box**.
 
-![The campaign map in a note, hung in a gilt picture frame with a parchment matte and a shadow](docs/framed-box.jpg)
+![The Ashen Reach map in a note, in a gilded border picture over a dark matte with a strong shadow, with a compass and a scale bar set in from the corners](docs/framed-box.jpg)
 
 ### Set a scene's size in a note
 
@@ -608,6 +612,8 @@ diagonals (one, then two), or hex by hex. Measurements then count the grid's cel
 
 Eight grid presets are built in, isometric dot paper among them. Add and manage your own in
 [Settings → Grid presets](#grid-presets).
+
+![The Ashen Reach in its GM view: a grid of 5-mile flat hexes, each numbered, over the map, with the GM's notes shown: the bog-wight patrols round Cinder Marsh, the smugglers' cave and their route to Lantern Rock, and an ambush on the road](docs/hex-gm-view.jpg)
 
 ### Add a compass, a legend or a scale bar
 
@@ -831,7 +837,7 @@ show where the jar sits in the pantry.
    - `view:` one of the scene's views.
 
 You can also open a window in study mode (`study: where`, `reveal` or `what`), on a
-tour (`tour: Garden walk`), or comparing two sides (`compare: Then | Now`). `view-size`
+tour (`tour: The way in`), or comparing two sides (`compare: Then | Now`). `view-size`
 and `align` work as for any scene. Details are in the
 [reference](docs/REFERENCE.md#notes-windows-and-bases).
 
@@ -967,6 +973,8 @@ anatomy.
 Only landmarks with labels can be studied. Names under **Other landmark names** count as right
 too.
 
+![The Sky over the Reach in study mode: What is it? lights up the Lantern constellation and offers four names to pick from, with the other constellations and stars left showing](docs/study-mode.jpg)
+
 ### Take and make tours
 
 A tour visits landmarks in order: a walk round a garden, a building's safety points, a
@@ -992,13 +1000,13 @@ A tour in a block looks like this:
 
 ```yaml
 tours:
-  - name: Garden walk
-    zoom: 150%
+  - name: The way in
+    zoom: 120%
     stops:
-      - stop: Greenhouse
-        text: Seedlings start here in March.
-      - Apple tree
-      - "[[Tomatoes]]"
+      - stop: "[[The West Gate]]"
+        text: The breach. The rubble is loose.
+      - Courtyard
+      - "[[The Granary]]"
 ```
 
 Each stop names a landmark by its label (or a note landmark by its note), with
@@ -1034,7 +1042,7 @@ solid, and a game master's view can hide it, or show it faintly at an
 what the players can't. Its **Color** and **Soft edges** can be set from the scene
 sidebar too.
 
-![The campaign map in its Player view: fog covers everything but the coast road, the Thornwood and the towns the party has seen](docs/fog-player-view.jpg)
+![The Ashen Reach in its Player view: soft umber fog covers everything but Ashbury, the Old Coast Road, Port Halloway and the Thornwood, where the party has been](docs/fog-player-view.jpg)
 
 ### Compare before and after
 
@@ -1052,7 +1060,7 @@ and a new one, a design before and after.
 To open a scene or a window already comparing, add a line such as
 `compare: Old map | New map` to its block.
 
-![Two versions of a checkout page either side of a divider, with numbered review comments](docs/before-after.jpg)
+![Port Halloway before and after the Ashen Fire, either side of a divider: the timber town on the left, the brick town rebuilt on straight streets on the right, with the Harbor Hall's numbered orders pinned over both, the resolved ones faded](docs/before-after.jpg)
 
 ### Pin review comments
 

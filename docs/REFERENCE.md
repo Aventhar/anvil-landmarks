@@ -12,32 +12,33 @@ Anvil suite for Obsidian.
 a version before it reaches the list, add `Aventhar/anvil-landmarks` with
 [BRAT](https://github.com/TfTHacker/obsidian42-brat).
 
-![A campaign map in its own tab: a route measured from Ashbury through the Thornwood and Greyford into Cinder Marsh, with its length, the terrain it crosses and the travel time for each mode](measuring-travel.jpg)
+![The Ashen Reach in its gilded frame: a route measured from Port Halloway along the coast road to Ashbury, through the Thornwood and Greyford into Cinder Marsh, with its length, the terrain it crosses, the time for each way of traveling (the horse can't cross the swamp) and the arrival dates in the Reach's own calendar](measuring-travel.jpg)
 
 *A map from the samples, measured. The panel gives the route's length, the terrain it
-crosses and how long each way of traveling takes; the horse can't cross the marsh.*
+crosses, how long each way of traveling takes and the day each arrives; the horse can't
+cross the marsh.*
 
 <table>
 <tr>
-<td width="33%"><img src="note-popup.jpg" alt="A garden plan with the Rhubarb bed's popup open, showing the bed's area and its note"></td>
+<td width="33%"><img src="note-popup.jpg" alt="The plan of Hollow Keep on a dot grid, with the Granary's popup open: its area and perimeter in feet, and its note"></td>
 <td width="33%"><img src="scene-editor.jpg" alt="The scene editor: scene settings on the left, the map on its canvas on the right"></td>
-<td width="33%"><img src="before-after.jpg" alt="Two versions of a checkout page either side of a divider, with numbered review comments"></td>
+<td width="33%"><img src="before-after.jpg" alt="Port Halloway before and after the Ashen Fire, either side of a divider: the timber town on the left, the brick town rebuilt on straight streets on the right, with the Harbor Hall's numbered orders pinned over both, the resolved ones faded"></td>
 </tr>
 <tr>
-<td>A garden plan. A bed that has a note of its own shows that note when clicked,
-with its area measured.</td>
+<td>A castle plan. A room that has a note of its own shows that note when clicked,
+with its area measured in feet.</td>
 <td>The scene editor. Settings on the left; place, draw and drag landmarks on the
 canvas.</td>
-<td>A design review. Two versions either side of a divider, with numbered comments
-pinned where they apply.</td>
+<td>Before and after. Two plans of a town either side of a divider, with numbered
+orders pinned where they apply.</td>
 </tr>
 </table>
 
 ## Getting started
 
 1. **See it working.** Settings → Anvil-Landmarks → **Sample scenes** installs five
-   finished scenes, with their notes: a campaign map, a floor plan, a garden, a
-   photograph to study and a design review (see [Samples](#samples)).
+   finished scenes, with their notes: a campaign map and a sea chart, a castle plan, a
+   town before and after, and a star chart to study (see [Samples](#samples)).
 2. **Make a scene.** Put a picture in your vault, then write a block in any note:
 
    ````markdown
@@ -239,7 +240,7 @@ editor and drawing are desktop only.
   `focus` centers on a landmark, by its id, label or another of its names, and rings
   it; `zoom` is 1 for 100% (left out, the picture fits); `view` picks one of the
   scene's views; `study: where` (or `reveal`, `what`) opens study mode, for a
-  self-test at the end of a lesson; `tour: Garden walk` opens on one of its tours; `compare: Then | Now` opens with a
+  self-test at the end of a lesson; `tour: The way in` opens on one of its tours; `compare: Then | Now` opens with a
   divider between two views or layers;
   `view-size` and `align` size and place it,
   as for any scene. A window shows the
@@ -295,13 +296,13 @@ editor and drawing are desktop only.
 
   ```yaml
   tours:
-    - name: Garden walk
-      zoom: 150%
+    - name: The way in
+      zoom: 120%
       stops:
-        - stop: Greenhouse
-          text: Seedlings start here in March.
-        - Apple tree
-        - "[[Tomatoes]]"
+        - stop: "[[The West Gate]]"
+          text: The breach. The rubble is loose.
+        - Courtyard
+        - "[[The Granary]]"
   ```
 
   A stop names its landmark as a window's `focus` does (its id, label or another
@@ -369,18 +370,21 @@ The plan, step by step, is in [DESIGN.md](../DESIGN.md).
 
 ## Samples
 
-Five finished scenes, one for each kind of use, install from Settings → Anvil-Landmarks
-→ **Sample scenes**:
+Five finished scenes, all from one made-up campaign setting, install from Settings →
+Anvil-Landmarks → **Sample scenes**:
 
-- **The Ashen Reach**: a campaign map with a scale, travel modes, terrain, a hidden GM layer,
-  fog over what the players haven't seen, a frame, overlays, and a window onto it
-  from Port Halloway's note; a second scene in the note, a chart of Halloway Bay named
-  `harbor`, with Lantern Rock a note on both scenes.
-- **Willow Cottage**: a floor plan calibrated from one wall, with a wiring layer.
-- **Kitchen Garden**: a garden plan whose plants are notes, placed by their properties.
-- **Seas of the Moon**: a photograph of the Moon to study, feature by feature, with a
-  self-test window.
-- **Checkout Review**: comments pinned to a screenshot, with the revised screen as a layer.
+- **The Ashen Reach**: a campaign map with a scale, travel modes and arrival dates in
+  the Reckoning of the Reach, terrain, fog, a hidden GM layer, a hex grid, a frame
+  layer, overlays set in from the corners, a gilded box, and Player, GM and Handout
+  views; a second scene in the note, a chart of Halloway Bay named `harbor`. Port
+  Halloway has windows onto both, and Lantern Rock is a note on both.
+- **Hollow Keep**: a castle plan calibrated from one wall, with dot and square grid
+  layers in feet, a Secrets layer, rooms as areas and a tour; The Granary (an area) and
+  The West Gate (a point) are note landmarks, and The Granary has a window onto it.
+- **Halloway after the Fire**: a town plan with its rebuilt plan as a layer, compared
+  either side of a divider, and numbered orders pinned to it, open or resolved.
+- **The Sky over the Reach**: a star chart to study, with other names that count as
+  right, and a window that opens in study mode.
 
 See [examples/README.md](../examples/README.md) for what each one shows.
 

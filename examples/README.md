@@ -16,25 +16,22 @@ means editing those paths.
 
 ## What is in it
 
+Everything is from one made-up campaign setting, the Reach: a stretch of coast with a
+port, a ruined keep, a marsh and a lighthouse.
+
 | Note | Use | What it demonstrates |
 |---|---|---|
-| The Ashen Reach | Map | Points, areas and a path; a scale from the map's own scale bar; travel modes; a hidden GM layer with its own landmarks; fog over what the players haven't seen, partly cleared; an old map's border as a picture layer on top; a compass rose and the scale bar as overlays; a look of its own; Player, GM and Handout views that choose overlays too; a landmark linked to a note (Port Halloway), whose note has a window back onto the map; a second scene in the same note, a chart of Halloway Bay with `id: harbor`, which Port Halloway's second window names as `[[The Ashen Reach#harbor]]`; Lantern Rock, one note on both scenes with matching `anv-landmark-on` and `anv-landmark-at` lists; Copy link from any popup |
-| Willow Cottage | Floor plan | Rooms as areas; calibrating from one wall of known length; a one-foot grid; a Wiring layer and an Electrics view |
-| Kitchen Garden | Garden | Areas for beds; note landmarks: Tomatoes (a point) and Rhubarb (an area) place themselves on the scene with `landmark-` properties; Tomatoes has a window onto the garden, focused on itself; a tour, Garden walk, takes in six stops |
-| Seas of the Moon | Study | A photograph with features at their pixel positions; aliases that study mode accepts as right; a scale from a known size; a window that opens in study mode, to test yourself |
-| Checkout Review | Design review | Numbered comments pinned to a screenshot, open or resolved; the revised screen as a layer, with a view for each version, to compare either side of a divider |
+| The Ashen Reach | Map | Points, areas and a path; a scale; travel modes, and arrival dates in the Reckoning of the Reach (`calendar:`, with Anvil-Chronicles); terrain that slows travel, or stops it; a hidden GM layer with its own landmarks; fog over what the players haven't seen, partly cleared, in a color of its own with soft edges; a hex grid with coordinates, in miles; an old map's border as a picture layer on top; a compass rose and the scale bar as overlays, set in from the corners; a gilded border picture round the box; Player, GM and Handout views that choose overlays too; a second scene in the same note, a chart of Halloway Bay with `id: harbor`; Copy link from any popup |
+| Port Halloway | Map | A note linked from the map, with a window back onto it, and a second window onto the bay chart by its name, `[[The Ashen Reach#harbor]]` |
+| Lantern Rock | Map | One note on both scenes, with matching `anv-landmark-on` and `anv-landmark-at` lists |
+| Hollow Keep | Floor plan | Calibrating from one wall of known length; rooms as areas; dot and square grid layers in feet, one per view; a Secrets layer; a tour, The way in, with words at each stop |
+| The Granary | Floor plan | A note landmark that's an area, placed with `anv-landmark-area`; a small window onto the plan, focused on it, with `view-size` and `align` |
+| The West Gate | Floor plan | A note landmark that's a point, with its own icon |
+| Halloway after the Fire | Before and after | A town plan with its rebuilt plan as a layer; a view for each; `compare:` opening the block with a divider between them; numbered orders, open or resolved |
+| The Sky over the Reach | Study | A star chart with constellations as areas and stars as points; other names that count as right; a window that opens in study mode, to test yourself |
 
 ## Credits
 
-- Full moon: Gregory H. Revera,
-  [File:FullMoon2010.jpg](https://commons.wikimedia.org/wiki/File:FullMoon2010.jpg),
-  [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Resized to 1920 pixels
-  wide; under the same license. The same file Anvil-Layouts' samples use. Credited
-  inside the note that uses it, so the credit travels with the example.
-
-Every other picture (the map, its frame and compass rose, the bay chart, the floor plan, the garden and the checkout screens) was
-drawn for these examples and carries no restrictions. The Ashen Reach, its places and
-the Fernway shop are made up.
-
-The positions of the lunar features were placed by eye on this photograph and checked
-against it.
+Every picture (the map, its frame and compass rose, the bay chart, the keep's plan, the
+town plans, the star chart and the gilded frame) was drawn for these examples and
+carries no restrictions. The Reach and everything in it is made up.

@@ -11,6 +11,9 @@
 /** The one folder the samples sit in, and the folder every path inside them names. */
 export const SAMPLES_ROOT = "Anvil-Landmarks Examples";
 
+/** The folder the samples are offered to go in, inside the Anvil folder's Samples: one per plugin. */
+export const SAMPLES_FOLDER = "Landmarks";
+
 /** A sample file: its path from examples/, such as "Anvil-Landmarks Examples/Seas of the Moon.md", and its bytes. */
 export interface SampleFile {
 	path: string;

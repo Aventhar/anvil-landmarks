@@ -32,7 +32,7 @@ import { ExportSceneModal, ImportSceneModal, SceneExchangeHost, SceneFileModal }
 import { CanvasExportModal, CanvasFileModal, importCanvasAndOpen } from "./src/exchange/canvas-export";
 import { fogHost } from "./src/fog/fog-files";
 import { BASES_VIEW_ID, SceneBaseView, sceneBaseOptions } from "./src/bases/scene-base-view";
-import { SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
+import { SAMPLES_FOLDER, SAMPLES_ROOT, SampleFile, planSamples, sampleFileUrl, sha256Hex } from "./src/samples";
 import { AnvilFolderFollower } from "./src/kit/anvil-folder";
 import { ensureFolder } from "./src/kit/vault-files";
 import { plural } from "./src/kit/text";
@@ -587,7 +587,7 @@ export default class AnvilLandmarksPlugin extends Plugin {
 	 * folder, so they don't mix with other plugins' samples and can move with it.
 	 */
 	samplesFolder(): string {
-		return normalizePath(`${anvilSubfolderOf(this.data.folder, "samples")}/${SAMPLES_ROOT}`);
+		return normalizePath(`${anvilSubfolderOf(this.data.folder, "samples")}/${SAMPLES_FOLDER}`);
 	}
 
 	// ------------------------------------------------------------ the Anvil folder
@@ -609,6 +609,8 @@ export default class AnvilLandmarksPlugin extends Plugin {
 			palette: this.palette,
 			ownFolders: (root) => [
 				{ name: ANVIL_SUBFOLDERS.drawings, path: anvilSubfolderOf(root, "drawings") },
+				// The samples' folder, and the one they had before 1.12.
+				{ name: `${ANVIL_SUBFOLDERS.samples}/${SAMPLES_FOLDER}`, path: `${anvilSubfolderOf(root, "samples")}/${SAMPLES_FOLDER}` },
 				{ name: `${ANVIL_SUBFOLDERS.samples}/${SAMPLES_ROOT}`, path: `${anvilSubfolderOf(root, "samples")}/${SAMPLES_ROOT}` },
 			],
 			refresh: () => {

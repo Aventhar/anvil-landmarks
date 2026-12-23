@@ -326,7 +326,7 @@ export class LandmarksSettingTab extends PluginSettingTab {
 						name: "Anvil folder",
 						desc: plugin.folders.folderDesc(
 							"Anvil-Landmarks keeps drawings in its Drawings folder, exports in Exports and its samples in " +
-								"Samples, and reads icon pictures from Vectors and Raster. Changing it moves Drawings and the samples."
+								"Samples/Landmarks, and reads icon pictures from Vectors and Raster. Changing it moves Drawings and the samples."
 						),
 						render: (setting) => this.folderField(setting),
 					},
